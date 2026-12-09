@@ -1,4 +1,4 @@
-# Midgard Chronicles — RPG Auto-Battler (Ragnarok Online Pre-Renewal)
+# Midgard Arena — RPG Auto-Battler (Ragnarok Online Pre-Renewal)
 
 Um RPG Auto-Battler tático inspirado no **Ragnarok Online clássico (Pre-Renewal, Episódio 11)**, com progressão completa de **Aprendiz → 1ª Classe → 2ª Classe → Renascimento da Valquíria → Transclasses (Job 70)**, sistema de equipe (até 4 personagens), equipamentos com cartas e refino, mapas de Rune-Midgarts com múltiplos modos de dificuldade e uma **Arena PvP 3v3**.
 

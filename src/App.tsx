@@ -14,6 +14,13 @@ import {
 } from './rpg/components/RpgWindows';
 import { WorldMapHub } from './rpg/components/WorldMapHub';
 import {
+  clearWorldTutorialSeen,
+  hasSeenWorldTutorial,
+  markWorldTutorialSeen,
+  TutorialTargetId,
+  WorldMapTutorial,
+} from './rpg/components/WorldMapTutorial';
+import {
   CARD_EFFECTS_DB,
   cardsEqual,
   doesCardFitEquipSlot,
@@ -199,6 +206,9 @@ export default function App() {
     progressPct: number;
   } | null>(null);
   const [openedBoxResult, setOpenedBoxResult] = useState<MysteryBoxRollResult | null>(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialTargetId, setTutorialTargetId] = useState<TutorialTargetId | null>(null);
+  const autoTutorialTriggeredRef = useRef(false);
 
   const [adminMode, setAdminMode] = useState(false);
   const [adminExpRate, setAdminExpRate] = useState<number>(EXP_RATE_MULTIPLIER);
@@ -276,6 +286,10 @@ export default function App() {
     setSearchingEncounter(null);
     setTravelingState(null);
     setOpenedBoxResult(null);
+    clearWorldTutorialSeen();
+    autoTutorialTriggeredRef.current = false;
+    setTutorialOpen(false);
+    setTutorialTargetId(null);
     setBattlePartySnapshot([]);
     setActiveEncounterMobs([1002]);
     setActiveEncounterDifficulty('easy');
@@ -285,6 +299,20 @@ export default function App() {
     setAdminDropRate(DROP_RATE_MULTIPLIER);
     setCharSelectOpenCreate(false);
     setScreen('CHAR_SELECT');
+  }, []);
+
+  const handleOpenTutorial = useCallback(() => {
+    roAudio.playUiOpen();
+    closeAllWindows();
+    setActiveNpc(null);
+    setOpenedBoxResult(null);
+    setTutorialOpen(true);
+  }, [closeAllWindows]);
+
+  const handleCloseTutorial = useCallback(() => {
+    markWorldTutorialSeen();
+    setTutorialOpen(false);
+    setTutorialTargetId(null);
   }, []);
 
   const handleSelectMapDifficulty = useCallback((mapId: string, diff: MapDifficulty) => {
@@ -349,6 +377,26 @@ export default function App() {
   useEffect(() => {
     saveAccountState(account);
   }, [account]);
+
+  // Launch interactive spotlight tutorial automatically on a player's first entry into World Map
+  useEffect(() => {
+    if (screen !== 'WORLD_MAP' || account.characters.length === 0) return;
+    if (autoTutorialTriggeredRef.current || hasSeenWorldTutorial()) return;
+    if (openWindows.length > 0 || activeNpc || searchingEncounter || travelingState) return;
+
+    const timer = window.setTimeout(() => {
+      autoTutorialTriggeredRef.current = true;
+      setTutorialOpen(true);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    screen,
+    account.characters.length,
+    openWindows.length,
+    activeNpc,
+    searchingEncounter,
+    travelingState,
+  ]);
 
   // Authentic Pre-Renewal Natural Recovery tick (runs out of battle every 1s)
   useEffect(() => {
@@ -2907,10 +2955,15 @@ export default function App() {
             setTravelingState(null);
             closeAllWindows();
             setActiveNpc(null);
+            setTutorialOpen(false);
+            setTutorialTargetId(null);
             setCharSelectOpenCreate(false);
             setScreen('CHAR_SELECT');
           }}
           onOpenPvpPoc={handleOpenPvpPoc}
+          onOpenTutorial={handleOpenTutorial}
+          tutorialOpen={tutorialOpen}
+          tutorialTargetId={tutorialTargetId}
         />
 
         <RpgWindows
@@ -2979,6 +3032,14 @@ export default function App() {
         {searchingOverlay}
         {travelingOverlay}
         {openedBoxModal}
+
+        <WorldMapTutorial
+          open={tutorialOpen}
+          isTown={Boolean(MAPS_DB[account.currentMapId]?.isTown)}
+          onStepTargetChange={setTutorialTargetId}
+          onFinish={handleCloseTutorial}
+          onSkip={handleCloseTutorial}
+        />
       </>
     );
   }

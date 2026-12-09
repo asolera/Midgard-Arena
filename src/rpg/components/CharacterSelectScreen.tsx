@@ -213,7 +213,7 @@ export function CharacterSelectScreen({
       <header className="relative z-10 flex w-full max-w-5xl items-center justify-between px-6 pt-5 pb-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-[0.14em] text-[#f5d999] drop-shadow">
-            MIDGARD CHRONICLES
+            MIDGARD ARENA
           </h1>
           <p className="text-xs tracking-wider text-[#b7a587]">
             Rune-Midgarts Pre-Renewal Auto-Battler • v1.0 (prt_fild08)

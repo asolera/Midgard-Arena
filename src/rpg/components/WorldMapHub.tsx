@@ -18,6 +18,7 @@ import {
   Flame,
   Gift,
   HeartPulse,
+  HelpCircle,
   LocateFixed,
   Lock,
   MapPin,
@@ -86,6 +87,7 @@ import { AccountState, MapDifficulty, PlayerCharacter, PronteraNpcId, RoElement 
 import { HeroSpritePreview } from './HeroSpritePreview';
 import { MonsterSpritePreview } from './MonsterSpritePreview';
 import { ActiveRpgWindow } from './RpgWindows';
+import { TutorialTargetId } from './WorldMapTutorial';
 
 interface WorldMapHubProps {
   account: AccountState;
@@ -117,6 +119,9 @@ interface WorldMapHubProps {
   onSwitchChar: (charId: string) => void;
   onBackToCharSelect: () => void;
   onOpenPvpPoc: () => void;
+  onOpenTutorial: () => void;
+  tutorialOpen?: boolean;
+  tutorialTargetId?: TutorialTargetId | null;
 }
 
 const ELEMENTS_ORDER: { id: RoElement; label: string }[] = [
@@ -176,6 +181,9 @@ export function WorldMapHub({
   onSwitchChar,
   onBackToCharSelect,
   onOpenPvpPoc,
+  onOpenTutorial,
+  tutorialOpen = false,
+  tutorialTargetId = null,
 }: WorldMapHubProps) {
   const [inspectMobId, setInspectMobId] = useState<number | null>(null);
   const [showAspdPotionsModal, setShowAspdPotionsModal] = useState(false);
@@ -216,6 +224,17 @@ export function WorldMapHub({
     const t = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(t);
   }, []);
+
+  // Ensure collapsible sidebar panels are expanded when highlighted by the tutorial
+  useEffect(() => {
+    if (!tutorialOpen || !tutorialTargetId) return;
+    if (tutorialTargetId === 'bestiary-or-npcs') {
+      setShowMonsters(true);
+      setShowNpcs(true);
+    } else if (tutorialTargetId === 'exploration-shop') {
+      setShowShop(true);
+    }
+  }, [tutorialOpen, tutorialTargetId]);
 
   const showHotbarNotice = (msg: string) => {
     setHotbarToast(msg);
@@ -305,6 +324,7 @@ export function WorldMapHub({
         showAspdPotionsModal ||
         claimRewardModal !== null ||
         inspectMobId !== null ||
+        tutorialOpen ||
         isTraveling ||
         isSearching
       ) {
@@ -503,7 +523,10 @@ export function WorldMapHub({
       {/* ==================== TOP MULTI-CHAR PARTY HEADER (1-4 HEROES) ==================== */}
       <header className="z-20 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#c8a15a]/45 bg-gradient-to-b from-[#231b14] to-[#17120e] px-3.5 py-2 shadow-lg">
         {/* Left & Center: Active Party Cards Strip */}
-        <div className="flex flex-1 items-center gap-2 overflow-x-auto pb-0.5">
+        <div
+          data-tutorial-id="party-header"
+          className="flex flex-1 items-center gap-2 overflow-x-auto pb-0.5"
+        >
           {partyMembers.map((member) => {
             const d = computeRpgDerivedStats(member);
             const reqBase = getRequiredBaseExp(member.baseLevel, isTranscendentJob(member.job));
@@ -1022,6 +1045,7 @@ export function WorldMapHub({
       <div className="relative flex flex-1 flex-col overflow-hidden lg:flex-row">
         {/* LEFT SIDEBAR: 10-Slot Configurable Consumable Hotbar */}
         <aside
+          data-tutorial-id="consumable-hotbar"
           aria-label="Atalhos de Consumíveis"
           className="z-10 flex shrink-0 flex-row items-center gap-1.5 overflow-x-auto border-b border-[#c8a15a]/35 bg-gradient-to-b from-[#1a140f] to-[#120e0b] px-2 py-1.5 lg:w-[68px] lg:flex-col lg:justify-start lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-1.5 lg:py-2"
         >
@@ -1128,6 +1152,7 @@ export function WorldMapHub({
           <div className="flex flex-1 min-h-0 w-full items-center justify-center">
             <div
               ref={mapViewportRef}
+              data-tutorial-id="world-map"
               onWheel={(e) => {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 0.3 : -0.3;
@@ -1556,7 +1581,10 @@ export function WorldMapHub({
           </div>
 
           {/* BELOW WORLD MAP: Archer Missing-Arrows Alert + Primary Exploration / Town Exit Action Bar */}
-          <div className="w-full max-w-4xl shrink-0 space-y-2 rounded-lg border border-[#c8a15a]/40 bg-[#17120e] px-3.5 py-2.5 shadow-lg">
+          <div
+            data-tutorial-id="explore-action"
+            className="w-full max-w-4xl shrink-0 space-y-2 rounded-lg border border-[#c8a15a]/40 bg-[#17120e] px-3.5 py-2.5 shadow-lg"
+          >
             {archersMissingArrows.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/75 bg-gradient-to-r from-[#3a1f0b] via-[#4a260d] to-[#3a1f0b] px-3 py-2 text-xs text-amber-100 shadow">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1773,7 +1801,10 @@ export function WorldMapHub({
         <aside className="flex w-full shrink-0 flex-col border-t border-[#c8a15a]/40 bg-[#17120e] p-4 lg:w-[395px] lg:border-t-0 lg:border-l overflow-y-auto">
           <div className="space-y-3.5">
             {/* Current Map Header, Official Minimap & Progress / Town Status (Dynamic Border Color by Difficulty!) */}
-            <div className={`rounded bg-[#120e0b] p-3.5 transition-all duration-300 ${minimapSectionBorderClass}`}>
+            <div
+              data-tutorial-id="map-panel"
+              className={`rounded bg-[#120e0b] p-3.5 transition-all duration-300 ${minimapSectionBorderClass}`}
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5 font-display text-base font-bold text-[#f8e4bc]">
@@ -2245,7 +2276,10 @@ export function WorldMapHub({
 
             {/* TOWN MODE: Collapsible Town Interactive NPCs List! */}
             {isTown ? (
-              <div className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3">
+              <div
+                data-tutorial-id="bestiary-or-npcs"
+                className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3"
+              >
                 <button
                   type="button"
                   onClick={() => setShowNpcs((v) => !v)}
@@ -2299,7 +2333,10 @@ export function WorldMapHub({
               </div>
             ) : (
               /* FIELD MODE: Collapsible Monster Bestiary (Expanded by default; silhouetted until encountered!) */
-              <div className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3">
+              <div
+                data-tutorial-id="bestiary-or-npcs"
+                className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3"
+              >
                 <button
                   type="button"
                   onClick={() => setShowMonsters((v) => !v)}
@@ -2418,7 +2455,10 @@ export function WorldMapHub({
             )}
 
             {/* Collapsible Exploration Shop & Adjacent Maps Travel (Expanded by default!) */}
-            <div className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3">
+            <div
+              data-tutorial-id="exploration-shop"
+              className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3"
+            >
               <button
                 type="button"
                 onClick={() => setShowShop((v) => !v)}
@@ -2657,7 +2697,7 @@ export function WorldMapHub({
 
       {/* ==================== BOTTOM CLASSIC RO ACTION BAR (WITH RED-DOT ALERTS!) ==================== */}
       <footer className="z-20 flex flex-wrap items-center justify-between gap-2 border-t border-[#c8a15a]/45 bg-[#16110d] px-4 py-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tutorial-id="footer-actions" className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => onOpenWindow('party')}
             className="relative flex items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-3.5 py-2 text-xs font-bold text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer"
@@ -2756,10 +2796,21 @@ export function WorldMapHub({
 
           <button
             onClick={onOpenPvpPoc}
-            className="flex items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-3 py-2 text-xs font-semibold text-[#f0c774] transition hover:border-[#f5d999] cursor-pointer"
+            className="flex items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-3 py-2 text-xs font-semibold text-[#f0c774] transition hover:border-[#f5d999] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Swords className="h-3.5 w-3.5" />
             Arena PvP (PoC)
+          </button>
+
+          <button
+            type="button"
+            data-tutorial-id="tutorial-trigger"
+            onClick={onOpenTutorial}
+            title="Abrir tutorial interativo de como jogar"
+            className="flex items-center gap-1.5 rounded border border-[#d4ae64]/65 bg-gradient-to-b from-[#2b2116] to-[#1c150e] px-3 py-2 text-xs font-bold text-[#fef08a] transition hover:border-[#fef08a] hover:brightness-110 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[#fde047]" />
+            Tutorial
           </button>
         </div>
       </footer>

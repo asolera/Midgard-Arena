@@ -348,7 +348,7 @@ export function preloadRpgAssets(): void {
       if (rawHeroImages.has(key)) continue;
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = `/src/assets/sprites/rpg/sheet_${key}.png`;
+      img.src = `./src/assets/sprites/rpg/sheet_${key}.png`;
       rawHeroImages.set(key, img);
     }
   }
@@ -357,7 +357,7 @@ export function preloadRpgAssets(): void {
     if (!hairPreviewImages.has(g)) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = `/src/assets/sprites/rpg/hairs_novice_${g}.png`;
+      img.src = `./src/assets/sprites/rpg/hairs_novice_${g}.png`;
       hairPreviewImages.set(g, img);
     }
   }
@@ -366,7 +366,7 @@ export function preloadRpgAssets(): void {
     if (!weaponSpriteImages.has(wKey)) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = `/src/assets/weapons/${wKey}.png`;
+      img.src = `./src/assets/weapons/${wKey}.png`;
       weaponSpriteImages.set(wKey, img);
     }
   }
@@ -490,7 +490,7 @@ function getHeadgearSprite(itemId?: number): HTMLImageElement | null {
   if (!img && typeof Image !== 'undefined') {
     img = new Image();
     img.referrerPolicy = 'no-referrer';
-    img.src = `/src/assets/headgears/hg_${viewId}.png`;
+    img.src = `./src/assets/headgears/hg_${viewId}.png`;
     headgearSpriteImages.set(viewId, img);
   }
   if (!img || !img.complete || img.naturalWidth <= 0) return null;

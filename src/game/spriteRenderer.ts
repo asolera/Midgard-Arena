@@ -19,12 +19,12 @@ const CELL_SIZE = 128;
 const CELL_FOOT_Y = 100; // pixel Y of character feet inside each 128x128 cell
 
 const SHEET_URLS: Record<JobClass, string> = {
-  sniper: '/src/assets/sprites/sheet_sniper.png',
-  paladin: '/src/assets/sprites/sheet_paladin.png',
-  wizard: '/src/assets/sprites/sheet_wizard.png',
-  priest: '/src/assets/sprites/sheet_priest.png',
-  assassin: '/src/assets/sprites/sheet_assassin.png',
-  knight: '/src/assets/sprites/sheet_knight.png',
+  sniper: './src/assets/sprites/sheet_sniper.png',
+  paladin: './src/assets/sprites/sheet_paladin.png',
+  wizard: './src/assets/sprites/sheet_wizard.png',
+  priest: './src/assets/sprites/sheet_priest.png',
+  assassin: './src/assets/sprites/sheet_assassin.png',
+  knight: './src/assets/sprites/sheet_knight.png',
 };
 
 const POSE_ROW: Record<SpritePose, { row: number; frames: number }> = {

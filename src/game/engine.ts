@@ -25,7 +25,7 @@ import {
   UnitState,
 } from './types';
 
-export const ARENA_BG_URL = '/src/assets/images/ro_izlude_center_plaza_1796440860761.jpg';
+export const ARENA_BG_URL = './src/assets/images/ro_izlude_center_plaza_1796440860761.jpg';
 
 // Exact normalized coordinates of the open white cobblestone plaza in front of Izlude's center gazebo
 const FLOOR_CORNERS = {

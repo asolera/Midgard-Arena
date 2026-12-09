@@ -36,127 +36,127 @@ export const PARTY_SLOT_UNLOCK_COSTS: Record<number, number> = {
 export const DEATH_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 export const REBIRTH_ZENY_COST = 1_285_000; // Classic Pre-Renewal RO Book of Ymir Rebirth fee (free in Admin Mode)
 
-export const WORLD_MAP_URL = '/src/assets/images/ro_worldmap_clean_base.jpg';
-export const PRT_FILD08_BG_URL = '/src/assets/images/ro_prt_fild08_authentic_1796510902599.jpg';
-export const BG_PRONTERA_URL = '/src/assets/images/ro_bg_prontera.jpg';
-export const BG_IZLUDE_URL = '/src/assets/images/ro_bg_izlude.jpg';
-export const BG_PRT_FILD01_URL = '/src/assets/images/ro_bg_prt_fild01.jpg';
-export const BG_PRT_FILD05_URL = '/src/assets/images/ro_bg_prt_fild05.jpg';
-export const BG_PRT_FILD07_URL = '/src/assets/images/ro_bg_prt_fild07.jpg';
-export const BG_PRT_FILD09_URL = '/src/assets/images/ro_prt_fild08_field_1796509003976.jpg';
-export const BG_MOC_FILD01_URL = '/src/assets/images/ro_bg_sograt_desert.jpg';
-export const BG_MJOLNIR_10_URL = '/src/assets/images/ro_bg_mt_mjolnir.jpg';
-export const BG_GEF_FILD_URL = '/src/assets/images/ro_bg_gef_fild.jpg';
-export const BG_GEF_FILD07_URL = '/src/assets/images/ro_bg_gef_fild07.jpg';
-export const BG_GEF_POND_URL = '/src/assets/images/ro_bg_gef_pond.jpg';
-export const BG_GEF_WOODS_URL = '/src/assets/images/ro_bg_gef_woods.jpg';
-export const BG_GEF_LAKE_URL = '/src/assets/images/ro_bg_gef_lake.jpg';
-export const BG_GEF_KOBOLD_URL = '/src/assets/images/ro_bg_gef_kobold.jpg';
-export const BG_GEF_GOBLIN_URL = '/src/assets/images/ro_bg_gef_goblin.jpg';
-export const BG_GEF_ORC_VILLAGE_URL = '/src/assets/images/ro_bg_gef_orc_village.jpg';
-export const BG_GEF_ORC_ENTRANCE_URL = '/src/assets/images/ro_bg_gef_orc_entrance.jpg';
-export const BG_ORCSDUN01_URL = '/src/assets/images/ro_bg_orcsdun01.jpg';
-export const BG_ORCSDUN02_URL = '/src/assets/images/ro_bg_orcsdun02.jpg';
-export const BG_PAY_FILD_URL = '/src/assets/images/ro_bg_pay_fild.jpg';
-export const BG_PRT_SEWB1_URL = '/src/assets/images/ro_bg_prt_sewb1_iso.jpg';
-export const BG_PRT_SEWB2_URL = '/src/assets/images/ro_bg_prt_sewb2_iso.jpg';
-export const BG_PRT_SEWB3_URL = '/src/assets/images/ro_bg_prt_sewb3_iso.jpg';
-export const BG_PRT_SEWB4_URL = '/src/assets/images/ro_bg_prt_sewb4_iso.jpg';
-export const BG_IZLU2DUN_URL = '/src/assets/images/ro_bg_izlu2dun.jpg';
-export const BG_IZ_DUN00_URL = '/src/assets/images/byalan_floor1_1796779459034.jpg';
-export const BG_IZ_DUN01_URL = '/src/assets/images/byalan_floor2_1796779459995.jpg';
-export const BG_IZ_DUN02_URL = '/src/assets/images/byalan_floor3_1796779460721.jpg';
-export const BG_IZ_DUN03_URL = '/src/assets/images/byalan_floor4_1796779461972.jpg';
-export const BG_IZ_DUN04_URL = '/src/assets/images/byalan_floor5_1796779462159.jpg';
-export const PRT_FILD00_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild00.png';
-export const PRT_FILD08_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild08.png';
-export const PRT_FILD05_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild05.png';
-export const PRT_FILD07_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild07.png';
-export const PRT_FILD01_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild01.png';
-export const PRT_FILD02_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild02.png';
-export const PRT_FILD03_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild03.png';
-export const PRT_FILD04_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild04.png';
-export const PRT_FILD06_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild06.png';
-export const PRT_FILD09_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild09.png';
-export const PRT_FILD10_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild10.png';
-export const PRT_FILD11_MINIMAP_URL = '/src/assets/maps/minimap_prt_fild11.png';
-export const MJOLNIR_01_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_01.png';
-export const MJOLNIR_02_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_02.png';
-export const MJOLNIR_03_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_03.png';
-export const MJOLNIR_04_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_04.png';
-export const MJOLNIR_05_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_05.png';
-export const MJOLNIR_06_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_06.png';
-export const MJOLNIR_07_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_07.png';
-export const MJOLNIR_08_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_08.png';
-export const MJOLNIR_09_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_09.png';
-export const MJOLNIR_10_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_10.png';
-export const MJOLNIR_11_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_11.png';
-export const MJOLNIR_12_MINIMAP_URL = '/src/assets/maps/minimap_mjolnir_12.png';
-export const IZLU2DUN_MINIMAP_URL = '/src/assets/maps/minimap_izlu2dun.png';
-export const IZ_DUN00_MINIMAP_URL = '/src/assets/maps/minimap_iz_dun00.png';
-export const IZ_DUN01_MINIMAP_URL = '/src/assets/maps/minimap_iz_dun01.png';
-export const IZ_DUN02_MINIMAP_URL = '/src/assets/maps/minimap_iz_dun02.png';
-export const IZ_DUN03_MINIMAP_URL = '/src/assets/maps/minimap_iz_dun03.png';
-export const IZ_DUN04_MINIMAP_URL = '/src/assets/maps/minimap_iz_dun04.png';
-export const GEF_FILD02_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild02.png';
-export const PRT_SEWB1_MINIMAP_URL = '/src/assets/maps/minimap_prt_sewb1.png';
-export const PRT_SEWB2_MINIMAP_URL = '/src/assets/maps/minimap_prt_sewb2.png';
-export const PRT_SEWB3_MINIMAP_URL = '/src/assets/maps/minimap_prt_sewb3.png';
-export const PRT_SEWB4_MINIMAP_URL = '/src/assets/maps/minimap_prt_sewb4.png';
-export const MOC_FILD01_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild01.png';
-export const MOC_FILD02_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild02.png';
-export const MOC_FILD04_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild04.png';
-export const MOC_FILD05_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild05.png';
-export const MOC_FILD06_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild06.png';
-export const MOC_FILD07_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild07.png';
-export const MOC_FILD08_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild08.png';
-export const MOC_FILD09_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild09.png';
-export const MOC_FILD10_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild10.png';
-export const PAY_FILD04_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild04.png';
-export const PRONTERA_MINIMAP_URL = '/src/assets/maps/minimap_prontera.png';
-export const IZLUDE_MINIMAP_URL = '/src/assets/maps/minimap_izlude.png';
-export const BG_GEFFEN_URL = '/src/assets/images/ro_bg_geffen.jpg';
-export const BG_MOROCC_URL = '/src/assets/images/ro_bg_morocc.jpg';
-export const BG_PAYON_URL = '/src/assets/images/ro_bg_payon.jpg';
-export const GEFFEN_MINIMAP_URL = '/src/assets/maps/minimap_geffen.png';
-export const MOROCC_MINIMAP_URL = '/src/assets/maps/minimap_morocc.png';
-export const PAYON_MINIMAP_URL = '/src/assets/maps/minimap_payon.png';
-export const GEF_FILD00_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild00.png';
-export const GEF_FILD01_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild01.png';
-export const GEF_FILD03_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild03.png';
-export const GEF_FILD04_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild04.png';
-export const GEF_FILD05_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild05.png';
-export const GEF_FILD06_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild06.png';
-export const GEF_FILD07_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild07.png';
-export const GEF_FILD08_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild08.png';
-export const GEF_FILD09_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild09.png';
-export const GEF_FILD10_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild10.png';
-export const GEF_FILD11_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild11.png';
-export const GEF_FILD12_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild12.png';
-export const GEF_FILD13_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild13.png';
-export const GEF_FILD14_MINIMAP_URL = '/src/assets/maps/minimap_gef_fild14.png';
-export const ORCSDUN01_MINIMAP_URL = '/src/assets/maps/minimap_orcsdun01.png';
-export const ORCSDUN02_MINIMAP_URL = '/src/assets/maps/minimap_orcsdun02.png';
-export const MOC_FILD03_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild03.png';
-export const MOC_FILD11_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild11.png';
-export const MOC_FILD12_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild12.png';
-export const MOC_FILD13_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild13.png';
-export const MOC_FILD14_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild14.png';
-export const MOC_FILD15_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild15.png';
-export const MOC_FILD16_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild16.png';
-export const MOC_FILD17_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild17.png';
-export const MOC_FILD18_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild18.png';
-export const MOC_FILD19_MINIMAP_URL = '/src/assets/maps/minimap_moc_fild19.png';
-export const PAY_FILD01_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild01.png';
-export const PAY_FILD02_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild02.png';
-export const PAY_FILD03_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild03.png';
-export const PAY_FILD05_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild05.png';
-export const PAY_FILD06_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild06.png';
-export const PAY_FILD07_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild07.png';
-export const PAY_FILD08_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild08.png';
-export const PAY_FILD09_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild09.png';
-export const PAY_FILD10_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild10.png';
-export const PAY_FILD11_MINIMAP_URL = '/src/assets/maps/minimap_pay_fild11.png';
+export const WORLD_MAP_URL = './src/assets/images/ro_worldmap_clean_base.jpg';
+export const PRT_FILD08_BG_URL = './src/assets/images/ro_prt_fild08_authentic_1796510902599.jpg';
+export const BG_PRONTERA_URL = './src/assets/images/ro_bg_prontera.jpg';
+export const BG_IZLUDE_URL = './src/assets/images/ro_bg_izlude.jpg';
+export const BG_PRT_FILD01_URL = './src/assets/images/ro_bg_prt_fild01.jpg';
+export const BG_PRT_FILD05_URL = './src/assets/images/ro_bg_prt_fild05.jpg';
+export const BG_PRT_FILD07_URL = './src/assets/images/ro_bg_prt_fild07.jpg';
+export const BG_PRT_FILD09_URL = './src/assets/images/ro_prt_fild08_field_1796509003976.jpg';
+export const BG_MOC_FILD01_URL = './src/assets/images/ro_bg_sograt_desert.jpg';
+export const BG_MJOLNIR_10_URL = './src/assets/images/ro_bg_mt_mjolnir.jpg';
+export const BG_GEF_FILD_URL = './src/assets/images/ro_bg_gef_fild.jpg';
+export const BG_GEF_FILD07_URL = './src/assets/images/ro_bg_gef_fild07.jpg';
+export const BG_GEF_POND_URL = './src/assets/images/ro_bg_gef_pond.jpg';
+export const BG_GEF_WOODS_URL = './src/assets/images/ro_bg_gef_woods.jpg';
+export const BG_GEF_LAKE_URL = './src/assets/images/ro_bg_gef_lake.jpg';
+export const BG_GEF_KOBOLD_URL = './src/assets/images/ro_bg_gef_kobold.jpg';
+export const BG_GEF_GOBLIN_URL = './src/assets/images/ro_bg_gef_goblin.jpg';
+export const BG_GEF_ORC_VILLAGE_URL = './src/assets/images/ro_bg_gef_orc_village.jpg';
+export const BG_GEF_ORC_ENTRANCE_URL = './src/assets/images/ro_bg_gef_orc_entrance.jpg';
+export const BG_ORCSDUN01_URL = './src/assets/images/ro_bg_orcsdun01.jpg';
+export const BG_ORCSDUN02_URL = './src/assets/images/ro_bg_orcsdun02.jpg';
+export const BG_PAY_FILD_URL = './src/assets/images/ro_bg_pay_fild.jpg';
+export const BG_PRT_SEWB1_URL = './src/assets/images/ro_bg_prt_sewb1_iso.jpg';
+export const BG_PRT_SEWB2_URL = './src/assets/images/ro_bg_prt_sewb2_iso.jpg';
+export const BG_PRT_SEWB3_URL = './src/assets/images/ro_bg_prt_sewb3_iso.jpg';
+export const BG_PRT_SEWB4_URL = './src/assets/images/ro_bg_prt_sewb4_iso.jpg';
+export const BG_IZLU2DUN_URL = './src/assets/images/ro_bg_izlu2dun.jpg';
+export const BG_IZ_DUN00_URL = './src/assets/images/byalan_floor1_1796779459034.jpg';
+export const BG_IZ_DUN01_URL = './src/assets/images/byalan_floor2_1796779459995.jpg';
+export const BG_IZ_DUN02_URL = './src/assets/images/byalan_floor3_1796779460721.jpg';
+export const BG_IZ_DUN03_URL = './src/assets/images/byalan_floor4_1796779461972.jpg';
+export const BG_IZ_DUN04_URL = './src/assets/images/byalan_floor5_1796779462159.jpg';
+export const PRT_FILD00_MINIMAP_URL = './src/assets/maps/minimap_prt_fild00.png';
+export const PRT_FILD08_MINIMAP_URL = './src/assets/maps/minimap_prt_fild08.png';
+export const PRT_FILD05_MINIMAP_URL = './src/assets/maps/minimap_prt_fild05.png';
+export const PRT_FILD07_MINIMAP_URL = './src/assets/maps/minimap_prt_fild07.png';
+export const PRT_FILD01_MINIMAP_URL = './src/assets/maps/minimap_prt_fild01.png';
+export const PRT_FILD02_MINIMAP_URL = './src/assets/maps/minimap_prt_fild02.png';
+export const PRT_FILD03_MINIMAP_URL = './src/assets/maps/minimap_prt_fild03.png';
+export const PRT_FILD04_MINIMAP_URL = './src/assets/maps/minimap_prt_fild04.png';
+export const PRT_FILD06_MINIMAP_URL = './src/assets/maps/minimap_prt_fild06.png';
+export const PRT_FILD09_MINIMAP_URL = './src/assets/maps/minimap_prt_fild09.png';
+export const PRT_FILD10_MINIMAP_URL = './src/assets/maps/minimap_prt_fild10.png';
+export const PRT_FILD11_MINIMAP_URL = './src/assets/maps/minimap_prt_fild11.png';
+export const MJOLNIR_01_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_01.png';
+export const MJOLNIR_02_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_02.png';
+export const MJOLNIR_03_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_03.png';
+export const MJOLNIR_04_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_04.png';
+export const MJOLNIR_05_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_05.png';
+export const MJOLNIR_06_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_06.png';
+export const MJOLNIR_07_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_07.png';
+export const MJOLNIR_08_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_08.png';
+export const MJOLNIR_09_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_09.png';
+export const MJOLNIR_10_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_10.png';
+export const MJOLNIR_11_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_11.png';
+export const MJOLNIR_12_MINIMAP_URL = './src/assets/maps/minimap_mjolnir_12.png';
+export const IZLU2DUN_MINIMAP_URL = './src/assets/maps/minimap_izlu2dun.png';
+export const IZ_DUN00_MINIMAP_URL = './src/assets/maps/minimap_iz_dun00.png';
+export const IZ_DUN01_MINIMAP_URL = './src/assets/maps/minimap_iz_dun01.png';
+export const IZ_DUN02_MINIMAP_URL = './src/assets/maps/minimap_iz_dun02.png';
+export const IZ_DUN03_MINIMAP_URL = './src/assets/maps/minimap_iz_dun03.png';
+export const IZ_DUN04_MINIMAP_URL = './src/assets/maps/minimap_iz_dun04.png';
+export const GEF_FILD02_MINIMAP_URL = './src/assets/maps/minimap_gef_fild02.png';
+export const PRT_SEWB1_MINIMAP_URL = './src/assets/maps/minimap_prt_sewb1.png';
+export const PRT_SEWB2_MINIMAP_URL = './src/assets/maps/minimap_prt_sewb2.png';
+export const PRT_SEWB3_MINIMAP_URL = './src/assets/maps/minimap_prt_sewb3.png';
+export const PRT_SEWB4_MINIMAP_URL = './src/assets/maps/minimap_prt_sewb4.png';
+export const MOC_FILD01_MINIMAP_URL = './src/assets/maps/minimap_moc_fild01.png';
+export const MOC_FILD02_MINIMAP_URL = './src/assets/maps/minimap_moc_fild02.png';
+export const MOC_FILD04_MINIMAP_URL = './src/assets/maps/minimap_moc_fild04.png';
+export const MOC_FILD05_MINIMAP_URL = './src/assets/maps/minimap_moc_fild05.png';
+export const MOC_FILD06_MINIMAP_URL = './src/assets/maps/minimap_moc_fild06.png';
+export const MOC_FILD07_MINIMAP_URL = './src/assets/maps/minimap_moc_fild07.png';
+export const MOC_FILD08_MINIMAP_URL = './src/assets/maps/minimap_moc_fild08.png';
+export const MOC_FILD09_MINIMAP_URL = './src/assets/maps/minimap_moc_fild09.png';
+export const MOC_FILD10_MINIMAP_URL = './src/assets/maps/minimap_moc_fild10.png';
+export const PAY_FILD04_MINIMAP_URL = './src/assets/maps/minimap_pay_fild04.png';
+export const PRONTERA_MINIMAP_URL = './src/assets/maps/minimap_prontera.png';
+export const IZLUDE_MINIMAP_URL = './src/assets/maps/minimap_izlude.png';
+export const BG_GEFFEN_URL = './src/assets/images/ro_bg_geffen.jpg';
+export const BG_MOROCC_URL = './src/assets/images/ro_bg_morocc.jpg';
+export const BG_PAYON_URL = './src/assets/images/ro_bg_payon.jpg';
+export const GEFFEN_MINIMAP_URL = './src/assets/maps/minimap_geffen.png';
+export const MOROCC_MINIMAP_URL = './src/assets/maps/minimap_morocc.png';
+export const PAYON_MINIMAP_URL = './src/assets/maps/minimap_payon.png';
+export const GEF_FILD00_MINIMAP_URL = './src/assets/maps/minimap_gef_fild00.png';
+export const GEF_FILD01_MINIMAP_URL = './src/assets/maps/minimap_gef_fild01.png';
+export const GEF_FILD03_MINIMAP_URL = './src/assets/maps/minimap_gef_fild03.png';
+export const GEF_FILD04_MINIMAP_URL = './src/assets/maps/minimap_gef_fild04.png';
+export const GEF_FILD05_MINIMAP_URL = './src/assets/maps/minimap_gef_fild05.png';
+export const GEF_FILD06_MINIMAP_URL = './src/assets/maps/minimap_gef_fild06.png';
+export const GEF_FILD07_MINIMAP_URL = './src/assets/maps/minimap_gef_fild07.png';
+export const GEF_FILD08_MINIMAP_URL = './src/assets/maps/minimap_gef_fild08.png';
+export const GEF_FILD09_MINIMAP_URL = './src/assets/maps/minimap_gef_fild09.png';
+export const GEF_FILD10_MINIMAP_URL = './src/assets/maps/minimap_gef_fild10.png';
+export const GEF_FILD11_MINIMAP_URL = './src/assets/maps/minimap_gef_fild11.png';
+export const GEF_FILD12_MINIMAP_URL = './src/assets/maps/minimap_gef_fild12.png';
+export const GEF_FILD13_MINIMAP_URL = './src/assets/maps/minimap_gef_fild13.png';
+export const GEF_FILD14_MINIMAP_URL = './src/assets/maps/minimap_gef_fild14.png';
+export const ORCSDUN01_MINIMAP_URL = './src/assets/maps/minimap_orcsdun01.png';
+export const ORCSDUN02_MINIMAP_URL = './src/assets/maps/minimap_orcsdun02.png';
+export const MOC_FILD03_MINIMAP_URL = './src/assets/maps/minimap_moc_fild03.png';
+export const MOC_FILD11_MINIMAP_URL = './src/assets/maps/minimap_moc_fild11.png';
+export const MOC_FILD12_MINIMAP_URL = './src/assets/maps/minimap_moc_fild12.png';
+export const MOC_FILD13_MINIMAP_URL = './src/assets/maps/minimap_moc_fild13.png';
+export const MOC_FILD14_MINIMAP_URL = './src/assets/maps/minimap_moc_fild14.png';
+export const MOC_FILD15_MINIMAP_URL = './src/assets/maps/minimap_moc_fild15.png';
+export const MOC_FILD16_MINIMAP_URL = './src/assets/maps/minimap_moc_fild16.png';
+export const MOC_FILD17_MINIMAP_URL = './src/assets/maps/minimap_moc_fild17.png';
+export const MOC_FILD18_MINIMAP_URL = './src/assets/maps/minimap_moc_fild18.png';
+export const MOC_FILD19_MINIMAP_URL = './src/assets/maps/minimap_moc_fild19.png';
+export const PAY_FILD01_MINIMAP_URL = './src/assets/maps/minimap_pay_fild01.png';
+export const PAY_FILD02_MINIMAP_URL = './src/assets/maps/minimap_pay_fild02.png';
+export const PAY_FILD03_MINIMAP_URL = './src/assets/maps/minimap_pay_fild03.png';
+export const PAY_FILD05_MINIMAP_URL = './src/assets/maps/minimap_pay_fild05.png';
+export const PAY_FILD06_MINIMAP_URL = './src/assets/maps/minimap_pay_fild06.png';
+export const PAY_FILD07_MINIMAP_URL = './src/assets/maps/minimap_pay_fild07.png';
+export const PAY_FILD08_MINIMAP_URL = './src/assets/maps/minimap_pay_fild08.png';
+export const PAY_FILD09_MINIMAP_URL = './src/assets/maps/minimap_pay_fild09.png';
+export const PAY_FILD10_MINIMAP_URL = './src/assets/maps/minimap_pay_fild10.png';
+export const PAY_FILD11_MINIMAP_URL = './src/assets/maps/minimap_pay_fild11.png';
 export const STARTER_ARCHER_ARROWS = { itemId: 1750, quantity: 300 };
 export const ASPD_POTION_IDS = [645, 656, 657] as const;
 
@@ -255,7 +255,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     role: 'Save Point • Armazém (40z) • Teleporte',
     greeting:
       'Bem-vindo à Corporação Kafra! Os serviços da Kafra estão sempre ao seu lado. Como posso ajudar hoje?',
-    spriteUrl: '/src/assets/npcs/npc_kafra.png',
+    spriteUrl: './src/assets/npcs/npc_kafra.png',
   },
   {
     id: 'tool_dealer',
@@ -263,7 +263,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     role: 'Poções, Ervas, Asas e Compra/Venda',
     greeting:
       'Procurando suprimentos para sua aventura em Midgard? Tenho poções frescas e asas de teleporte!',
-    spriteUrl: '/src/assets/npcs/npc_tool_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_tool_dealer.png',
     shopItemIds: [501, 502, 503, 504, 506, 505, 717, 645, 656, 601, 602],
   },
   {
@@ -272,7 +272,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     role: 'Armas, Arcos, Flechas, Cajados e Maças',
     greeting:
       'Aço forjado em Prontera! Escolha uma arma confiável, reabasteça suas flechas ou venda seus drops extras.',
-    spriteUrl: '/src/assets/npcs/npc_weapon_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
     shopItemIds: [1750, 1770, 1751, 1752, 1201, 1204, 1207, 1101, 1104, 1107, 1701, 1704, 1601, 1604, 1301, 1501, 1504, 1520, 1801, 1803, 1807],
   },
   {
@@ -281,7 +281,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     role: 'Armaduras, Escudos, Capas, Botas e Chapéus',
     greeting:
       'Uma boa defesa salva sua equipe nos campos de Prontera! Confira nossas armaduras e escudos.',
-    spriteUrl: '/src/assets/npcs/npc_armor_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
     shopItemIds: [2101, 2103, 2301, 2303, 2305, 2307, 2501, 2503, 2401, 2403, 2211, 2208, 2212, 2218, 2226],
   },
   {
@@ -290,7 +290,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     role: 'Refino de Equipamentos (+1~+10) • Minérios & Purificação',
     greeting:
       'Eu sou o ferreiro Hollgrehenn! Traga suas armas, armaduras e minérios — posso refiná-los até +10, vender Phracon/Emveretarcon e purificar Oridecon e Elunium!',
-    spriteUrl: '/src/assets/npcs/npc_refiner.png',
+    spriteUrl: './src/assets/npcs/npc_refiner.png',
   },
 ];
 
@@ -302,7 +302,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     role: 'Save Point • Armazém (40z) • Teleporte',
     greeting:
       'Bem-vindo a Izlude, a cidade satélite de Prontera! Os serviços da Corporação Kafra estão sempre à sua disposição.',
-    spriteUrl: '/src/assets/npcs/npc_kafra.png',
+    spriteUrl: './src/assets/npcs/npc_kafra.png',
   },
   {
     id: 'tool_dealer',
@@ -310,7 +310,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     role: 'Poções, Concentração, Despertar, Fúria Selvagem e Asas',
     greeting:
       'Bem-vindo à loja de utilidades de Izlude! Vendo Poção da Concentração, do Despertar, Fúria Selvagem (Berserk), Lupa e Flechas.',
-    spriteUrl: '/src/assets/npcs/npc_tool_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_tool_dealer.png',
     shopItemIds: [501, 502, 503, 504, 506, 505, 645, 656, 657, 601, 602, 611, 1750],
   },
   {
@@ -319,7 +319,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     role: 'Espadas de 2 Mãos Exclusivas, Adagas e Flechas',
     greeting:
       'Izlude é o lar da Guilda dos Espadachins! Confira nossas Espadas de Duas Mãos exclusivas como Slayer, Bastard Sword e Broad Sword.',
-    spriteUrl: '/src/assets/npcs/npc_weapon_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
     shopItemIds: [1750, 1751, 1201, 1204, 1207, 1101, 1104, 1107, 1116, 1151, 1154, 1157, 1160, 1163, 1407, 1410, 1701, 1601, 1301, 1360],
   },
   {
@@ -328,7 +328,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     role: 'Armaduras Pesadas, Escudos, Elmos e Botas',
     greeting:
       'Forjamos armaduras mais resistentes para guerreiros experientes: Padded Armor, Shield, Manteau, Boots e Helm!',
-    spriteUrl: '/src/assets/npcs/npc_armor_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
     shopItemIds: [2303, 2305, 2328, 2307, 2309, 2312, 2103, 2105, 2403, 2405, 2503, 2505, 2212, 2218, 2226, 2228],
   },
   {
@@ -337,7 +337,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     role: 'Refino de Equipamentos (+1~+10) • Minérios & Purificação',
     greeting:
       'Forja satélite de Izlude! Posso aprimorar suas armas e armaduras até +10 e purificar seus minérios brutos.',
-    spriteUrl: '/src/assets/npcs/npc_refiner.png',
+    spriteUrl: './src/assets/npcs/npc_refiner.png',
   },
 ];
 
@@ -349,7 +349,7 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     role: 'Save Point • Armazém (40z) • Teleporte',
     greeting:
       'Bem-vindo a Geffen, a Cidade da Magia! A Corporação Kafra está pronta para atender magos e aventureiros.',
-    spriteUrl: '/src/assets/npcs/npc_kafra.png',
+    spriteUrl: './src/assets/npcs/npc_kafra.png',
   },
   {
     id: 'tool_dealer',
@@ -357,7 +357,7 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     role: 'Poções, Blue Gemstone, Lupa, Asas e Poções de ASPD',
     greeting:
       'Suprimentos mágicos de Geffen! Tenho Blue Gemstones, poções de cura, Concentração, Despertar e Asas de Mosca e Borboleta.',
-    spriteUrl: '/src/assets/npcs/npc_tool_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_tool_dealer.png',
     shopItemIds: [501, 502, 503, 504, 506, 505, 717, 720, 645, 656, 601, 602, 611, 1750, 1751],
   },
   {
@@ -366,7 +366,7 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     role: 'Cajados Arcanos (Rod até Arc Wand), Adagas e Flechas',
     greeting:
       'Os melhores cajados de Rune-Midgarts! De Rod e Wand até Staff e Arc Wand, além de adagas refinadas.',
-    spriteUrl: '/src/assets/npcs/npc_weapon_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
     shopItemIds: [1601, 1604, 1607, 1610, 1611, 1616, 1550, 1551, 1201, 1204, 1207, 1210, 1213, 1216, 1101, 1701, 1750, 1751],
   },
   {
@@ -375,7 +375,7 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     role: 'Silk Robe, Silver Robe, Mirror Shield e Circlet',
     greeting:
       'Vestes encantadas para conjuradores! Silk Robe, Silver Robe, Circlet e o lendário Mirror Shield contra ataques mágicos.',
-    spriteUrl: '/src/assets/npcs/npc_armor_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
     shopItemIds: [2101, 2107, 2232, 2301, 2303, 2305, 2321, 2332, 2401, 2501, 2628],
   },
   {
@@ -384,7 +384,7 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     role: 'Refino de Equipamentos (+1~+10) • Minérios & Purificação',
     greeting:
       'Oficina de Forja de Geffen! Aprimore cajados, armaduras e escudos ou purifique Oridecon e Elunium aqui.',
-    spriteUrl: '/src/assets/npcs/npc_refiner.png',
+    spriteUrl: './src/assets/npcs/npc_refiner.png',
   },
 ];
 
@@ -396,7 +396,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     role: 'Save Point • Armazém (40z) • Teleporte',
     greeting:
       'Bem-vindo ao oásis de Morroc! Guarde seus tesouros do deserto no Armazém Kafra ou viaje com segurança.',
-    spriteUrl: '/src/assets/npcs/npc_kafra.png',
+    spriteUrl: './src/assets/npcs/npc_kafra.png',
   },
   {
     id: 'tool_dealer',
@@ -404,7 +404,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     role: 'Poções, Carne Seca, Concentração, Despertar e Asas',
     greeting:
       'O calor do Deserto de Sograt não perdoa! Reabasteça poções, carnes frescas, asas e flechas antes de enfrentar as dunas.',
-    spriteUrl: '/src/assets/npcs/npc_tool_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_tool_dealer.png',
     shopItemIds: [501, 502, 503, 504, 506, 505, 517, 717, 720, 645, 656, 601, 602, 611, 1750, 1770, 1751],
   },
   {
@@ -413,7 +413,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     role: 'Linha Completa de Adagas (até Gladius & Damascus) e Flechas',
     greeting:
       'Forjaria do Deserto de Morroc! Temos a linha completa de adagas — Stiletto, Gladius e Damascus — além de flechas.',
-    spriteUrl: '/src/assets/npcs/npc_weapon_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
     shopItemIds: [1201, 1204, 1207, 1210, 1213, 1216, 1219, 1222, 1251, 1253, 1360, 1701, 1601, 1750, 1770, 1751],
   },
   {
@@ -422,7 +422,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     role: 'Thief Clothes, Coat, Buckler, Boots, Muffler e Flu Mask',
     greeting:
       'Equipamentos leves e resistentes para o deserto! Confira nossas Thief Clothes, Buckler, Boots e Flu Mask.',
-    spriteUrl: '/src/assets/npcs/npc_armor_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
     shopItemIds: [2101, 2103, 2218, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2332, 2335, 2401, 2403, 2405, 2501, 2503, 2628],
   },
   {
@@ -431,7 +431,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     role: 'Refino de Equipamentos (+1~+10) • Minérios & Purificação',
     greeting:
       'Sou Aragham, o mestre ferreiro de Morroc! Traga seus equipamentos do deserto — forjo sob o calor das dunas até +10.',
-    spriteUrl: '/src/assets/npcs/npc_refiner.png',
+    spriteUrl: './src/assets/npcs/npc_refiner.png',
   },
 ];
 
@@ -443,7 +443,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     role: 'Save Point • Armazém (40z) • Teleporte',
     greeting:
       'Bem-vindo à serena Vila de Payon! Os serviços da Corporação Kafra acompanham sua jornada pelas florestas.',
-    spriteUrl: '/src/assets/npcs/npc_kafra.png',
+    spriteUrl: './src/assets/npcs/npc_kafra.png',
   },
   {
     id: 'tool_dealer',
@@ -451,7 +451,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     role: 'Poções, Flechas, Concentração, Despertar e Asas',
     greeting:
       'Suprimentos tradicionais da montanha de Payon! Leve poções, asas e flechas de sobra para a floresta.',
-    spriteUrl: '/src/assets/npcs/npc_tool_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_tool_dealer.png',
     shopItemIds: [501, 502, 503, 504, 506, 505, 645, 656, 601, 602, 611, 1750, 1770, 1751],
   },
   {
@@ -460,7 +460,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     role: 'Linha Completa de Arcos (Crossbow, Arbalest, Gakkung, Hunter Bow) e Flechas',
     greeting:
       'Payon é a pátria dos Arqueiros! Encontre Composite Bow, Crossbow, Arbalest, Gakkung Bow e Hunter Bow forjados à mão.',
-    spriteUrl: '/src/assets/npcs/npc_weapon_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
     shopItemIds: [1750, 1770, 1751, 1752, 1701, 1704, 1707, 1710, 1713, 1714, 1718, 1901, 1905, 1950, 1954, 1101, 1104, 1107, 1201, 1204, 1207, 1601],
   },
   {
@@ -469,7 +469,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     role: 'Tights, Manteau, Boots, Ribbon, Bandana e Eye Patch',
     greeting:
       'Trajes leves e ágeis da Floresta de Payon! Tights (+1 DEX), Manteau, Boots, Ribbon, Bandana e Eye Patch.',
-    spriteUrl: '/src/assets/npcs/npc_armor_dealer.png',
+    spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
     shopItemIds: [2208, 2211, 2212, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2330, 2332, 2401, 2403, 2405, 2501, 2503, 2505, 2628],
   },
   {
@@ -478,7 +478,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     role: 'Refino de Equipamentos (+1~+10) • Minérios & Purificação',
     greeting:
       'Bem-vindo à forjaria de Payon! Deixe comigo o refinamento de seus arcos, espadas e vestimentas.',
-    spriteUrl: '/src/assets/npcs/npc_refiner.png',
+    spriteUrl: './src/assets/npcs/npc_refiner.png',
   },
 ];
 
@@ -1407,8 +1407,8 @@ const PNG_ITEM_ICON_IDS = new Set([
 ]);
 const icon = (id: number) =>
   PNG_ITEM_ICON_IDS.has(id)
-    ? `/src/assets/items/item_${id}.png`
-    : `/src/assets/items/item_${id}.gif`;
+    ? `./src/assets/items/item_${id}.png`
+    : `./src/assets/items/item_${id}.gif`;
 
 export const ITEMS_DB: Record<number, ItemDef> = {
   // Weapons
@@ -3069,7 +3069,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 400,
     attackDelayMs: 1872,
     behavior: ['Passive', 'Looter'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1002.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1002.png',
     sheetFrames: 4,
     cellW: 41,
     cellH: 39,
@@ -3104,7 +3104,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1456,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1063.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1063.png',
     sheetFrames: 12,
     cellW: 35,
     cellH: 28,
@@ -3139,7 +3139,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 400,
     attackDelayMs: 1672,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1007.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1007.png',
     sheetFrames: 4,
     cellW: 36,
     cellH: 29,
@@ -3175,7 +3175,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Non-Attacker'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1008.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1008.png',
     sheetFrames: 10,
     cellW: 32,
     cellH: 41,
@@ -3210,7 +3210,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Non-Attacker'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1048.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1048.png',
     sheetFrames: 5,
     cellW: 21,
     cellH: 20,
@@ -3245,7 +3245,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 150,
     attackDelayMs: 1288,
     behavior: ['Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1051.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1051.png',
     sheetFrames: 4,
     cellW: 40,
     cellH: 28,
@@ -3280,7 +3280,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1080.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1080.png',
     sheetFrames: 6,
     cellW: 42,
     cellH: 32,
@@ -3314,7 +3314,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1079.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1079.png',
     sheetFrames: 12,
     cellW: 42,
     cellH: 32,
@@ -3349,7 +3349,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1864,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1052.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1052.png',
     sheetFrames: 22,
     cellW: 64,
     cellH: 119,
@@ -3383,7 +3383,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 300,
     attackDelayMs: 1672,
     behavior: ['Passive', 'Looter'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1031.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1031.png',
     sheetFrames: 4,
     cellW: 41,
     cellH: 39,
@@ -3419,7 +3419,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1084.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1084.png',
     sheetFrames: 1,
     cellW: 19,
     cellH: 24,
@@ -3452,7 +3452,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1080,
     behavior: ['Mini-Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1088.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1088.png',
     sheetFrames: 22,
     cellW: 64,
     cellH: 119,
@@ -3485,7 +3485,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 300,
     attackDelayMs: 1600,
     behavior: ['Passive', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1107.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1107.png',
     sheetFrames: 3,
     cellW: 40,
     cellH: 36,
@@ -3519,7 +3519,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 400,
     attackDelayMs: 1372,
     behavior: ['Passive', 'Looter'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1113.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1113.png',
     sheetFrames: 4,
     cellW: 41,
     cellH: 39,
@@ -3554,7 +3554,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Non-Attacker'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1097.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1097.png',
     sheetFrames: 1,
     cellW: 85,
     cellH: 95,
@@ -3589,7 +3589,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Non-Attacker'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1047.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1047.png',
     sheetFrames: 1,
     cellW: 64,
     cellH: 64,
@@ -3622,7 +3622,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 988,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1049.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1049.png',
     sheetFrames: 18,
     cellW: 17,
     cellH: 38,
@@ -3657,7 +3657,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1081.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1081.png',
     sheetFrames: 6,
     cellW: 42,
     cellH: 32,
@@ -3691,7 +3691,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 150,
     attackDelayMs: 1276,
     behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1005.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1005.png',
     sheetFrames: 8,
     cellW: 56,
     cellH: 40,
@@ -3726,7 +3726,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 150,
     attackDelayMs: 1148,
     behavior: ['Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1009.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1009.png',
     sheetFrames: 8,
     cellW: 62,
     cellH: 59,
@@ -3761,7 +3761,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 2500,
     immobile: true,
     behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1083.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1083.png',
     sheetFrames: 23,
     cellW: 45,
     cellH: 35,
@@ -3795,7 +3795,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 300,
     attackDelayMs: 1468,
     behavior: ['Aggressive', 'Detector'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1100.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1100.png',
     sheetFrames: 5,
     cellW: 81,
     cellH: 56,
@@ -3831,7 +3831,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     attackDelayMs: 1432,
     immobile: true,
     behavior: ['Immobile', 'Ranged Aggro'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1118.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1118.png',
     sheetFrames: 6,
     cellW: 76,
     cellH: 115,
@@ -3863,7 +3863,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1528,
     behavior: ['Aggressive', 'Detector'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1139.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1139.png',
     sheetFrames: 7,
     cellW: 44,
     cellH: 82,
@@ -3897,7 +3897,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1624,
     behavior: ['Aggressive', 'High Danger'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1155.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1155.png',
     sheetFrames: 5,
     cellW: 48,
     cellH: 86,
@@ -3932,7 +3932,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 400,
     attackDelayMs: 1624,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1167.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1167.png',
     sheetFrames: 4,
     cellW: 23,
     cellH: 18,
@@ -3966,7 +3966,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 150,
     attackDelayMs: 1744,
     behavior: ['Passive', 'Fast'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1175.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1175.png',
     sheetFrames: 4,
     cellW: 30,
     cellH: 25,
@@ -3999,7 +3999,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1872,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1014.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1014.png',
     sheetFrames: 8,
     cellW: 55,
     cellH: 56,
@@ -4032,7 +4032,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 400,
     attackDelayMs: 1624,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1161.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1161.png',
     sheetFrames: 4,
     cellW: 31,
     cellH: 22,
@@ -4065,7 +4065,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 150,
     attackDelayMs: 1288,
     behavior: ['Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1053.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1053.png',
     sheetFrames: 4,
     cellW: 55,
     cellH: 38,
@@ -4099,7 +4099,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 140,
     attackDelayMs: 1188,
     behavior: ['Aggressive', 'Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1054.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1054.png',
     sheetFrames: 4,
     cellW: 55,
     cellH: 38,
@@ -4133,7 +4133,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 1756,
     behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1077.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1077.png',
     sheetFrames: 8,
     cellW: 55,
     cellH: 56,
@@ -4167,7 +4167,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 135,
     attackDelayMs: 1164,
     behavior: ['Aggressive', 'Fast'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1111.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1111.png',
     sheetFrames: 8,
     cellW: 56,
     cellH: 40,
@@ -4201,7 +4201,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 140,
     attackDelayMs: 1312,
     behavior: ['Aggressive', 'High Danger'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1209.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1209.png',
     sheetFrames: 4,
     cellW: 30,
     cellH: 25,
@@ -4235,7 +4235,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 130,
     attackDelayMs: 1150,
     behavior: ['MVP Boss', 'Aggressive', 'Detector'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1086.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1086.png',
     sheetFrames: 4,
     cellW: 55,
     cellH: 40,
@@ -4260,7 +4260,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 24, vit: 24, int: 5, dex: 52, luk: 5 },
     size: 'Small', race: 'Insect', element: 'fire', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1564, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1001.png', sheetFrames: 8, cellW: 61, cellH: 61,
+    sheetUrl: './src/assets/mobs/sheet_mob_1001.png', sheetFrames: 8, cellW: 61, cellH: 61,
     skills: [{ name: 'Fire Attack', element: 'fire', mult: 1.4, chance: 0.2 }],
     drops: [
       { itemId: 904, baseRate: 55 }, { itemId: 935, baseRate: 20 }, { itemId: 990, baseRate: 1.2 },
@@ -4273,7 +4273,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 20, vit: 28, int: 15, dex: 32, luk: 20 },
     size: 'Medium', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1054, behavior: ['Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1013.png', sheetFrames: 15, cellW: 79, cellH: 66,
+    sheetUrl: './src/assets/mobs/sheet_mob_1013.png', sheetFrames: 15, cellW: 79, cellH: 66,
     drops: [
       { itemId: 920, baseRate: 90 }, { itemId: 517, baseRate: 65 }, { itemId: 919, baseRate: 55 },
       { itemId: 2505, baseRate: 0.2 }, { itemId: 4029, baseRate: 0.01, stealProtected: true },
@@ -4285,7 +4285,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 40, vit: 16, int: 15, dex: 16, luk: 55 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 150, attackDelayMs: 1136, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1018.png', sheetFrames: 8, cellW: 53, cellH: 55,
+    sheetUrl: './src/assets/mobs/sheet_mob_1018.png', sheetFrames: 8, cellW: 53, cellH: 55,
     skills: [{ name: 'Wind Attack', element: 'wind', mult: 1.3, chance: 0.18 }],
     drops: [
       { itemId: 924, baseRate: 90 }, { itemId: 518, baseRate: 15 }, { itemId: 712, baseRate: 12 },
@@ -4298,7 +4298,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 13, vit: 13, int: 25, dex: 27, luk: 9 },
     size: 'Large', race: 'Brute', element: 'fire', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1564, behavior: ['Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1019.png', sheetFrames: 8, cellW: 66, cellH: 92,
+    sheetUrl: './src/assets/mobs/sheet_mob_1019.png', sheetFrames: 8, cellW: 66, cellH: 92,
     drops: [
       { itemId: 925, baseRate: 53 }, { itemId: 508, baseRate: 15 }, { itemId: 501, baseRate: 10 },
       { itemId: 1714, baseRate: 0.08 }, { itemId: 4031, baseRate: 0.01, stealProtected: true },
@@ -4310,7 +4310,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 12, vit: 24, int: 0, dex: 36, luk: 15 },
     size: 'Medium', race: 'Plant', element: 'earth', elementLevel: 3,
     attackRange: 3.4, walkSpeed: 1000, attackDelayMs: 1768, immobile: true, behavior: ['Immobile', 'Ranged'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1020.png', sheetFrames: 6, cellW: 86, cellH: 66,
+    sheetUrl: './src/assets/mobs/sheet_mob_1020.png', sheetFrames: 6, cellW: 86, cellH: 66,
     drops: [
       { itemId: 905, baseRate: 90 }, { itemId: 711, baseRate: 30 }, { itemId: 511, baseRate: 15 },
       { itemId: 993, baseRate: 0.8 }, { itemId: 4030, baseRate: 0.01, stealProtected: true },
@@ -4322,7 +4322,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 24, vit: 48, int: 25, dex: 34, luk: 10 },
     size: 'Medium', race: 'Demi-Human', element: 'earth', elementLevel: 1,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 1864, behavior: ['Aggressive', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1023.png', sheetFrames: 17, cellW: 69, cellH: 100,
+    sheetUrl: './src/assets/mobs/sheet_mob_1023.png', sheetFrames: 17, cellW: 69, cellH: 100,
     skills: [{ name: 'Bash', element: 'neutral', mult: 1.5, chance: 0.22 }],
     drops: [
       { itemId: 931, baseRate: 65 }, { itemId: 508, baseRate: 12 }, { itemId: 756, baseRate: 1.2 },
@@ -4335,7 +4335,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 3, vit: 3, int: 10, dex: 11, luk: 20 },
     size: 'Small', race: 'Brute', element: 'fire', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 988, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1050.png', sheetFrames: 9, cellW: 36, cellH: 48,
+    sheetUrl: './src/assets/mobs/sheet_mob_1050.png', sheetFrames: 9, cellW: 36, cellH: 48,
     drops: [
       { itemId: 916, baseRate: 90 }, { itemId: 507, baseRate: 15 }, { itemId: 519, baseRate: 10 },
       { itemId: 4009, baseRate: 0.01, stealProtected: true },
@@ -4347,7 +4347,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 18, vit: 36, int: 25, dex: 26, luk: 35 },
     size: 'Small', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1576, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1056.png', sheetFrames: 17, cellW: 45, cellH: 50,
+    sheetUrl: './src/assets/mobs/sheet_mob_1056.png', sheetFrames: 17, cellW: 45, cellH: 50,
     drops: [
       { itemId: 945, baseRate: 55 }, { itemId: 919, baseRate: 45 }, { itemId: 517, baseRate: 18 },
       { itemId: 2505, baseRate: 0.15 }, { itemId: 4044, baseRate: 0.01, stealProtected: true },
@@ -4359,7 +4359,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 24, vit: 30, int: 35, dex: 32, luk: 55 },
     size: 'Small', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1054, behavior: ['Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1057.png', sheetFrames: 9, cellW: 35, cellH: 38,
+    sheetUrl: './src/assets/mobs/sheet_mob_1057.png', sheetFrames: 9, cellW: 35, cellH: 38,
     drops: [
       { itemId: 942, baseRate: 55 }, { itemId: 513, baseRate: 40 }, { itemId: 508, baseRate: 15 },
       { itemId: 604, baseRate: 0.4 }, { itemId: 4051, baseRate: 0.01, stealProtected: true },
@@ -4371,7 +4371,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 22, vit: 22, int: 20, dex: 49, luk: 50 },
     size: 'Medium', race: 'Insect', element: 'fire', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1708, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1058.png', sheetFrames: 22, cellW: 64, cellH: 119,
+    sheetUrl: './src/assets/mobs/sheet_mob_1058.png', sheetFrames: 22, cellW: 64, cellH: 119,
     skills: [{ name: 'Sonic Blow', element: 'fire', mult: 1.45, chance: 0.18 }],
     drops: [
       { itemId: 940, baseRate: 60 }, { itemId: 911, baseRate: 25 }, { itemId: 509, baseRate: 12 },
@@ -4384,7 +4384,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0 },
     size: 'Small', race: 'Plant', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 1000, attackDelayMs: 9999, immobile: true, behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1078.png', sheetFrames: 12, cellW: 42, cellH: 32,
+    sheetUrl: './src/assets/mobs/sheet_mob_1078.png', sheetFrames: 12, cellW: 42, cellH: 32,
     drops: [
       { itemId: 507, baseRate: 70 }, { itemId: 711, baseRate: 25 }, { itemId: 508, baseRate: 15 },
       { itemId: 710, baseRate: 0.8 },
@@ -4396,7 +4396,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0 },
     size: 'Small', race: 'Plant', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 1000, attackDelayMs: 9999, immobile: true, behavior: ['Immobile', 'Plant (1 Dmg)'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1085.png', sheetFrames: 1, cellW: 19, cellH: 24,
+    sheetUrl: './src/assets/mobs/sheet_mob_1085.png', sheetFrames: 1, cellW: 19, cellH: 24,
     drops: [
       { itemId: 921, baseRate: 75 }, { itemId: 507, baseRate: 40 }, { itemId: 509, baseRate: 15 },
       { itemId: 716, baseRate: 3 },
@@ -4408,7 +4408,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 62, vit: 35, int: 55, dex: 75, luk: 60 },
     size: 'Large', race: 'Demi-Human', element: 'earth', elementLevel: 2,
     attackRange: 1.8, walkSpeed: 150, attackDelayMs: 1678, behavior: ['MVP Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1087.png', sheetFrames: 10, cellW: 74, cellH: 164,
+    sheetUrl: './src/assets/mobs/sheet_mob_1087.png', sheetFrames: 10, cellW: 74, cellH: 164,
     skills: [
       { name: 'Spiral Pierce', element: 'neutral', mult: 1.75, chance: 0.25 },
       { name: 'Thunder Storm', element: 'wind', mult: 1.65, chance: 0.2 },
@@ -4424,7 +4424,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 14, vit: 18, int: 10, dex: 24, luk: 60 },
     size: 'Medium', race: 'Plant', element: 'water', elementLevel: 1,
     attackRange: 1.6, walkSpeed: 280, attackDelayMs: 1120, behavior: ['Mini-Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1090.png', sheetFrames: 4, cellW: 100, cellH: 96,
+    sheetUrl: './src/assets/mobs/sheet_mob_1090.png', sheetFrames: 4, cellW: 100, cellH: 96,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.55, chance: 0.24 }],
     drops: [
       { itemId: 909, baseRate: 90 }, { itemId: 504, baseRate: 35 }, { itemId: 603, baseRate: 8 },
@@ -4437,7 +4437,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 32, vit: 14, int: 15, dex: 24, luk: 80 },
     size: 'Medium', race: 'Brute', element: 'neutral', elementLevel: 3,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 1356, behavior: ['Mini-Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1093.png', sheetFrames: 12, cellW: 55, cellH: 44,
+    sheetUrl: './src/assets/mobs/sheet_mob_1093.png', sheetFrames: 12, cellW: 55, cellH: 44,
     skills: [{ name: 'Sonic Strike', element: 'neutral', mult: 1.5, chance: 0.22 }],
     drops: [
       { itemId: 705, baseRate: 80 }, { itemId: 645, baseRate: 25 }, { itemId: 603, baseRate: 6 },
@@ -4450,7 +4450,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 17, vit: 24, int: 20, dex: 26, luk: 20 },
     size: 'Small', race: 'Insect', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 300, attackDelayMs: 1288, behavior: ['Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1095.png', sheetFrames: 6, cellW: 51, cellH: 37,
+    sheetUrl: './src/assets/mobs/sheet_mob_1095.png', sheetFrames: 6, cellW: 51, cellH: 37,
     drops: [
       { itemId: 910, baseRate: 55 }, { itemId: 935, baseRate: 35 }, { itemId: 938, baseRate: 15 },
       { itemId: 4036, baseRate: 0.01, stealProtected: true },
@@ -4462,7 +4462,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 48, vit: 24, int: 70, dex: 62, luk: 120 },
     size: 'Medium', race: 'Angel', element: 'holy', elementLevel: 4,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 1072, behavior: ['Mini-Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1096.png', sheetFrames: 27, cellW: 68, cellH: 47,
+    sheetUrl: './src/assets/mobs/sheet_mob_1096.png', sheetFrames: 27, cellW: 68, cellH: 47,
     skills: [{ name: 'Holy Cross', element: 'holy', mult: 1.65, chance: 0.25 }],
     drops: [
       { itemId: 909, baseRate: 85 }, { itemId: 607, baseRate: 25 }, { itemId: 617, baseRate: 12 },
@@ -4475,7 +4475,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 41, vit: 31, int: 10, dex: 56, luk: 30 },
     size: 'Large', race: 'Insect', element: 'poison', elementLevel: 1,
     attackRange: 1.6, walkSpeed: 300, attackDelayMs: 1792, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1099.png', sheetFrames: 32, cellW: 81, cellH: 61,
+    sheetUrl: './src/assets/mobs/sheet_mob_1099.png', sheetFrames: 32, cellW: 81, cellH: 61,
     skills: [{ name: 'Venom Dust', element: 'poison', mult: 1.45, chance: 0.24 }],
     drops: [
       { itemId: 912, baseRate: 40 }, { itemId: 943, baseRate: 30 }, { itemId: 511, baseRate: 20 },
@@ -4488,7 +4488,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 24, agi: 17, vit: 34, int: 20, dex: 24, luk: 10 },
     size: 'Small', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 150, attackDelayMs: 1864, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1104.png', sheetFrames: 6, cellW: 29, cellH: 42,
+    sheetUrl: './src/assets/mobs/sheet_mob_1104.png', sheetFrames: 6, cellW: 29, cellH: 42,
     drops: [
       { itemId: 1026, baseRate: 90 }, { itemId: 919, baseRate: 35 }, { itemId: 514, baseRate: 15 },
       { itemId: 4041, baseRate: 0.01, stealProtected: true },
@@ -4500,7 +4500,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 19, vit: 30, int: 20, dex: 43, luk: 10 },
     size: 'Small', race: 'Insect', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 150, attackDelayMs: 1288, behavior: ['Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1105.png', sheetFrames: 6, cellW: 51, cellH: 37,
+    sheetUrl: './src/assets/mobs/sheet_mob_1105.png', sheetFrames: 6, cellW: 51, cellH: 37,
     drops: [
       { itemId: 910, baseRate: 55 }, { itemId: 911, baseRate: 25 }, { itemId: 507, baseRate: 18 },
       { itemId: 4036, baseRate: 0.01, stealProtected: true },
@@ -4512,7 +4512,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 40, agi: 27, vit: 22, int: 45, dex: 64, luk: 40 },
     size: 'Medium', race: 'Demon', element: 'ghost', elementLevel: 4,
     attackRange: 1.5, walkSpeed: 300, attackDelayMs: 1220, behavior: ['Mini-Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1120.png', sheetFrames: 5, cellW: 40, cellH: 47,
+    sheetUrl: './src/assets/mobs/sheet_mob_1120.png', sheetFrames: 5, cellW: 40, cellH: 47,
     skills: [{ name: 'Soul Strike', element: 'ghost', mult: 1.65, chance: 0.25 }],
     drops: [
       { itemId: 717, baseRate: 45 }, { itemId: 603, baseRate: 15 }, { itemId: 1607, baseRate: 6 },
@@ -4525,7 +4525,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 22, agi: 18, vit: 28, int: 10, dex: 47, luk: 15 },
     size: 'Medium', race: 'Insect', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1528, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1128.png', sheetFrames: 6, cellW: 72, cellH: 53,
+    sheetUrl: './src/assets/mobs/sheet_mob_1128.png', sheetFrames: 6, cellW: 72, cellH: 53,
     drops: [
       { itemId: 947, baseRate: 90 }, { itemId: 943, baseRate: 22 }, { itemId: 508, baseRate: 14 },
       { itemId: 4045, baseRate: 0.01, stealProtected: true },
@@ -4537,7 +4537,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 18, vit: 26, int: 20, dex: 27, luk: 15 },
     size: 'Small', race: 'Insect', element: 'earth', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1288, behavior: ['Looter', 'Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1160.png', sheetFrames: 6, cellW: 51, cellH: 37,
+    sheetUrl: './src/assets/mobs/sheet_mob_1160.png', sheetFrames: 6, cellW: 51, cellH: 37,
     drops: [
       { itemId: 910, baseRate: 55 }, { itemId: 935, baseRate: 30 }, { itemId: 508, baseRate: 15 },
       { itemId: 4036, baseRate: 0.01, stealProtected: true },
@@ -4549,7 +4549,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 26, vit: 54, int: 10, dex: 37, luk: 15 },
     size: 'Large', race: 'Brute', element: 'earth', elementLevel: 2,
     attackRange: 1.5, walkSpeed: 150, attackDelayMs: 1960, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1166.png', sheetFrames: 11, cellW: 80, cellH: 50,
+    sheetUrl: './src/assets/mobs/sheet_mob_1166.png', sheetFrames: 11, cellW: 80, cellH: 50,
     skills: [{ name: 'Charge Attack', element: 'neutral', mult: 1.45, chance: 0.2 }],
     drops: [
       { itemId: 1028, baseRate: 55 }, { itemId: 517, baseRate: 45 }, { itemId: 919, baseRate: 30 },
@@ -4562,7 +4562,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 40, vit: 16, int: 5, dex: 30, luk: 5 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1688, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1174.png', sheetFrames: 2, cellW: 26, cellH: 28,
+    sheetUrl: './src/assets/mobs/sheet_mob_1174.png', sheetFrames: 2, cellW: 26, cellH: 28,
     drops: [
       { itemId: 928, baseRate: 55 }, { itemId: 935, baseRate: 30 }, { itemId: 992, baseRate: 1.0 },
       { itemId: 4039, baseRate: 0.01, stealProtected: true },
@@ -4574,7 +4574,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 55, agi: 62, vit: 48, int: 45, dex: 60, luk: 25 },
     size: 'Small', race: 'Brute', element: 'fire', elementLevel: 1,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1450, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1214.png', sheetFrames: 3, cellW: 35, cellH: 38,
+    sheetUrl: './src/assets/mobs/sheet_mob_1214.png', sheetFrames: 3, cellW: 35, cellH: 38,
     skills: [{ name: 'Fire Pillar', element: 'fire', mult: 1.5, chance: 0.2 }],
     drops: [
       { itemId: 942, baseRate: 55 }, { itemId: 513, baseRate: 45 }, { itemId: 994, baseRate: 1.5 },
@@ -4587,7 +4587,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 10, vit: 10, int: 5, dex: 35, luk: 15 },
     size: 'Medium', race: 'Plant', element: 'water', elementLevel: 2,
     attackRange: 1.4, walkSpeed: 400, attackDelayMs: 1872, behavior: ['Passive', 'Looter'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1242.png', sheetFrames: 4, cellW: 41, cellH: 39,
+    sheetUrl: './src/assets/mobs/sheet_mob_1242.png', sheetFrames: 4, cellW: 41, cellH: 39,
     skills: [{ name: 'Cold Bolt', element: 'water', mult: 1.35, chance: 0.2 }],
     drops: [
       { itemId: 909, baseRate: 65 }, { itemId: 991, baseRate: 1.8 }, { itemId: 995, baseRate: 0.5 },
@@ -4600,7 +4600,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 30, agi: 50, vit: 24, int: 75, dex: 72, luk: 120 },
     size: 'Medium', race: 'Demon', element: 'shadow', elementLevel: 4,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 1072, behavior: ['Mini-Boss', 'Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1582.png', sheetFrames: 8, cellW: 86, cellH: 57,
+    sheetUrl: './src/assets/mobs/sheet_mob_1582.png', sheetFrames: 8, cellW: 86, cellH: 57,
     skills: [{ name: 'Dark Strike', element: 'shadow', mult: 1.7, chance: 0.26 }],
     drops: [
       { itemId: 607, baseRate: 30 }, { itemId: 617, baseRate: 15 }, { itemId: 984, baseRate: 12 },
@@ -4614,7 +4614,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 4, vit: 8, int: 30, dex: 9, luk: 10 },
     size: 'Medium', race: 'Plant', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1672, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1010.png', sheetFrames: 5, cellW: 64, cellH: 70,
+    sheetUrl: './src/assets/mobs/sheet_mob_1010.png', sheetFrames: 5, cellW: 64, cellH: 70,
     drops: [{ itemId: 902, baseRate: 90.0 }, { itemId: 1019, baseRate: 1.0 }, { itemId: 907, baseRate: 15.0 }, { itemId: 516, baseRate: 7.0 }, { itemId: 1068, baseRate: 35.0 }, { itemId: 1067, baseRate: 20.0 }, { itemId: 4010, baseRate: 0.01, stealProtected: true }],
   },
   1011: {
@@ -4623,7 +4623,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 10, vit: 4, int: 5, dex: 12, luk: 2 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1076, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1011.png', sheetFrames: 12, cellW: 37, cellH: 34,
+    sheetUrl: './src/assets/mobs/sheet_mob_1011.png', sheetFrames: 12, cellW: 37, cellH: 34,
     drops: [{ itemId: 998, baseRate: 0.5 }, { itemId: 935, baseRate: 65.0 }, { itemId: 909, baseRate: 15.0 }, { itemId: 1205, baseRate: 0.55 }, { itemId: 601, baseRate: 1.0 }, { itemId: 742, baseRate: 0.05 }, { itemId: 4009, baseRate: 0.01, stealProtected: true }],
   },
   1012: {
@@ -4632,7 +4632,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 5, vit: 5, int: 5, dex: 10, luk: 5 },
     size: 'Medium', race: 'Fish', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 2016, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1012.png', sheetFrames: 4, cellW: 46, cellH: 55,
+    sheetUrl: './src/assets/mobs/sheet_mob_1012.png', sheetFrames: 4, cellW: 46, cellH: 55,
     drops: [{ itemId: 918, baseRate: 90.0 }, { itemId: 908, baseRate: 5.0 }, { itemId: 511, baseRate: 3.0 }, { itemId: 721, baseRate: 0.07 }, { itemId: 713, baseRate: 20.0 }, { itemId: 4014, baseRate: 0.01, stealProtected: true }],
   },
   1024: {
@@ -4641,7 +4641,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 14, vit: 28, int: 5, dex: 46, luk: 5 },
     size: 'Medium', race: 'Plant', element: 'earth', elementLevel: 1,
     attackRange: 2.3, walkSpeed: 200, attackDelayMs: 1048, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1024.png', sheetFrames: 4, cellW: 43, cellH: 104,
+    sheetUrl: './src/assets/mobs/sheet_mob_1024.png', sheetFrames: 4, cellW: 43, cellH: 104,
     drops: [{ itemId: 993, baseRate: 0.6 }, { itemId: 1011, baseRate: 0.25 }, { itemId: 906, baseRate: 55.0 }, { itemId: 1408, baseRate: 0.3 }, { itemId: 508, baseRate: 0.7 }, { itemId: 721, baseRate: 0.05 }, { itemId: 4034, baseRate: 0.01, stealProtected: true }],
   },
   1025: {
@@ -4650,7 +4650,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 15, vit: 15, int: 10, dex: 35, luk: 5 },
     size: 'Medium', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1576, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1025.png', sheetFrames: 6, cellW: 46, cellH: 42,
+    sheetUrl: './src/assets/mobs/sheet_mob_1025.png', sheetFrames: 6, cellW: 46, cellH: 42,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 926, baseRate: 90.0 }, { itemId: 1117, baseRate: 0.15 }, { itemId: 507, baseRate: 9.0 }, { itemId: 1011, baseRate: 0.35 }, { itemId: 937, baseRate: 8.0 }, { itemId: 954, baseRate: 0.01 }, { itemId: 4037, baseRate: 0.01, stealProtected: true }],
   },
@@ -4660,7 +4660,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 23, vit: 28, int: 10, dex: 36, luk: 5 },
     size: 'Medium', race: 'Brute', element: 'poison', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1576, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1030.png', sheetFrames: 6, cellW: 46, cellH: 42,
+    sheetUrl: './src/assets/mobs/sheet_mob_1030.png', sheetFrames: 6, cellW: 46, cellH: 42,
     skills: [{ name: 'Venom Dust', element: 'poison', mult: 1.4, chance: 0.22 }],
     drops: [{ itemId: 1011, baseRate: 0.5 }, { itemId: 937, baseRate: 90.0 }, { itemId: 1455, baseRate: 0.1 }, { itemId: 926, baseRate: 15.0 }, { itemId: 936, baseRate: 2.0 }, { itemId: 508, baseRate: 1.5 }, { itemId: 4062, baseRate: 0.01, stealProtected: true }],
   },
@@ -4670,7 +4670,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 20, vit: 25, int: 35, dex: 38, luk: 30 },
     size: 'Medium', race: 'Plant', element: 'fire', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1372, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1033.png', sheetFrames: 5, cellW: 64, cellH: 70,
+    sheetUrl: './src/assets/mobs/sheet_mob_1033.png', sheetFrames: 5, cellW: 64, cellH: 70,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 990, baseRate: 0.5 }, { itemId: 907, baseRate: 90.0 }, { itemId: 1019, baseRate: 3.5 }, { itemId: 757, baseRate: 0.4 }, { itemId: 2329, baseRate: 0.3 }, { itemId: 690, baseRate: 1.0 }, { itemId: 4052, baseRate: 0.01, stealProtected: true }],
   },
@@ -4680,7 +4680,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 33, agi: 105, vit: 32, int: 15, dex: 72, luk: 30 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 676, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1035.png', sheetFrames: 12, cellW: 37, cellH: 34,
+    sheetUrl: './src/assets/mobs/sheet_mob_1035.png', sheetFrames: 12, cellW: 37, cellH: 34,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 996, baseRate: 0.3 }, { itemId: 999, baseRate: 1.0 }, { itemId: 943, baseRate: 53.35 }, { itemId: 912, baseRate: 13.0 }, { itemId: 756, baseRate: 1.29 }, { itemId: 2259, baseRate: 0.01 }, { itemId: 4115, baseRate: 0.01, stealProtected: true }],
   },
@@ -4690,7 +4690,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 38, agi: 43, vit: 40, int: 15, dex: 115, luk: 20 },
     size: 'Medium', race: 'Brute', element: 'poison', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1576, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1037.png', sheetFrames: 6, cellW: 46, cellH: 42,
+    sheetUrl: './src/assets/mobs/sheet_mob_1037.png', sheetFrames: 6, cellW: 46, cellH: 42,
     skills: [{ name: 'Venom Dust', element: 'poison', mult: 1.4, chance: 0.22 }],
     drops: [{ itemId: 954, baseRate: 53.35 }, { itemId: 912, baseRate: 14.0 }, { itemId: 756, baseRate: 1.34 }, { itemId: 1120, baseRate: 0.02 }, { itemId: 937, baseRate: 25.0 }, { itemId: 926, baseRate: 50.0 }, { itemId: 4117, baseRate: 0.01, stealProtected: true }],
   },
@@ -4700,7 +4700,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 15, vit: 25, int: 0, dex: 15, luk: 0 },
     size: 'Large', race: 'Formless', element: 'neutral', elementLevel: 3,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 1608, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1040.png', sheetFrames: 18, cellW: 82, cellH: 115,
+    sheetUrl: './src/assets/mobs/sheet_mob_1040.png', sheetFrames: 18, cellW: 82, cellH: 115,
     skills: [{ name: 'Bash', element: 'neutral', mult: 1.4, chance: 0.2 }],
     drops: [{ itemId: 999, baseRate: 1.5 }, { itemId: 953, baseRate: 90.0 }, { itemId: 912, baseRate: 2.2 }, { itemId: 757, baseRate: 0.7 }, { itemId: 1003, baseRate: 2.1 }, { itemId: 715, baseRate: 2.0 }, { itemId: 4072, baseRate: 0.01, stealProtected: true }],
   },
@@ -4710,7 +4710,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 43, vit: 17, int: 5, dex: 33, luk: 10 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1076, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1042.png', sheetFrames: 12, cellW: 37, cellH: 34,
+    sheetUrl: './src/assets/mobs/sheet_mob_1042.png', sheetFrames: 12, cellW: 37, cellH: 34,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 992, baseRate: 0.9 }, { itemId: 999, baseRate: 0.3 }, { itemId: 910, baseRate: 24.0 }, { itemId: 935, baseRate: 90.0 }, { itemId: 943, baseRate: 0.3 }, { itemId: 998, baseRate: 2.0 }, { itemId: 4042, baseRate: 0.01, stealProtected: true }],
   },
@@ -4720,7 +4720,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 15, agi: 15, vit: 30, int: 5, dex: 20, luk: 10 },
     size: 'Large', race: 'Plant', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 1960, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1055.png', sheetFrames: 5, cellW: 42, cellH: 67,
+    sheetUrl: './src/assets/mobs/sheet_mob_1055.png', sheetFrames: 5, cellW: 42, cellH: 67,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 993, baseRate: 0.7 }, { itemId: 952, baseRate: 90.0 }, { itemId: 713, baseRate: 20.0 }, { itemId: 511, baseRate: 4.0 }, { itemId: 507, baseRate: 10.0 }, { itemId: 1451, baseRate: 0.5 }, { itemId: 4036, baseRate: 0.01, stealProtected: true }],
   },
@@ -4730,7 +4730,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 25, vit: 55, int: 15, dex: 20, luk: 25 },
     size: 'Large', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 1260, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1060.png', sheetFrames: 21, cellW: 78, cellH: 112,
+    sheetUrl: './src/assets/mobs/sheet_mob_1060.png', sheetFrames: 21, cellW: 78, cellH: 112,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 948, baseRate: 90.0 }, { itemId: 2289, baseRate: 0.05 }, { itemId: 919, baseRate: 50.0 }, { itemId: 740, baseRate: 0.8 }, { itemId: 516, baseRate: 15.0 }, { itemId: 518, baseRate: 4.5 }, { itemId: 4074, baseRate: 0.01, stealProtected: true }],
   },
@@ -4740,7 +4740,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 5, vit: 10, int: 10, dex: 10, luk: 25 },
     size: 'Medium', race: 'Fish', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1236, behavior: ['Mini-Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1089.png', sheetFrames: 4, cellW: 90, cellH: 108,
+    sheetUrl: './src/assets/mobs/sheet_mob_1089.png', sheetFrames: 4, cellW: 90, cellH: 108,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.65, chance: 0.25 }],
     drops: [{ itemId: 2244, baseRate: 0.5 }, { itemId: 518, baseRate: 20.0 }, { itemId: 729, baseRate: 10.0 }, { itemId: 746, baseRate: 15.0 }, { itemId: 970, baseRate: 1.0 }, { itemId: 971, baseRate: 1.0 }, { itemId: 4306, baseRate: 0.01, stealProtected: true }],
   },
@@ -4750,7 +4750,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 20, vit: 8, int: 15, dex: 17, luk: 5 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 100, attackDelayMs: 1076, behavior: ['Mini-Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1091.png', sheetFrames: 12, cellW: 41, cellH: 39,
+    sheetUrl: './src/assets/mobs/sheet_mob_1091.png', sheetFrames: 12, cellW: 41, cellH: 39,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.65, chance: 0.25 }],
     drops: [{ itemId: 2245, baseRate: 2.0 }, { itemId: 507, baseRate: 80.0 }, { itemId: 719, baseRate: 15.0 }, { itemId: 742, baseRate: 20.0 }, { itemId: 2607, baseRate: 30.0 }, { itemId: 625, baseRate: 0.5 }, { itemId: 4179, baseRate: 0.01, stealProtected: true }],
   },
@@ -4760,7 +4760,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 57, agi: 45, vit: 48, int: 20, dex: 50, luk: 65 },
     size: 'Medium', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1048, behavior: ['Mini-Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1092.png', sheetFrames: 15, cellW: 79, cellH: 66,
+    sheetUrl: './src/assets/mobs/sheet_mob_1092.png', sheetFrames: 15, cellW: 79, cellH: 66,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.65, chance: 0.25 }],
     drops: [{ itemId: 2248, baseRate: 2.0 }, { itemId: 920, baseRate: 80.0 }, { itemId: 728, baseRate: 15.0 }, { itemId: 1148, baseRate: 1.0 }, { itemId: 2521, baseRate: 10.0 }, { itemId: 725, baseRate: 0.1 }, { itemId: 4183, baseRate: 0.01, stealProtected: true }],
   },
@@ -4770,7 +4770,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 13, vit: 13, int: 5, dex: 18, luk: 5 },
     size: 'Large', race: 'Insect', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 400, attackDelayMs: 2048, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1094.png', sheetFrames: 8, cellW: 42, cellH: 50,
+    sheetUrl: './src/assets/mobs/sheet_mob_1094.png', sheetFrames: 8, cellW: 42, cellH: 50,
     drops: [{ itemId: 991, baseRate: 0.5 }, { itemId: 946, baseRate: 90.0 }, { itemId: 910, baseRate: 12.0 }, { itemId: 935, baseRate: 30.0 }, { itemId: 943, baseRate: 0.02 }, { itemId: 757, baseRate: 0.14 }, { itemId: 4032, baseRate: 0.01, stealProtected: true }],
   },
   1106: {
@@ -4779,7 +4779,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 56, agi: 27, vit: 45, int: 15, dex: 56, luk: 10 },
     size: 'Medium', race: 'Brute', element: 'fire', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1120, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1106.png', sheetFrames: 5, cellW: 76, cellH: 65,
+    sheetUrl: './src/assets/mobs/sheet_mob_1106.png', sheetFrames: 5, cellW: 76, cellH: 65,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 1253, baseRate: 0.05 }, { itemId: 7030, baseRate: 55.0 }, { itemId: 2311, baseRate: 0.01 }, { itemId: 517, baseRate: 12.0 }, { itemId: 920, baseRate: 20.0 }, { itemId: 756, baseRate: 0.53 }, { itemId: 4082, baseRate: 0.01, stealProtected: true }],
   },
@@ -4789,7 +4789,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 50, agi: 50, vit: 40, int: 35, dex: 69, luk: 40 },
     size: 'Small', race: 'Demon', element: 'shadow', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 250, attackDelayMs: 1156, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1110.png', sheetFrames: 3, cellW: 29, cellH: 62,
+    sheetUrl: './src/assets/mobs/sheet_mob_1110.png', sheetFrames: 3, cellW: 29, cellH: 62,
     skills: [{ name: 'Dark Strike', element: 'shadow', mult: 1.6, chance: 0.25 }],
     drops: [{ itemId: 1021, baseRate: 90.0 }, { itemId: 757, baseRate: 1.5 }, { itemId: 1517, baseRate: 0.02 }, { itemId: 1613, baseRate: 0.01 }, { itemId: 969, baseRate: 0.01 }, { itemId: 1501, baseRate: 3.0 }, { itemId: 4098, baseRate: 0.01, stealProtected: true }],
   },
@@ -4799,7 +4799,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 53, vit: 17, int: 0, dex: 38, luk: 5 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1004, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1114.png', sheetFrames: 8, cellW: 50, cellH: 42,
+    sheetUrl: './src/assets/mobs/sheet_mob_1114.png', sheetFrames: 8, cellW: 50, cellH: 42,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 1057, baseRate: 90.0 }, { itemId: 1058, baseRate: 5.0 }, { itemId: 2291, baseRate: 0.04 }, { itemId: 928, baseRate: 20.0 }, { itemId: 1001, baseRate: 0.1 }, { itemId: 507, baseRate: 12.0 }, { itemId: 4056, baseRate: 0.01, stealProtected: true }],
   },
@@ -4809,7 +4809,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 78, agi: 70, vit: 85, int: 66, dex: 90, luk: 85 },
     size: 'Large', race: 'Brute', element: 'fire', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 872, behavior: ['MVP'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1115.png', sheetFrames: 7, cellW: 105, cellH: 111,
+    sheetUrl: './src/assets/mobs/sheet_mob_1115.png', sheetFrames: 7, cellW: 105, cellH: 111,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.85, chance: 0.3 }],
     drops: [{ itemId: 1133, baseRate: 1.5 }, { itemId: 2268, baseRate: 2.5 }, { itemId: 518, baseRate: 100.0 }, { itemId: 1258, baseRate: 5.0 }, { itemId: 1030, baseRate: 2.5 }, { itemId: 985, baseRate: 23.0 }, { itemId: 4123, baseRate: 0.01, stealProtected: true }],
   },
@@ -4819,7 +4819,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 36, vit: 24, int: 0, dex: 32, luk: 0 },
     size: 'Medium', race: 'Formless', element: 'ghost', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1816, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1116.png', sheetFrames: 6, cellW: 35, cellH: 64,
+    sheetUrl: './src/assets/mobs/sheet_mob_1116.png', sheetFrames: 6, cellW: 35, cellH: 64,
     skills: [{ name: 'Soul Strike', element: 'ghost', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 911, baseRate: 10.0 }, { itemId: 5015, baseRate: 0.2 }, { itemId: 7032, baseRate: 5.5 }, { itemId: 507, baseRate: 10.0 }, { itemId: 643, baseRate: 3.0 }, { itemId: 645, baseRate: 2.5 }, { itemId: 4070, baseRate: 0.01, stealProtected: true }],
   },
@@ -4829,7 +4829,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 35, agi: 30, vit: 38, int: 15, dex: 53, luk: 30 },
     size: 'Medium', race: 'Brute', element: 'fire', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 1540, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1119.png', sheetFrames: 8, cellW: 59, cellH: 53,
+    sheetUrl: './src/assets/mobs/sheet_mob_1119.png', sheetFrames: 8, cellW: 59, cellH: 53,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 1012, baseRate: 55.0 }, { itemId: 757, baseRate: 0.9 }, { itemId: 903, baseRate: 15.0 }, { itemId: 721, baseRate: 0.15 }, { itemId: 715, baseRate: 2.0 }, { itemId: 507, baseRate: 8.0 }, { itemId: 4088, baseRate: 0.01, stealProtected: true }],
   },
@@ -4839,7 +4839,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 53, vit: 25, int: 20, dex: 38, luk: 10 },
     size: 'Medium', race: 'Demi-Human', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 100, attackDelayMs: 1120, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1122.png', sheetFrames: 2, cellW: 51, cellH: 70,
+    sheetUrl: './src/assets/mobs/sheet_mob_1122.png', sheetFrames: 2, cellW: 51, cellH: 70,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 998, baseRate: 2.7 }, { itemId: 911, baseRate: 90.0 }, { itemId: 756, baseRate: 0.43 }, { itemId: 2297, baseRate: 0.03 }, { itemId: 1211, baseRate: 0.1 }, { itemId: 2104, baseRate: 0.05 }, { itemId: 4060, baseRate: 0.01, stealProtected: true }],
   },
@@ -4849,7 +4849,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 24, vit: 24, int: 15, dex: 66, luk: 10 },
     size: 'Medium', race: 'Demi-Human', element: 'fire', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1320, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1123.png', sheetFrames: 2, cellW: 70, cellH: 80,
+    sheetUrl: './src/assets/mobs/sheet_mob_1123.png', sheetFrames: 2, cellW: 70, cellH: 80,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 998, baseRate: 2.5 }, { itemId: 911, baseRate: 90.0 }, { itemId: 5010, baseRate: 0.03 }, { itemId: 1511, baseRate: 0.1 }, { itemId: 2104, baseRate: 0.01 }, { itemId: 507, baseRate: 15.5 }, { itemId: 4060, baseRate: 0.01, stealProtected: true }],
   },
@@ -4859,7 +4859,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 24, vit: 24, int: 15, dex: 24, luk: 10 },
     size: 'Medium', race: 'Demi-Human', element: 'poison', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 250, attackDelayMs: 1624, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1124.png', sheetFrames: 2, cellW: 60, cellH: 80,
+    sheetUrl: './src/assets/mobs/sheet_mob_1124.png', sheetFrames: 2, cellW: 60, cellH: 80,
     skills: [{ name: 'Venom Dust', element: 'poison', mult: 1.4, chance: 0.22 }],
     drops: [{ itemId: 998, baseRate: 2.3 }, { itemId: 911, baseRate: 90.0 }, { itemId: 2275, baseRate: 0.03 }, { itemId: 5088, baseRate: 0.15 }, { itemId: 2104, baseRate: 0.01 }, { itemId: 507, baseRate: 15.5 }, { itemId: 4060, baseRate: 0.01, stealProtected: true }],
   },
@@ -4869,7 +4869,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 23, vit: 46, int: 15, dex: 36, luk: 10 },
     size: 'Medium', race: 'Demi-Human', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1624, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1125.png', sheetFrames: 2, cellW: 60, cellH: 95,
+    sheetUrl: './src/assets/mobs/sheet_mob_1125.png', sheetFrames: 2, cellW: 60, cellH: 95,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 993, baseRate: 1.0 }, { itemId: 998, baseRate: 1.7 }, { itemId: 5087, baseRate: 0.15 }, { itemId: 2263, baseRate: 0.03 }, { itemId: 1508, baseRate: 0.1 }, { itemId: 2104, baseRate: 0.01 }, { itemId: 4060, baseRate: 0.01, stealProtected: true }],
   },
@@ -4879,7 +4879,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 22, vit: 22, int: 15, dex: 32, luk: 10 },
     size: 'Medium', race: 'Demi-Human', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 3074, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1126.png', sheetFrames: 2, cellW: 60, cellH: 80,
+    sheetUrl: './src/assets/mobs/sheet_mob_1126.png', sheetFrames: 2, cellW: 60, cellH: 80,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 998, baseRate: 1.5 }, { itemId: 911, baseRate: 90.0 }, { itemId: 1605, baseRate: 0.15 }, { itemId: 2104, baseRate: 0.01 }, { itemId: 5089, baseRate: 0.15 }, { itemId: 507, baseRate: 15.0 }, { itemId: 4060, baseRate: 0.01, stealProtected: true }],
   },
@@ -4889,7 +4889,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 26, vit: 42, int: 5, dex: 49, luk: 40 },
     size: 'Medium', race: 'Brute', element: 'earth', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1480, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1127.png', sheetFrames: 13, cellW: 77, cellH: 91,
+    sheetUrl: './src/assets/mobs/sheet_mob_1127.png', sheetFrames: 13, cellW: 77, cellH: 91,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 993, baseRate: 1.2 }, { itemId: 1055, baseRate: 90.0 }, { itemId: 757, baseRate: 0.8 }, { itemId: 938, baseRate: 30.0 }, { itemId: 1147, baseRate: 0.1 }, { itemId: 7021, baseRate: 0.01 }, { itemId: 4081, baseRate: 0.01, stealProtected: true }],
   },
@@ -4899,7 +4899,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 90, vit: 36, int: 30, dex: 52, luk: 20 },
     size: 'Medium', race: 'Demi-Human', element: 'wind', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1028, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1133.png', sheetFrames: 6, cellW: 60, cellH: 96,
+    sheetUrl: './src/assets/mobs/sheet_mob_1133.png', sheetFrames: 6, cellW: 60, cellH: 96,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 999, baseRate: 1.0 }, { itemId: 1034, baseRate: 53.35 }, { itemId: 912, baseRate: 7.0 }, { itemId: 757, baseRate: 0.25 }, { itemId: 1220, baseRate: 0.02 }, { itemId: 2104, baseRate: 0.05 }, { itemId: 4091, baseRate: 0.01, stealProtected: true }],
   },
@@ -4909,7 +4909,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 31, vit: 31, int: 20, dex: 46, luk: 20 },
     size: 'Medium', race: 'Demi-Human', element: 'poison', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1528, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1134.png', sheetFrames: 6, cellW: 70, cellH: 80,
+    sheetUrl: './src/assets/mobs/sheet_mob_1134.png', sheetFrames: 6, cellW: 70, cellH: 80,
     skills: [{ name: 'Venom Dust', element: 'poison', mult: 1.4, chance: 0.22 }],
     drops: [{ itemId: 999, baseRate: 1.0 }, { itemId: 1034, baseRate: 53.35 }, { itemId: 912, baseRate: 2.0 }, { itemId: 2104, baseRate: 0.03 }, { itemId: 508, baseRate: 1.0 }, { itemId: 2101, baseRate: 1.0 }, { itemId: 4091, baseRate: 0.01, stealProtected: true }],
   },
@@ -4919,7 +4919,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 31, vit: 31, int: 20, dex: 88, luk: 20 },
     size: 'Medium', race: 'Demi-Human', element: 'fire', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 1228, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1135.png', sheetFrames: 6, cellW: 70, cellH: 80,
+    sheetUrl: './src/assets/mobs/sheet_mob_1135.png', sheetFrames: 6, cellW: 70, cellH: 80,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 990, baseRate: 0.35 }, { itemId: 999, baseRate: 1.0 }, { itemId: 1034, baseRate: 53.35 }, { itemId: 912, baseRate: 2.0 }, { itemId: 1355, baseRate: 0.05 }, { itemId: 2104, baseRate: 0.03 }, { itemId: 4091, baseRate: 0.01, stealProtected: true }],
   },
@@ -4929,7 +4929,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 26, vit: 26, int: 0, dex: 39, luk: 5 },
     size: 'Small', race: 'Demon', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 250, attackDelayMs: 1560, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1138.png', sheetFrames: 4, cellW: 49, cellH: 59,
+    sheetUrl: './src/assets/mobs/sheet_mob_1138.png', sheetFrames: 4, cellW: 49, cellH: 59,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7031, baseRate: 90.0 }, { itemId: 910, baseRate: 8.0 }, { itemId: 911, baseRate: 1.0 }, { itemId: 912, baseRate: 0.1 }, { itemId: 737, baseRate: 0.4 }, { itemId: 508, baseRate: 4.0 }, { itemId: 4076, baseRate: 0.01, stealProtected: true }],
   },
@@ -4939,7 +4939,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 113, vit: 45, int: 55, dex: 73, luk: 80 },
     size: 'Medium', race: 'Dragon', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1420, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1156.png', sheetFrames: 4, cellW: 53, cellH: 54,
+    sheetUrl: './src/assets/mobs/sheet_mob_1156.png', sheetFrames: 4, cellW: 53, cellH: 54,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 1036, baseRate: 53.35 }, { itemId: 1037, baseRate: 3.0 }, { itemId: 985, baseRate: 0.61 }, { itemId: 509, baseRate: 10.0 }, { itemId: 13006, baseRate: 0.05 }, { itemId: 912, baseRate: 15.0 }, { itemId: 4120, baseRate: 0.01, stealProtected: true }],
   },
@@ -4949,7 +4949,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 85, vit: 78, int: 35, dex: 130, luk: 60 },
     size: 'Large', race: 'Brute', element: 'neutral', elementLevel: 3,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1020, behavior: ['MVP'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1159.png', sheetFrames: 6, cellW: 139, cellH: 126,
+    sheetUrl: './src/assets/mobs/sheet_mob_1159.png', sheetFrames: 6, cellW: 139, cellH: 126,
     skills: [{ name: 'Bash', element: 'neutral', mult: 1.75, chance: 0.3 }],
     drops: [{ itemId: 1015, baseRate: 97.0 }, { itemId: 1223, baseRate: 5.0 }, { itemId: 1236, baseRate: 1.5 }, { itemId: 1014, baseRate: 50.0 }, { itemId: 2288, baseRate: 3.0 }, { itemId: 985, baseRate: 29.0 }, { itemId: 4121, baseRate: 0.01, stealProtected: true }],
   },
@@ -4959,7 +4959,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 24, agi: 34, vit: 58, int: 38, dex: 60, luk: 5 },
     size: 'Medium', race: 'Formless', element: 'earth', elementLevel: 3,
     attackRange: 1.2, walkSpeed: 250, attackDelayMs: 1672, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1165.png', sheetFrames: 6, cellW: 42, cellH: 54,
+    sheetUrl: './src/assets/mobs/sheet_mob_1165.png', sheetFrames: 6, cellW: 42, cellH: 54,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 997, baseRate: 0.35 }, { itemId: 1056, baseRate: 53.35 }, { itemId: 757, baseRate: 1.18 }, { itemId: 7043, baseRate: 3.5 }, { itemId: 1001, baseRate: 2.0 }, { itemId: 1257, baseRate: 0.01 }, { itemId: 4101, baseRate: 0.01, stealProtected: true }],
   },
@@ -4969,7 +4969,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 80, vit: 46, int: 1, dex: 74, luk: 85 },
     size: 'Medium', race: 'Brute', element: 'fire', elementLevel: 3,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 840, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1180.png', sheetFrames: 4, cellW: 59, cellH: 49,
+    sheetUrl: './src/assets/mobs/sheet_mob_1180.png', sheetFrames: 4, cellW: 59, cellH: 49,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 1022, baseRate: 46.56 }, { itemId: 746, baseRate: 2.0 }, { itemId: 603, baseRate: 1.0 }, { itemId: 604, baseRate: 1.0 }, { itemId: 526, baseRate: 2.5 }, { itemId: 525, baseRate: 3.5 }, { itemId: 4159, baseRate: 0.01, stealProtected: true }],
   },
@@ -4979,7 +4979,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 44, vit: 25, int: 20, dex: 125, luk: 20 },
     size: 'Medium', race: 'Demi-Human', element: 'earth', elementLevel: 1,
     attackRange: 6.8, walkSpeed: 300, attackDelayMs: 1960, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1189.png', sheetFrames: 6, cellW: 74, cellH: 94,
+    sheetUrl: './src/assets/mobs/sheet_mob_1189.png', sheetFrames: 6, cellW: 74, cellH: 94,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 1063, baseRate: 46.56 }, { itemId: 1753, baseRate: 10.0 }, { itemId: 1756, baseRate: 25.0 }, { itemId: 1755, baseRate: 25.0 }, { itemId: 1713, baseRate: 0.05 }, { itemId: 507, baseRate: 14.0 }, { itemId: 4256, baseRate: 0.01, stealProtected: true }],
   },
@@ -4989,7 +4989,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 85, agi: 82, vit: 30, int: 70, dex: 110, luk: 85 },
     size: 'Large', race: 'Demi-Human', element: 'earth', elementLevel: 4,
     attackRange: 1.2, walkSpeed: 100, attackDelayMs: 1248, behavior: ['MVP'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1190.png', sheetFrames: 8, cellW: 86, cellH: 109,
+    sheetUrl: './src/assets/mobs/sheet_mob_1190.png', sheetFrames: 8, cellW: 86, cellH: 109,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.8, chance: 0.3 }],
     drops: [{ itemId: 1363, baseRate: 4.0 }, { itemId: 2621, baseRate: 4.0 }, { itemId: 5007, baseRate: 4.0 }, { itemId: 1371, baseRate: 4.0 }, { itemId: 617, baseRate: 10.0 }, { itemId: 985, baseRate: 42.68 }, { itemId: 4135, baseRate: 0.01, stealProtected: true }],
   },
@@ -4999,7 +4999,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 55, agi: 46, vit: 55, int: 35, dex: 82, luk: 40 },
     size: 'Large', race: 'Demi-Human', element: 'fire', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1500, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1213.png', sheetFrames: 6, cellW: 81, cellH: 100,
+    sheetUrl: './src/assets/mobs/sheet_mob_1213.png', sheetFrames: 6, cellW: 81, cellH: 100,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 7002, baseRate: 25.0 }, { itemId: 1304, baseRate: 0.1 }, { itemId: 999, baseRate: 0.9 }, { itemId: 931, baseRate: 75.0 }, { itemId: 912, baseRate: 13.0 }, { itemId: 756, baseRate: 1.96 }, { itemId: 4322, baseRate: 0.01, stealProtected: true }],
   },
@@ -5009,7 +5009,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 10, agi: 15, vit: 20, int: 15, dex: 72, luk: 20 },
     size: 'Small', race: 'Demi-Human', element: 'poison', elementLevel: 1,
     attackRange: 6.8, walkSpeed: 200, attackDelayMs: 1172, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1258.png', sheetFrames: 5, cellW: 49, cellH: 62,
+    sheetUrl: './src/assets/mobs/sheet_mob_1258.png', sheetFrames: 5, cellW: 49, cellH: 62,
     skills: [{ name: 'Venom Dust', element: 'poison', mult: 1.4, chance: 0.22 }],
     drops: [{ itemId: 2297, baseRate: 0.03 }, { itemId: 998, baseRate: 2.5 }, { itemId: 911, baseRate: 10.0 }, { itemId: 1765, baseRate: 30.0 }, { itemId: 507, baseRate: 6.0 }, { itemId: 1705, baseRate: 0.25 }, { itemId: 4157, baseRate: 0.01, stealProtected: true }],
   },
@@ -5019,7 +5019,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 65, agi: 85, vit: 15, int: 35, dex: 65, luk: 80 },
     size: 'Small', race: 'Brute', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 100, attackDelayMs: 964, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1261.png', sheetFrames: 6, cellW: 65, cellH: 64,
+    sheetUrl: './src/assets/mobs/sheet_mob_1261.png', sheetFrames: 6, cellW: 65, cellH: 64,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7053, baseRate: 53.35 }, { itemId: 748, baseRate: 0.5 }, { itemId: 5037, baseRate: 1.2 }, { itemId: 1767, baseRate: 30.0 }, { itemId: 624, baseRate: 0.35 }, { itemId: 528, baseRate: 6.0 }, { itemId: 4257, baseRate: 0.01, stealProtected: true }],
   },
@@ -5029,7 +5029,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 35, agi: 42, vit: 25, int: 15, dex: 69, luk: 55 },
     size: 'Medium', race: 'Demi-Human', element: 'earth', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1050, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1273.png', sheetFrames: 6, cellW: 53, cellH: 90,
+    sheetUrl: './src/assets/mobs/sheet_mob_1273.png', sheetFrames: 6, cellW: 53, cellH: 90,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7053, baseRate: 46.56 }, { itemId: 998, baseRate: 3.0 }, { itemId: 2602, baseRate: 0.01 }, { itemId: 2206, baseRate: 0.01 }, { itemId: 12127, baseRate: 0.1 }, { itemId: 7477, baseRate: 0.03 }, { itemId: 4255, baseRate: 0.01, stealProtected: true }],
   },
@@ -5039,7 +5039,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 20, vit: 60, int: 55, dex: 82, luk: 140 },
     size: 'Medium', race: 'Formless', element: 'fire', elementLevel: 2,
     attackRange: 3.4, walkSpeed: 200, attackDelayMs: 1152, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1277.png', sheetFrames: 5, cellW: 60, cellH: 118,
+    sheetUrl: './src/assets/mobs/sheet_mob_1277.png', sheetFrames: 5, cellW: 60, cellH: 118,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 7054, baseRate: 20.0 }, { itemId: 1019, baseRate: 20.0 }, { itemId: 1501, baseRate: 1.0 }, { itemId: 662, baseRate: 3.0 }, { itemId: 2272, baseRate: 0.01 }, { itemId: 508, baseRate: 2.5 }, { itemId: 4283, baseRate: 0.01, stealProtected: true }],
   },
@@ -5049,7 +5049,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 73, agi: 45, vit: 85, int: 5, dex: 90, luk: 25 },
     size: 'Large', race: 'Formless', element: 'neutral', elementLevel: 4,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1264, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1278.png', sheetFrames: 8, cellW: 115, cellH: 125,
+    sheetUrl: './src/assets/mobs/sheet_mob_1278.png', sheetFrames: 8, cellW: 115, cellH: 125,
     skills: [{ name: 'Bash', element: 'neutral', mult: 1.4, chance: 0.2 }],
     drops: [{ itemId: 7004, baseRate: 20.0 }, { itemId: 7054, baseRate: 48.5 }, { itemId: 1000, baseRate: 2.5 }, { itemId: 997, baseRate: 0.3 }, { itemId: 757, baseRate: 2.5 }, { itemId: 985, baseRate: 1.63 }, { itemId: 4223, baseRate: 0.01, stealProtected: true }],
   },
@@ -5059,7 +5059,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 10, agi: 20, vit: 15, int: 30, dex: 100, luk: 25 },
     size: 'Small', race: 'Demi-Human', element: 'fire', elementLevel: 1,
     attackRange: 6.8, walkSpeed: 200, attackDelayMs: 1008, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1282.png', sheetFrames: 12, cellW: 52, cellH: 64,
+    sheetUrl: './src/assets/mobs/sheet_mob_1282.png', sheetFrames: 12, cellW: 52, cellH: 64,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 912, baseRate: 2.5 }, { itemId: 999, baseRate: 0.6 }, { itemId: 1034, baseRate: 48.5 }, { itemId: 5118, baseRate: 0.5 }, { itemId: 1763, baseRate: 20.0 }, { itemId: 1711, baseRate: 0.05 }, { itemId: 4292, baseRate: 0.01, stealProtected: true }],
   },
@@ -5069,7 +5069,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 5, agi: 90, vit: 36, int: 30, dex: 77, luk: 59 },
     size: 'Medium', race: 'Demi-Human', element: 'wind', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1028, behavior: ['Mini-Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1296.png', sheetFrames: 6, cellW: 62, cellH: 94,
+    sheetUrl: './src/assets/mobs/sheet_mob_1296.png', sheetFrames: 6, cellW: 62, cellH: 94,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.65, chance: 0.25 }],
     drops: [{ itemId: 999, baseRate: 4.5 }, { itemId: 1034, baseRate: 63.05 }, { itemId: 912, baseRate: 12.0 }, { itemId: 1511, baseRate: 0.06 }, { itemId: 1613, baseRate: 0.02 }, { itemId: 525, baseRate: 1.5 }, { itemId: 4291, baseRate: 0.01, stealProtected: true }],
   },
@@ -5079,7 +5079,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 5, agi: 55, vit: 37, int: 30, dex: 69, luk: 58 },
     size: 'Medium', race: 'Demi-Human', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 120, attackDelayMs: 1120, behavior: ['Mini-Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1299.png', sheetFrames: 8, cellW: 75, cellH: 82,
+    sheetUrl: './src/assets/mobs/sheet_mob_1299.png', sheetFrames: 8, cellW: 75, cellH: 82,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.65, chance: 0.25 }],
     drops: [{ itemId: 7054, baseRate: 15.0 }, { itemId: 999, baseRate: 8.0 }, { itemId: 756, baseRate: 1.2 }, { itemId: 5090, baseRate: 0.5 }, { itemId: 2106, baseRate: 0.02 }, { itemId: 508, baseRate: 6.5 }, { itemId: 4155, baseRate: 0.01, stealProtected: true }],
   },
@@ -5089,7 +5089,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 10, agi: 68, vit: 15, int: 5, dex: 67, luk: 67 },
     size: 'Medium', race: 'Insect', element: 'wind', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 175, attackDelayMs: 862, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1321.png', sheetFrames: 6, cellW: 60, cellH: 60,
+    sheetUrl: './src/assets/mobs/sheet_mob_1321.png', sheetFrames: 6, cellW: 60, cellH: 60,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7064, baseRate: 44.13 }, { itemId: 1096, baseRate: 4.0 }, { itemId: 943, baseRate: 8.0 }, { itemId: 2207, baseRate: 0.08 }, { itemId: 2226, baseRate: 0.02 }, { itemId: 601, baseRate: 3.0 }, { itemId: 4178, baseRate: 0.01, stealProtected: true }],
   },
@@ -5099,7 +5099,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 57, vit: 115, int: 70, dex: 76, luk: 68 },
     size: 'Large', race: 'Formless', element: 'fire', elementLevel: 4,
     attackRange: 1.2, walkSpeed: 400, attackDelayMs: 2190, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1366.png', sheetFrames: 6, cellW: 79, cellH: 107,
+    sheetUrl: './src/assets/mobs/sheet_mob_1366.png', sheetFrames: 6, cellW: 79, cellH: 107,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.5, chance: 0.24 }],
     drops: [{ itemId: 7096, baseRate: 45.59 }, { itemId: 7097, baseRate: 36.86 }, { itemId: 2317, baseRate: 0.01 }, { itemId: 2316, baseRate: 0.02 }, { itemId: 509, baseRate: 25.0 }, { itemId: 4184, baseRate: 0.01, stealProtected: true }],
   },
@@ -5109,7 +5109,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 1, agi: 62, vit: 45, int: 26, dex: 55, luk: 5 },
     size: 'Large', race: 'Formless', element: 'wind', elementLevel: 2,
     attackRange: 7.5, walkSpeed: 155, attackDelayMs: 2416, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1392.png', sheetFrames: 16, cellW: 131, cellH: 122,
+    sheetUrl: './src/assets/mobs/sheet_mob_1392.png', sheetFrames: 16, cellW: 131, cellH: 122,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7126, baseRate: 5.0 }, { itemId: 2312, baseRate: 0.01 }, { itemId: 7053, baseRate: 10.0 }, { itemId: 999, baseRate: 4.5 }, { itemId: 984, baseRate: 0.01 }, { itemId: 912, baseRate: 25.0 }, { itemId: 4192, baseRate: 0.01, stealProtected: true }],
   },
@@ -5119,7 +5119,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 30, agi: 15, vit: 10, int: 18, dex: 35, luk: 2 },
     size: 'Small', race: 'Demi-Human', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 672, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1686.png', sheetFrames: 4, cellW: 49, cellH: 53,
+    sheetUrl: './src/assets/mobs/sheet_mob_1686.png', sheetFrames: 4, cellW: 49, cellH: 53,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7126, baseRate: 10.0 }, { itemId: 10004, baseRate: 1.0 }, { itemId: 2299, baseRate: 0.01 }, { itemId: 519, baseRate: 50.0 }, { itemId: 7270, baseRate: 2.0 }, { itemId: 7269, baseRate: 1.0 }, { itemId: 4375, baseRate: 0.01, stealProtected: true }],
   },
@@ -5144,7 +5144,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 200,
     attackDelayMs: 2420,
     behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1152.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1152.png',
     sheetFrames: 7,
     cellW: 66,
     cellH: 95,
@@ -5179,7 +5179,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 400,
     attackDelayMs: 2852,
     behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1153.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1153.png',
     sheetFrames: 16,
     cellW: 60,
     cellH: 96,
@@ -5211,7 +5211,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     walkSpeed: 150,
     attackDelayMs: 1180,
     behavior: ['Aggressive', 'Looter'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1177.png',
+    sheetUrl: './src/assets/mobs/sheet_mob_1177.png',
     sheetFrames: 5,
     cellW: 35,
     cellH: 53,
@@ -5233,7 +5233,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 6, agi: 20, vit: 8, int: 10, dex: 17, luk: 5 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1292, behavior: ['Assist'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1004.png', sheetFrames: 10, cellW: 37, cellH: 52,
+    sheetUrl: './src/assets/mobs/sheet_mob_1004.png', sheetFrames: 10, cellW: 37, cellH: 52,
     skills: [{ name: 'Wind Attack', element: 'wind', mult: 1.3, chance: 0.18 }],
     drops: [{ itemId: 939, baseRate: 55.0 }, { itemId: 909, baseRate: 35.0 }, { itemId: 511, baseRate: 3.5 }, { itemId: 518, baseRate: 1.5 }, { itemId: 992, baseRate: 0.8 }, { itemId: 1208, baseRate: 0.15 }, { itemId: 4019, baseRate: 0.01, stealProtected: true }],
   },
@@ -5243,7 +5243,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 20, agi: 31, vit: 31, int: 55, dex: 74, luk: 85 },
     size: 'Medium', race: 'Fish', element: 'water', elementLevel: 2,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 1872, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1044.png', sheetFrames: 4, cellW: 73, cellH: 81,
+    sheetUrl: './src/assets/mobs/sheet_mob_1044.png', sheetFrames: 4, cellW: 73, cellH: 81,
     skills: [{ name: 'Cold Bolt', element: 'water', mult: 1.45, chance: 0.24 }],
     drops: [{ itemId: 950, baseRate: 55.0 }, { itemId: 951, baseRate: 5.0 }, { itemId: 995, baseRate: 0.18 }, { itemId: 720, baseRate: 0.25 }, { itemId: 4087, baseRate: 0.01, stealProtected: true }],
   },
@@ -5253,7 +5253,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 30, agi: 36, vit: 36, int: 20, dex: 56, luk: 30 },
     size: 'Medium', race: 'Fish', element: 'water', elementLevel: 2,
     attackRange: 1.3, walkSpeed: 150, attackDelayMs: 1272, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1045.png', sheetFrames: 5, cellW: 51, cellH: 66,
+    sheetUrl: './src/assets/mobs/sheet_mob_1045.png', sheetFrames: 5, cellW: 51, cellH: 66,
     skills: [{ name: 'Frost Diver', element: 'water', mult: 1.5, chance: 0.22 }],
     drops: [{ itemId: 956, baseRate: 55.0 }, { itemId: 951, baseRate: 10.0 }, { itemId: 509, baseRate: 7.0 }, { itemId: 717, baseRate: 2.0 }, { itemId: 756, baseRate: 0.95 }, { itemId: 720, baseRate: 0.25 }, { itemId: 995, baseRate: 0.2 }, { itemId: 4105, baseRate: 0.01, stealProtected: true }],
   },
@@ -5263,7 +5263,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 50, agi: 165, vit: 60, int: 95, dex: 70, luk: 130 },
     size: 'Small', race: 'Insect', element: 'wind', elementLevel: 4,
     attackRange: 1.5, walkSpeed: 100, attackDelayMs: 1148, behavior: ['MVP Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1059.png', sheetFrames: 12, cellW: 41, cellH: 68,
+    sheetUrl: './src/assets/mobs/sheet_mob_1059.png', sheetFrames: 12, cellW: 41, cellH: 68,
     skills: [{ name: 'Jupitel Thunder', element: 'wind', mult: 1.85, chance: 0.32 }],
     drops: [{ itemId: 518, baseRate: 90.0 }, { itemId: 526, baseRate: 45.0 }, { itemId: 985, baseRate: 42.68 }, { itemId: 617, baseRate: 10.0 }, { itemId: 608, baseRate: 15.0 }, { itemId: 4132, baseRate: 0.01, stealProtected: true }],
   },
@@ -5273,7 +5273,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 48, agi: 40, vit: 45, int: 92, dex: 43, luk: 65 },
     size: 'Large', race: 'Fish', element: 'water', elementLevel: 3,
     attackRange: 1.5, walkSpeed: 150, attackDelayMs: 1872, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1065.png', sheetFrames: 7, cellW: 91, cellH: 231,
+    sheetUrl: './src/assets/mobs/sheet_mob_1065.png', sheetFrames: 7, cellW: 91, cellH: 231,
     skills: [{ name: 'Lightning Bolt', element: 'wind', mult: 1.6, chance: 0.26 }],
     drops: [{ itemId: 951, baseRate: 53.35 }, { itemId: 949, baseRate: 30.0 }, { itemId: 956, baseRate: 15.0 }, { itemId: 756, baseRate: 1.15 }, { itemId: 720, baseRate: 0.35 }, { itemId: 1460, baseRate: 0.04 }, { itemId: 4108, baseRate: 0.01, stealProtected: true }],
   },
@@ -5283,7 +5283,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 16, agi: 19, vit: 16, int: 10, dex: 36, luk: 15 },
     size: 'Small', race: 'Fish', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 300, attackDelayMs: 1632, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1066.png', sheetFrames: 11, cellW: 52, cellH: 44,
+    sheetUrl: './src/assets/mobs/sheet_mob_1066.png', sheetFrames: 11, cellW: 52, cellH: 44,
     skills: [{ name: 'Water Attack', element: 'water', mult: 1.35, chance: 0.18 }],
     drops: [{ itemId: 960, baseRate: 55.0 }, { itemId: 910, baseRate: 30.0 }, { itemId: 943, baseRate: 1.0 }, { itemId: 717, baseRate: 0.5 }, { itemId: 991, baseRate: 0.4 }, { itemId: 757, baseRate: 0.4 }, { itemId: 4065, baseRate: 0.01, stealProtected: true }],
   },
@@ -5293,7 +5293,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 20, agi: 23, vit: 23, int: 5, dex: 36, luk: 12 },
     size: 'Small', race: 'Fish', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1248, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1067.png', sheetFrames: 8, cellW: 36, cellH: 50,
+    sheetUrl: './src/assets/mobs/sheet_mob_1067.png', sheetFrames: 8, cellW: 36, cellH: 50,
     skills: [{ name: 'Water Attack', element: 'water', mult: 1.35, chance: 0.18 }],
     drops: [{ itemId: 961, baseRate: 55.0 }, { itemId: 943, baseRate: 10.0 }, { itemId: 911, baseRate: 8.0 }, { itemId: 717, baseRate: 1.0 }, { itemId: 757, baseRate: 0.53 }, { itemId: 991, baseRate: 0.45 }, { itemId: 2106, baseRate: 0.05 }, { itemId: 4067, baseRate: 0.01, stealProtected: true }],
   },
@@ -5303,7 +5303,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 10, agi: 14, vit: 14, int: 0, dex: 40, luk: 2 },
     size: 'Small', race: 'Plant', element: 'water', elementLevel: 2,
     attackRange: 6.5, walkSpeed: 1000, attackDelayMs: 800, immobile: true, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1068.png', sheetFrames: 36, cellW: 73, cellH: 76,
+    sheetUrl: './src/assets/mobs/sheet_mob_1068.png', sheetFrames: 36, cellW: 73, cellH: 76,
     skills: [{ name: 'Water Lash', element: 'water', mult: 1.35, chance: 0.2 }],
     drops: [{ itemId: 962, baseRate: 55.0 }, { itemId: 938, baseRate: 15.0 }, { itemId: 517, baseRate: 7.0 }, { itemId: 1011, baseRate: 0.25 }, { itemId: 971, baseRate: 0.2 }, { itemId: 525, baseRate: 0.05 }, { itemId: 4035, baseRate: 0.01, stealProtected: true }],
   },
@@ -5313,7 +5313,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 28, agi: 30, vit: 30, int: 41, dex: 62, luk: 30 },
     size: 'Large', race: 'Fish', element: 'water', elementLevel: 2,
     attackRange: 1.4, walkSpeed: 200, attackDelayMs: 1968, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1069.png', sheetFrames: 4, cellW: 82, cellH: 84,
+    sheetUrl: './src/assets/mobs/sheet_mob_1069.png', sheetFrames: 4, cellW: 82, cellH: 84,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.55, chance: 0.24 }],
     drops: [{ itemId: 963, baseRate: 55.0 }, { itemId: 956, baseRate: 6.0 }, { itemId: 757, baseRate: 0.5 }, { itemId: 756, baseRate: 0.33 }, { itemId: 1107, baseRate: 0.25 }, { itemId: 995, baseRate: 0.15 }, { itemId: 4099, baseRate: 0.01, stealProtected: true }],
   },
@@ -5323,7 +5323,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 10, agi: 11, vit: 11, int: 5, dex: 16, luk: 2 },
     size: 'Small', race: 'Fish', element: 'water', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 150, attackDelayMs: 1776, behavior: ['Looter'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1070.png', sheetFrames: 3, cellW: 45, cellH: 29,
+    sheetUrl: './src/assets/mobs/sheet_mob_1070.png', sheetFrames: 3, cellW: 45, cellH: 29,
     skills: [{ name: 'Water Attack', element: 'water', mult: 1.3, chance: 0.15 }],
     drops: [{ itemId: 955, baseRate: 55.0 }, { itemId: 507, baseRate: 6.5 }, { itemId: 528, baseRate: 5.0 }, { itemId: 910, baseRate: 4.0 }, { itemId: 991, baseRate: 0.3 }, { itemId: 4027, baseRate: 0.01, stealProtected: true }],
   },
@@ -5333,7 +5333,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 35, agi: 23, vit: 46, int: 5, dex: 38, luk: 10 },
     size: 'Small', race: 'Brute', element: 'earth', elementLevel: 1,
     attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1604, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1103.png', sheetFrames: 7, cellW: 34, cellH: 31,
+    sheetUrl: './src/assets/mobs/sheet_mob_1103.png', sheetFrames: 7, cellW: 34, cellH: 31,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.35, chance: 0.18 }],
     drops: [{ itemId: 1027, baseRate: 55.0 }, { itemId: 919, baseRate: 55.0 }, { itemId: 1408, baseRate: 0.2 }, { itemId: 1455, baseRate: 0.1 }, { itemId: 2309, baseRate: 0.05 }, { itemId: 4059, baseRate: 0.01, stealProtected: true }],
   },
@@ -5343,7 +5343,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 45, agi: 47, vit: 62, int: 48, dex: 62, luk: 25 },
     size: 'Medium', race: 'Fish', element: 'water', elementLevel: 4,
     attackRange: 1.5, walkSpeed: 400, attackDelayMs: 1680, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1108.png', sheetFrames: 6, cellW: 47, cellH: 54,
+    sheetUrl: './src/assets/mobs/sheet_mob_1108.png', sheetFrames: 6, cellW: 47, cellH: 54,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.65, chance: 0.26 }],
     drops: [{ itemId: 1053, baseRate: 55.0 }, { itemId: 1054, baseRate: 10.0 }, { itemId: 971, baseRate: 2.0 }, { itemId: 756, baseRate: 1.61 }, { itemId: 995, baseRate: 0.25 }, { itemId: 1256, baseRate: 0.05 }, { itemId: 4110, baseRate: 0.01, stealProtected: true }],
   },
@@ -5353,7 +5353,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 16, agi: 21, vit: 21, int: 10, dex: 36, luk: 10 },
     size: 'Small', race: 'Plant', element: 'water', elementLevel: 2,
     attackRange: 1.2, walkSpeed: 400, attackDelayMs: 2280, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1141.png', sheetFrames: 4, cellW: 37, cellH: 62,
+    sheetUrl: './src/assets/mobs/sheet_mob_1141.png', sheetFrames: 4, cellW: 37, cellH: 62,
     skills: [{ name: 'Frost Diver', element: 'water', mult: 1.4, chance: 0.22 }],
     drops: [{ itemId: 1052, baseRate: 50.0 }, { itemId: 938, baseRate: 15.0 }, { itemId: 717, baseRate: 2.0 }, { itemId: 991, baseRate: 0.45 }, { itemId: 995, baseRate: 0.05 }, { itemId: 4046, baseRate: 0.01, stealProtected: true }],
   },
@@ -5363,7 +5363,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 20, agi: 28, vit: 28, int: 15, dex: 33, luk: 50 },
     size: 'Small', race: 'Plant', element: 'water', elementLevel: 2,
     attackRange: 1.5, walkSpeed: 800, attackDelayMs: 1201, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1142.png', sheetFrames: 4, cellW: 31, cellH: 29,
+    sheetUrl: './src/assets/mobs/sheet_mob_1142.png', sheetFrames: 4, cellW: 31, cellH: 29,
     skills: [{ name: 'Self Destruction', element: 'fire', mult: 1.7, chance: 0.2 }],
     drops: [{ itemId: 1050, baseRate: 50.0 }, { itemId: 1051, baseRate: 25.0 }, { itemId: 717, baseRate: 1.5 }, { itemId: 720, baseRate: 0.2 }, { itemId: 4083, baseRate: 0.01, stealProtected: true }],
   },
@@ -5373,7 +5373,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 26, agi: 31, vit: 25, int: 5, dex: 52, luk: 30 },
     size: 'Small', race: 'Fish', element: 'water', elementLevel: 2,
     attackRange: 1.3, walkSpeed: 300, attackDelayMs: 1956, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1144.png', sheetFrames: 5, cellW: 59, cellH: 62,
+    sheetUrl: './src/assets/mobs/sheet_mob_1144.png', sheetFrames: 5, cellW: 59, cellH: 62,
     skills: [{ name: 'Cold Bolt', element: 'water', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 1024, baseRate: 55.0 }, { itemId: 962, baseRate: 30.0 }, { itemId: 514, baseRate: 3.0 }, { itemId: 717, baseRate: 2.0 }, { itemId: 720, baseRate: 0.2 }, { itemId: 995, baseRate: 0.15 }, { itemId: 4084, baseRate: 0.01, stealProtected: true }],
   },
@@ -5383,7 +5383,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 22, agi: 26, vit: 26, int: 10, dex: 88, luk: 75 },
     size: 'Medium', race: 'Fish', element: 'water', elementLevel: 2,
     attackRange: 1.3, walkSpeed: 150, attackDelayMs: 2544, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1158.png', sheetFrames: 5, cellW: 57, cellH: 46,
+    sheetUrl: './src/assets/mobs/sheet_mob_1158.png', sheetFrames: 5, cellW: 57, cellH: 46,
     skills: [{ name: 'Water Attack', element: 'water', mult: 1.4, chance: 0.2 }],
     drops: [{ itemId: 1023, baseRate: 55.0 }, { itemId: 963, baseRate: 20.0 }, { itemId: 517, baseRate: 10.0 }, { itemId: 951, baseRate: 5.0 }, { itemId: 756, baseRate: 0.3 }, { itemId: 720, baseRate: 0.2 }, { itemId: 4077, baseRate: 0.01, stealProtected: true }],
   },
@@ -5393,7 +5393,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 35, agi: 30, vit: 26, int: 15, dex: 79, luk: 35 },
     size: 'Medium', race: 'Plant', element: 'wind', elementLevel: 1,
     attackRange: 2.0, walkSpeed: 200, attackDelayMs: 1500, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1215.png', sheetFrames: 4, cellW: 43, cellH: 104,
+    sheetUrl: './src/assets/mobs/sheet_mob_1215.png', sheetFrames: 4, cellW: 43, cellH: 104,
     skills: [{ name: 'Wind Attack', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 509, baseRate: 18.0 }, { itemId: 756, baseRate: 1.15 }, { itemId: 608, baseRate: 0.45 }, { itemId: 997, baseRate: 0.1 }, { itemId: 1455, baseRate: 0.2 }, { itemId: 4150, baseRate: 0.01, stealProtected: true }],
   },
@@ -5403,7 +5403,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 72, agi: 45, vit: 46, int: 35, dex: 60, luk: 55 },
     size: 'Medium', race: 'Demi-Human', element: 'water', elementLevel: 3,
     attackRange: 2.0, walkSpeed: 220, attackDelayMs: 916, behavior: ['Aggressive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1264.png', sheetFrames: 8, cellW: 100, cellH: 87,
+    sheetUrl: './src/assets/mobs/sheet_mob_1264.png', sheetFrames: 8, cellW: 100, cellH: 87,
     skills: [{ name: 'Water Ball', element: 'water', mult: 1.65, chance: 0.28 }],
     drops: [{ itemId: 1054, baseRate: 13.0 }, { itemId: 523, baseRate: 3.0 }, { itemId: 756, baseRate: 2.03 }, { itemId: 720, baseRate: 0.5 }, { itemId: 995, baseRate: 0.35 }, { itemId: 1460, baseRate: 0.04 }, { itemId: 4176, baseRate: 0.01, stealProtected: true }],
   },
@@ -5413,7 +5413,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 58, agi: 59, vit: 32, int: 15, dex: 75, luk: 25 },
     size: 'Medium', race: 'Demi-Human', element: 'wind', elementLevel: 2,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 1008, behavior: ['Passive'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1280.png', sheetFrames: 24, cellW: 110, cellH: 134,
+    sheetUrl: './src/assets/mobs/sheet_mob_1280.png', sheetFrames: 24, cellW: 110, cellH: 134,
     skills: [{ name: 'Wind Attack', element: 'wind', mult: 1.45, chance: 0.22 }],
     drops: [{ itemId: 7053, baseRate: 38.8 }, { itemId: 911, baseRate: 25.0 }, { itemId: 1003, baseRate: 3.2 }, { itemId: 998, baseRate: 3.0 }, { itemId: 757, baseRate: 1.24 }, { itemId: 999, baseRate: 0.55 }, { itemId: 4186, baseRate: 0.01, stealProtected: true }],
   },
@@ -5423,7 +5423,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     stats: { str: 60, agi: 60, vit: 40, int: 20, dex: 81, luk: 160 },
     size: 'Medium', race: 'Demi-Human', element: 'wind', elementLevel: 2,
     attackRange: 1.5, walkSpeed: 200, attackDelayMs: 960, behavior: ['Mini-Boss'],
-    sheetUrl: '/src/assets/mobs/sheet_mob_1308.png', sheetFrames: 24, cellW: 106, cellH: 140,
+    sheetUrl: './src/assets/mobs/sheet_mob_1308.png', sheetFrames: 24, cellW: 106, cellH: 140,
     skills: [{ name: 'Thunderstorm', element: 'wind', mult: 1.65, chance: 0.26 }],
     drops: [{ itemId: 7053, baseRate: 44.13 }, { itemId: 7054, baseRate: 35.0 }, { itemId: 1003, baseRate: 5.8 }, { itemId: 998, baseRate: 3.6 }, { itemId: 999, baseRate: 1.8 }, { itemId: 994, baseRate: 1.6 }, { itemId: 4187, baseRate: 0.01, stealProtected: true }],
   },
@@ -8612,7 +8612,7 @@ export function getSkillsForJob(job: RpgJobClass): SkillNodeDef[] {
 }
 
 export function getSkillIconUrl(skillId: string): string {
-  return `/src/assets/skills/${skillId}.png`;
+  return `./src/assets/skills/${skillId}.png`;
 }
 
 export function getSkillsByTierForJob(job: RpgJobClass): Record<JobTier, SkillNodeDef[]> {

@@ -63,7 +63,7 @@ export function preloadRoVfxSprites(): void {
     if (vfxImageCache.has(key)) return;
     const img = new Image();
     img.referrerPolicy = 'no-referrer';
-    img.src = `/src/assets/vfx/vfx_${key}.png`;
+    img.src = `./src/assets/vfx/vfx_${key}.png`;
     vfxImageCache.set(key, img);
   });
 }

@@ -1,0 +1,6 @@
+{
+  "name": "Midgard Arena — Ragnarok PvP",
+  "description": "Simulador tático de combate 3v3 em tempo real baseado no Ragnarok Online clássico (nível 99), com Sniper, Paladin e Wizard contra Priest, Assassin e Knight.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

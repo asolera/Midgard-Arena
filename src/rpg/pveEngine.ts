@@ -23,6 +23,7 @@ import {
   computeRpgDerivedStats,
   getActiveAspdPotion,
   getActiveSkillBuffs,
+  getMobSwarmPenalties,
   getRequiredBaseExp,
   getRequiredJobExp,
   getSkillCastLevel,
@@ -4939,7 +4940,7 @@ export class PveAutoBattleEngine {
       if (!mob.alive || !mob.targetHeroId) continue;
       const th = aliveHeroes.find((hero) => hero.char.id === mob.targetHeroId);
       if (!th) continue;
-      if (dist(mob.x, mob.y, th.x, th.y) <= mob.def.attackRange + 1.8) {
+      if (dist(mob.x, mob.y, th.x, th.y) <= mob.def.attackRange + 2.4) {
         attackerCounts.set(th.char.id, (attackerCounts.get(th.char.id) ?? 0) + 1);
       }
     }
@@ -5158,18 +5159,27 @@ export class PveAutoBattleEngine {
                     duration: 8,
                   });
                 }
-                // Classic Pre-Renewal RO: taking damage interrupts spell casting unless equipped with Phen Card!
-                if (h.casting && !h.cardBonuses.uninterruptibleCast && h.hp > 0) {
+                // Classic Pre-Renewal RO: taking damage interrupts spell casting unless equipped with Phen Card
+                // or casting an inherently uninterruptible skill (Grand Cross, Asura Strike).
+                const isUninterruptibleSkill =
+                  h.casting?.skillId === 'cr_grandcross' || h.casting?.skillId === 'mo_asura';
+                if (h.casting && !h.cardBonuses.uninterruptibleCast && !isUninterruptibleSkill && h.hp > 0) {
                   h.casting = null;
                   h.pose = 'hurt';
                   h.poseTimer = 0.25;
                   h.poseDuration = 0.25;
                   h.globalDelay = Math.max(h.globalDelay, 0.35);
                   this.spawnText('Cast Interrompido!', h.x, h.y, 'callout');
-                } else if (h.buffs.endureTimer <= 0 && !h.casting && (h.poseTimer <= 0 || h.pose === 'hurt')) {
-                  h.pose = 'hurt';
-                  h.poseTimer = 0.22;
-                  h.poseDuration = 0.22;
+                } else if (h.buffs.endureTimer <= 0 && !h.casting) {
+                  if (h.poseTimer <= 0 || h.pose === 'hurt') {
+                    h.pose = 'hurt';
+                    h.poseTimer = 0.22;
+                    h.poseDuration = 0.22;
+                  }
+                  const swarmPen = getMobSwarmPenalties(activeAttackers);
+                  if (swarmPen.hitLockSec > 0 && h.hp > 0) {
+                    h.globalDelay = Math.max(h.globalDelay, swarmPen.hitLockSec);
+                  }
                 }
                 this.spawnText(`${incomingDmg}`, h.x, h.y, 'enemyHit');
                 this.vfx.push({

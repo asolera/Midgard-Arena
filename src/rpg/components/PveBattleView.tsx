@@ -33,6 +33,7 @@ import {
   isInfernoDifficulty,
   isNormalSecondJob,
 } from '../database';
+import { getMobSwarmPenalties } from '../formulas';
 import { PveAutoBattleEngine, PveHudState } from '../pveEngine';
 import { BattleReport, InventoryEntry, MapDifficulty, PlayerCharacter } from '../types';
 import { HeroSpritePreview } from './HeroSpritePreview';
@@ -339,17 +340,16 @@ export function PveBattleView({
 
                       {/* Classic RO Mob-Swarm Penalty Badge (3+ monsters attacking the same hero) */}
                       {hero.alive && hero.attackersCount >= 3 && (() => {
-                        const extra = hero.attackersCount - 2;
-                        const fleeCut = Math.min(90, extra * 10);
-                        const defCut = Math.min(75, extra * 5);
+                        const pen = getMobSwarmPenalties(hero.attackersCount);
                         return (
                           <div
-                            title={`Penalidade de Cerco RO: ${hero.attackersCount} monstros atacando simultaneamente (-${fleeCut}% FLEE / -${defCut}% DEF)`}
-                            className="mt-1 flex items-center justify-between rounded border border-red-500/75 bg-red-950/90 px-1.5 py-0.5 font-mono-num text-[9px] font-extrabold text-red-200 animate-pulse"
+                            title={`Penalidade de Cerco RO: ${hero.attackersCount} monstros atacando simultaneamente (-${pen.fleeCutPct}% FLEE / -${pen.defCutPct}% DEF${pen.dmgBonusPct > 0 ? ` / +${pen.dmgBonusPct}% Dano Recebido` : ''} • Hit-Lock sem Vigor)`}
+                            className="mt-1 flex flex-wrap items-center justify-between gap-x-1.5 rounded border border-red-500/80 bg-red-950/92 px-1.5 py-0.5 font-mono-num text-[9px] font-extrabold text-red-200 animate-pulse"
                           >
                             <span>CERCADO (x{hero.attackersCount})</span>
                             <span className="text-amber-300">
-                              -{fleeCut}% FLEE • -{defCut}% DEF
+                              -{pen.fleeCutPct}% FLEE • -{pen.defCutPct}% DEF
+                              {pen.dmgBonusPct > 0 ? ` • +${pen.dmgBonusPct}% DANO` : ''}
                             </span>
                           </div>
                         );

@@ -102,6 +102,7 @@ interface WorldMapHubProps {
   onAdminSetExpRate: (rate: number) => void;
   onAdminSetDropRate: (rate: number) => void;
   onAdminSetZeny: (zeny: number) => void;
+  onAdminUnlockAllMaps: () => void;
   onResetAccount: () => void;
   onSelectMapDifficulty: (mapId: string, difficulty: MapDifficulty) => void;
   onClaimMasteryReward: (mapId: string, difficulty: MapDifficulty) => void;
@@ -164,6 +165,7 @@ export function WorldMapHub({
   onAdminSetExpRate,
   onAdminSetDropRate,
   onAdminSetZeny,
+  onAdminUnlockAllMaps,
   onResetAccount,
   onSelectMapDifficulty,
   onClaimMasteryReward,
@@ -1046,6 +1048,42 @@ export function WorldMapHub({
                 +100k
               </button>
             </div>
+
+            {/* Unlock All Maps Control */}
+            {(() => {
+              const allMapIds = Object.keys(MAPS_DB);
+              const lockedCount = allMapIds.filter((id) => !account.unlockedMaps.includes(id)).length;
+              const allUnlocked = lockedCount === 0;
+              return (
+                <button
+                  type="button"
+                  disabled={allUnlocked}
+                  onClick={onAdminUnlockAllMaps}
+                  title={
+                    allUnlocked
+                      ? 'Todos os mapas do mundo já estão liberados'
+                      : 'Liberar todos os mapas e calabouços sem gastar Pontos de Exploração'
+                  }
+                  className={`flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-extrabold transition ${
+                    allUnlocked
+                      ? 'border-emerald-500/35 bg-emerald-950/50 text-emerald-300/80 cursor-default'
+                      : 'border-emerald-300/70 bg-emerald-700/80 text-emerald-50 hover:bg-emerald-600 cursor-pointer'
+                  }`}
+                >
+                  {allUnlocked ? (
+                    <>
+                      <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+                      Todos os Mapas Liberados
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-3 w-3 text-[#fef08a]" />
+                      Liberar Todos os Mapas ({lockedCount})
+                    </>
+                  )}
+                </button>
+              );
+            })()}
           </div>
         </div>
       )}

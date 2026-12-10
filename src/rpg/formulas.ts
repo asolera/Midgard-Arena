@@ -1283,6 +1283,51 @@ export function calculatePlayerMagicDamage(
   return Math.max(1, Math.round(afterDef * elemMult));
 }
 
+export interface MobSwarmPenalties {
+  extraAttackers: number;
+  fleeCutPct: number;
+  defCutPct: number;
+  dmgBonusPct: number;
+  hitCapPct: number;
+  hitLockSec: number;
+}
+
+/**
+ * Severe Pre-Renewal RO Multi-Monster ("Mobbing / Cerco") Penalty:
+ * When 3+ monsters surround a character simultaneously:
+ * - FLEE collapses by -15% per extra attacker (down to 0% FLEE at 9+ mobs)
+ * - Hard & Soft/VIT DEF collapse by -12% per extra attacker (down to 0% DEF at 11+ mobs)
+ * - Monster hit cap rises from 95% up to 100%
+ * - Starting at 4+ attackers, overwhelmed posture amplifies incoming damage (+8% per mob past 3rd, up to +120%)
+ * - Without Endure, rapid hits inflict brief hit-lock flinch delay
+ */
+export function getMobSwarmPenalties(activeAttackers: number): MobSwarmPenalties {
+  const extraAttackers = Math.max(0, activeAttackers - 2);
+  if (extraAttackers <= 0) {
+    return {
+      extraAttackers: 0,
+      fleeCutPct: 0,
+      defCutPct: 0,
+      dmgBonusPct: 0,
+      hitCapPct: 95,
+      hitLockSec: 0,
+    };
+  }
+  const fleeCutPct = Math.min(100, extraAttackers * 15);
+  const defCutPct = Math.min(100, extraAttackers * 12);
+  const dmgBonusPct = Math.min(120, Math.max(0, activeAttackers - 3) * 8);
+  const hitCapPct = Math.min(100, 95 + extraAttackers);
+  const hitLockSec = Math.min(0.28, 0.08 + extraAttackers * 0.025);
+  return {
+    extraAttackers,
+    fleeCutPct,
+    defCutPct,
+    dmgBonusPct,
+    hitCapPct,
+    hitLockSec,
+  };
+}
+
 export function calculateMonsterAttackDamage(
   mob: MonsterDef,
   derived: RpgDerivedStats,
@@ -1293,25 +1338,22 @@ export function calculateMonsterAttackDamage(
   if (Math.random() * 100 < derived.perfectDodge) {
     return { damage: 0, isMiss: true };
   }
-  // Authentic Pre-Renewal RO Multi-Monster ("Mobbing") Penalty:
-  // When 3+ monsters attack the same character simultaneously:
-  // -10% FLEE per monster beyond the 2nd (up to -90%)
-  // -5% DEF (Hard & Soft/VIT DEF) per monster beyond the 2nd (up to -75%)
-  const extraAttackers = Math.max(0, activeAttackers - 2);
-  const fleeMult = Math.max(0.1, 1 - extraAttackers * 0.1);
-  const defMult = Math.max(0.25, 1 - extraAttackers * 0.05);
+  const swarm = getMobSwarmPenalties(activeAttackers);
+  const fleeMult = Math.max(0, 1 - swarm.fleeCutPct / 100);
+  const defMult = Math.max(0, 1 - swarm.defCutPct / 100);
   const effectiveFlee = Math.floor(derived.flee * fleeMult);
   const effectiveHardDef = derived.hardDef * defMult;
   const effectiveSoftDef = Math.floor(derived.softDef * defMult);
 
   const mobHit = mob.level + mob.stats.dex;
-  const hitChance = Math.max(5, Math.min(95, 80 + mobHit - effectiveFlee));
+  const hitChance = Math.max(5, Math.min(swarm.hitCapPct, 80 + mobHit - effectiveFlee));
   if (Math.random() * 100 > hitChance) {
     return { damage: 0, isMiss: true };
   }
   const raw = (mob.atkMin + Math.random() * (mob.atkMax - mob.atkMin)) * mult;
-  const reduced = raw * (1 - effectiveHardDef / 100) - effectiveSoftDef;
-  return { damage: Math.max(1, Math.round(reduced)), isMiss: false };
+  const reduced = Math.max(1, raw * (1 - effectiveHardDef / 100) - effectiveSoftDef);
+  const swarmMult = 1 + swarm.dmgBonusPct / 100;
+  return { damage: Math.max(1, Math.round(reduced * swarmMult)), isMiss: false };
 }
 
 export interface CharacterDpsEstimate {

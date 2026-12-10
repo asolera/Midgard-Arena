@@ -1318,9 +1318,9 @@ export function PronteraNpcModal({
 
         {/* ==================== TOOL / WEAPON / ARMOR DEALER INTERFACE ==================== */}
         {npc.id !== 'kafra' && npc.id !== 'refiner' && (
-          <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Dealer Tabs + Character Comparison Target Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/25 bg-[#15110d] px-5 py-2.5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-2 sm:px-5 sm:py-2.5">
               <div className="flex gap-2">
                 <button
                   onClick={() => {
@@ -1328,7 +1328,7 @@ export function PronteraNpcModal({
                     setDealerTab('buy');
                     setFeedback(null);
                   }}
-                  className={`flex items-center gap-1.5 rounded border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold transition cursor-pointer sm:px-3.5 ${
                     dealerTab === 'buy'
                       ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
                       : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
@@ -1343,7 +1343,7 @@ export function PronteraNpcModal({
                     setDealerTab('sell');
                     setFeedback(null);
                   }}
-                  className={`flex items-center gap-1.5 rounded border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold transition cursor-pointer sm:px-3.5 ${
                     dealerTab === 'sell'
                       ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
                       : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
@@ -1355,13 +1355,13 @@ export function PronteraNpcModal({
               </div>
 
               {dealerTab === 'buy' && npc.id !== 'tool_dealer' && account.characters.length > 1 && (
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <span className="text-[#9e8c72]">Comparar com:</span>
+                <div className="flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto text-[11px]">
+                  <span className="shrink-0 whitespace-nowrap text-[#9e8c72]">Comparar com:</span>
                   {account.characters.map((c) => (
                     <button
                       key={c.id}
                       onClick={() => onSwitchChar(c.id)}
-                      className={`rounded border px-2 py-0.5 font-bold cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 font-bold cursor-pointer ${
                         c.id === selectedChar.id
                           ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
                           : 'border-[#c8a15a]/25 bg-[#1b1510] text-[#b4a185]'
@@ -1376,8 +1376,8 @@ export function PronteraNpcModal({
 
             {/* BUY TAB */}
             {dealerTab === 'buy' && (
-              <div className="flex flex-1 flex-col overflow-hidden">
-                <div className="flex-1 overflow-y-auto p-5">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {(npc.shopItemIds ?? []).map((itemId) => {
                       const item = ITEMS_DB[itemId];
@@ -1478,75 +1478,87 @@ export function PronteraNpcModal({
                   const fitsWeight = totalWeight <= weightInfo.remainingWeight;
 
                   return (
-                    <div className="space-y-2.5 border-t border-[#c8a15a]/35 bg-[#130f0c] px-5 py-3.5">
-                      {item.category === 'equip' && (
-                        <EquipmentComparisonCard
-                          character={selectedChar}
-                          candidateItemId={item.id}
-                        />
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#fff4de]">
-                            {item.name} —{' '}
-                            <span className="font-mono-num text-[#fde68a]">
-                              {totalCost.toLocaleString()} Zeny
-                            </span>{' '}
-                            <span className="font-mono-num text-[10px] text-[#cbb89a]">
-                              (Peso: +{formatWeight(totalWeight)})
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[#a79579]">{item.description}</div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {(item.category === 'usable' || item.equipSlot === 'ammo') && (
-                            <div className="flex items-center gap-1">
-                              {(item.equipSlot === 'ammo' ? [50, 100, 300, 500] : [1, 5, 10]).map(
-                                (q) => (
-                                  <button
-                                    key={q}
-                                    onClick={() => setBuyQty(q)}
-                                    className={`rounded border px-2 py-1 font-mono-num text-[11px] font-bold cursor-pointer ${
-                                      buyQty === q
-                                        ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
-                                        : 'border-[#c8a15a]/30 bg-[#1b1510] text-[#b4a185]'
-                                    }`}
-                                  >
-                                    x{q}
-                                  </button>
-                                )
-                              )}
+                    <div className="flex max-h-[62vh] shrink-0 flex-col border-t-2 border-[#c8a15a]/50 bg-[#130f0c] sm:max-h-[54vh]">
+                      {/* Scrollable Comparison & Description Body */}
+                      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#fff4de]">
+                              {item.name} —{' '}
+                              <span className="font-mono-num text-[#fde68a]">
+                                {totalCost.toLocaleString()} Zeny
+                              </span>{' '}
+                              <span className="font-mono-num text-[10px] text-[#cbb89a]">
+                                (Peso: +{formatWeight(totalWeight)})
+                              </span>
                             </div>
-                          )}
-
+                            <div className="text-[11px] text-[#a79579]">{item.description}</div>
+                          </div>
                           <button
-                            disabled={!canAfford || !fitsWeight}
-                            onClick={() => {
-                              onBuyItem(item.id, buyQty, unitPrice);
-                              setFeedback(
-                                `Comprou ${buyQty}x ${item.name} por ${totalCost.toLocaleString()} Zeny!`
-                              );
-                              if (item.category === 'equip') {
-                                const defaultChar =
-                                  canEquipItem(selectedChar, item.id).ok
-                                    ? selectedChar
-                                    : account.characters.find((c) => canEquipItem(c, item.id).ok) ??
-                                      selectedChar;
-                                setEquipTargetCharId(defaultChar.id);
-                                setEquipPromptItemId(item.id);
-                              }
-                            }}
-                            className="rounded border-2 border-[#f5d999] bg-gradient-to-b from-[#b9822d] to-[#865817] px-4 py-2 text-xs font-extrabold text-[#fff8e7] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                            type="button"
+                            onClick={() => setSelectedShopItemId(null)}
+                            title="Fechar comparativo do item"
+                            className="shrink-0 rounded border border-[#c8a15a]/35 bg-[#1f1812] p-1 text-[#cbb89a] hover:border-[#f0c774] hover:text-white cursor-pointer"
                           >
-                            {!canAfford
-                              ? 'Zeny Insuficiente'
-                              : !fitsWeight
-                                ? 'Peso Insuficiente'
-                                : `Comprar ${buyQty}x (${totalCost.toLocaleString()}z)`}
+                            <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
+
+                        {item.category === 'equip' && (
+                          <EquipmentComparisonCard
+                            character={selectedChar}
+                            candidateItemId={item.id}
+                          />
+                        )}
+                      </div>
+
+                      {/* Always-Visible Pinned Buy Action Bar */}
+                      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#c8a15a]/25 bg-[#1a140f] px-3 py-2 sm:justify-end sm:px-5 sm:py-2.5">
+                        {(item.category === 'usable' || item.equipSlot === 'ammo') && (
+                          <div className="flex items-center gap-1">
+                            {(item.equipSlot === 'ammo' ? [50, 100, 300, 500] : [1, 5, 10]).map(
+                              (q) => (
+                                <button
+                                  key={q}
+                                  onClick={() => setBuyQty(q)}
+                                  className={`rounded border px-2 py-1 font-mono-num text-[11px] font-bold cursor-pointer ${
+                                    buyQty === q
+                                      ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
+                                      : 'border-[#c8a15a]/30 bg-[#1b1510] text-[#b4a185]'
+                                  }`}
+                                >
+                                  x{q}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        )}
+
+                        <button
+                          disabled={!canAfford || !fitsWeight}
+                          onClick={() => {
+                            onBuyItem(item.id, buyQty, unitPrice);
+                            setFeedback(
+                              `Comprou ${buyQty}x ${item.name} por ${totalCost.toLocaleString()} Zeny!`
+                            );
+                            if (item.category === 'equip') {
+                              const defaultChar =
+                                canEquipItem(selectedChar, item.id).ok
+                                  ? selectedChar
+                                  : account.characters.find((c) => canEquipItem(c, item.id).ok) ??
+                                    selectedChar;
+                              setEquipTargetCharId(defaultChar.id);
+                              setEquipPromptItemId(item.id);
+                            }
+                          }}
+                          className="ml-auto rounded border-2 border-[#f5d999] bg-gradient-to-b from-[#b9822d] to-[#865817] px-4 py-2 text-xs font-extrabold text-[#fff8e7] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        >
+                          {!canAfford
+                            ? 'Zeny Insuficiente'
+                            : !fitsWeight
+                              ? 'Peso Insuficiente'
+                              : `Comprar ${buyQty}x (${totalCost.toLocaleString()}z)`}
+                        </button>
                       </div>
                     </div>
                   );
@@ -1680,7 +1692,7 @@ export function PronteraNpcModal({
               onClick={(e) => e.stopPropagation()}
               className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border-2 border-[#f0c774] bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.9)]"
             >
-              <div className="flex items-center justify-between border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-4 py-2.5">
+              <div className="flex shrink-0 items-center justify-between border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <Shield className="h-4 w-4 text-[#fef08a]" />
                   <h3 className="font-display text-xs font-bold tracking-widest text-[#f8ead0]">
@@ -1695,7 +1707,7 @@ export function PronteraNpcModal({
                 </button>
               </div>
 
-              <div className="space-y-4 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
                 {/* Purchased Item Header */}
                 <div className="flex items-center gap-3 rounded border border-[#c8a15a]/35 bg-[#130f0c] p-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-[#f0c774]/45 bg-[#1f1812]">

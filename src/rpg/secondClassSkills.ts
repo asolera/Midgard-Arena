@@ -202,8 +202,8 @@ export const SECOND_CLASS_SKILLS_DB: Record<string, SkillNodeDef> = {
     range: 4.2,
     element: 'holy',
     targetType: 'aoeEnemy',
-    description: 'Calls down a radiant Holy cross combining ATK & MATK to obliterate all nearby foes.',
-    effectSummary: (lv) => `${140 + lv * 45}% (ATK+MATK) Sagrado em área (3 hits)`,
+    description: 'Calls down a radiant Holy cross combining ATK & MATK to obliterate all nearby foes. Cannot be interrupted while casting.',
+    effectSummary: (lv) => `${140 + lv * 45}% (ATK+MATK) Sagrado em área (3 hits • Cast ininterrupto)`,
   },
 
   // ==================== WIZARD (BRUXO) ====================

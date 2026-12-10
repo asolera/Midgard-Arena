@@ -280,6 +280,18 @@ export default function App() {
     setAccount((prev) => ({ ...prev, zeny: safe }));
   }, []);
 
+  const handleAdminUnlockAllMaps = useCallback(() => {
+    if (!adminModeRef.current) return;
+    const allMapIds = Object.keys(MAPS_DB);
+    roAudio.unlock();
+    roAudio.playMapUnlock();
+    setAccount((prev) => {
+      const merged = Array.from(new Set([...prev.unlockedMaps, ...allMapIds]));
+      if (merged.length === prev.unlockedMaps.length) return prev;
+      return { ...prev, unlockedMaps: merged };
+    });
+  }, []);
+
   const handleResetAccount = useCallback(() => {
     roAudio.playUiClose();
     const fresh = createInitialAccountState();
@@ -2970,6 +2982,7 @@ export default function App() {
           onAdminSetExpRate={handleAdminSetExpRate}
           onAdminSetDropRate={handleAdminSetDropRate}
           onAdminSetZeny={handleAdminSetZeny}
+          onAdminUnlockAllMaps={handleAdminUnlockAllMaps}
           onResetAccount={handleResetAccount}
           onSelectMapDifficulty={handleSelectMapDifficulty}
           onClaimMasteryReward={handleClaimMasteryReward}

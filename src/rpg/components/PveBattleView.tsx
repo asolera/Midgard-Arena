@@ -482,7 +482,7 @@ export function PveBattleView({
 
         {/* Combined Party Total HP / SP Bar (between Party Cards and Center Card) */}
         {hud.heroes.length > 0 && (
-          <div className="pointer-events-auto hidden w-56 flex-col rounded border border-[#c8a15a]/60 bg-[#17120e]/92 px-3 py-2 shadow-lg md:flex">
+          <div className="pointer-events-auto hidden w-56 flex-col rounded border border-[#c8a15a]/60 bg-[#17120e]/92 px-3 py-2 shadow-lg sm:order-2 md:flex">
             <div className="flex items-center justify-between gap-1 text-[10px]">
               <span className="flex items-center gap-1 font-display font-bold uppercase tracking-wider text-[#f5d999]">
                 <Users className="h-3 w-3 text-[#fde047]" />
@@ -529,7 +529,7 @@ export function PveBattleView({
 
         {/* Center Map & Timer Badge */}
         <div
-          className={`hidden flex-col items-center rounded border px-4 py-1.5 text-center shadow-lg sm:flex ${
+          className={`hidden flex-col items-center rounded border px-4 py-1.5 text-center shadow-lg sm:order-3 sm:flex ${
             isInfernoDifficulty(difficulty)
               ? 'border-red-500/90 bg-[#260b0d]/95 shadow-[0_0_20px_rgba(239,68,68,0.45)]'
               : 'border-[#c8a15a]/50 bg-[#17120e]/92'
@@ -561,7 +561,7 @@ export function PveBattleView({
         </div>
 
         {/* Enemy Group Bar + Audio / Pause / Flee Controls (Row 1 on mobile) */}
-        <div className="pointer-events-auto order-1 flex w-full items-start gap-1.5 sm:order-3 sm:w-auto sm:gap-2">
+        <div className="pointer-events-auto order-1 flex w-full items-start gap-1.5 sm:order-4 sm:w-auto sm:gap-2">
           {(() => {
             const bossEnemies = hud.enemies.filter((e) => e.isEliteOrMvp);
             const singleBoss = hud.enemies.length === 1 && hud.enemies[0].isEliteOrMvp;

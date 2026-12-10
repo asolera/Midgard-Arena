@@ -102,6 +102,25 @@ export function PveBattleView({
   const [hud, setHud] = useState<PveHudState>(() => engineRef.current!.getHudState());
   const [finalReport, setFinalReport] = useState<BattleReport | null>(null);
   const [audioSnap, setAudioSnap] = useState(() => roAudio.getSettings());
+  const [panInfo, setPanInfo] = useState<{ canPan: boolean; ratio: number; visibleFraction: number }>({
+    canPan: false,
+    ratio: 0.5,
+    visibleFraction: 1,
+  });
+  const [hasPanned, setHasPanned] = useState(false);
+  const panDragRef = useRef<{
+    pointerId: number | null;
+    lastX: number;
+    lastTime: number;
+    velocityX: number;
+    active: boolean;
+  }>({
+    pointerId: null,
+    lastX: 0,
+    lastTime: 0,
+    velocityX: 0,
+    active: false,
+  });
 
   useEffect(() => roAudio.subscribe(() => setAudioSnap(roAudio.getSettings())), []);
 
@@ -139,6 +158,14 @@ export function PveBattleView({
 
         engine.update(rawDt);
 
+        // Apply smooth kinetic inertia after releasing a horizontal pan swipe
+        const drag = panDragRef.current;
+        if (!drag.active && Math.abs(drag.velocityX) > 6) {
+          engine.panCameraX(drag.velocityX * rawDt);
+          drag.velocityX *= Math.pow(0.05, rawDt);
+          if (Math.abs(drag.velocityX) <= 6) drag.velocityX = 0;
+        }
+
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const cssW = canvas.width / dpr;
         const cssH = canvas.height / dpr;
@@ -152,6 +179,7 @@ export function PveBattleView({
           hudAccum = 0;
           const snap = engine.getHudState();
           setHud(snap);
+          setPanInfo(engine.getCameraPanInfo());
           if (engine.phase === 'ENDED' && engine.report && !completedRef.current) {
             completedRef.current = true;
             const enriched = onCompleteRef.current(engine.report, mobIds);
@@ -236,10 +264,67 @@ export function PveBattleView({
   const weightPct =
     maxWeight > 0 ? Math.min(100, Math.round((currentWeight / maxWeight) * 100)) : 0;
 
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const engine = engineRef.current;
+    if (!engine || finalReport) return;
+    if (!engine.getCameraPanInfo().canPan) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panDragRef.current = {
+      pointerId: e.pointerId,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      velocityX: 0,
+      active: true,
+    };
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const drag = panDragRef.current;
+    const engine = engineRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId || !engine) return;
+    const now = performance.now();
+    const dx = e.clientX - drag.lastX;
+    const dtSec = Math.max(0.004, (now - drag.lastTime) / 1000);
+    if (Math.abs(dx) > 0.5) {
+      engine.panCameraX(dx);
+      drag.velocityX = drag.velocityX * 0.45 + (dx / dtSec) * 0.55;
+      drag.lastX = e.clientX;
+      drag.lastTime = now;
+      if (!hasPanned) setHasPanned(true);
+      setPanInfo(engine.getCameraPanInfo());
+    }
+  };
+
+  const handleCanvasPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const drag = panDragRef.current;
+    if (drag.pointerId !== e.pointerId) return;
+    drag.active = false;
+    drag.pointerId = null;
+    if (performance.now() - drag.lastTime > 90) {
+      drag.velocityX = 0;
+    }
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#14110e]">
-      {/* Live Battle Canvas (no blur / filter over live gameplay!) */}
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      {/* Live Battle Canvas (no blur / filter over live gameplay; supports horizontal drag-pan in portrait!) */}
+      <canvas
+        ref={canvasRef}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={handleCanvasPointerEnd}
+        onPointerCancel={handleCanvasPointerEnd}
+        className={`block h-full w-full touch-none select-none ${
+          panInfo.canPan ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
+      />
 
       {/* Top Battle HUD */}
       <header className="pointer-events-none absolute top-0 right-0 left-0 z-10 flex flex-col gap-1.5 p-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-3.5">
@@ -732,6 +817,42 @@ export function PveBattleView({
               Horda Final ({hud.waveInfo.currentWave}/{hud.waveInfo.totalWaves})
             </div>
           )}
+        </div>
+      )}
+
+      {/* Mobile Portrait Horizontal Camera Pan Indicator & Quick-Center Control */}
+      {panInfo.canPan && !finalReport && hud.phase !== 'PAUSED' && (
+        <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-1 px-4">
+          {!hasPanned && (
+            <div className="rounded-full border border-[#c8a15a]/55 bg-[#16110d]/85 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#f5d999] shadow-md">
+              ← Arraste para ver as laterais →
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              panDragRef.current.velocityX = 0;
+              engineRef.current?.resetCameraPan();
+              if (engineRef.current) setPanInfo(engineRef.current.getCameraPanInfo());
+            }}
+            title="Toque para centralizar a câmera"
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#c8a15a]/50 bg-[#16110d]/80 px-2.5 py-1 shadow-lg backdrop-blur-[2px] cursor-pointer"
+          >
+            <div className="relative h-1.5 w-36 overflow-hidden rounded-full bg-[#31261b]">
+              <div
+                className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-[#d9a74a] via-[#fef08a] to-[#d9a74a]"
+                style={{
+                  width: `${Math.round(panInfo.visibleFraction * 100)}%`,
+                  left: `${Math.round(panInfo.ratio * (1 - panInfo.visibleFraction) * 100)}%`,
+                }}
+              />
+            </div>
+            {Math.abs(panInfo.ratio - 0.5) > 0.08 && (
+              <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#fef08a]">
+                Centro
+              </span>
+            )}
+          </button>
         </div>
       )}
 

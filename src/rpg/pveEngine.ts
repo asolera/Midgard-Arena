@@ -427,11 +427,15 @@ export class PveAutoBattleEngine {
   private bgImg: HTMLImageElement | null = null;
   private bgLoaded = false;
 
-  // Viewport cache
+  // Viewport cache & horizontal camera pan (used on mobile portrait / narrow viewports)
+  private viewW = 1280;
+  private viewH = 720;
   private imgX = 0;
   private imgY = 0;
   private imgW = 1280;
   private imgH = 720;
+  private cameraPanX = 0;
+  private maxPanX = 0;
 
   // Party combat report accumulators
   private difficulty: MapDifficulty = 'easy';
@@ -822,17 +826,40 @@ export class PveAutoBattleEngine {
     return this.report;
   }
 
+  public panCameraX(deltaPx: number): void {
+    if (this.maxPanX <= 0 || !Number.isFinite(deltaPx)) return;
+    this.cameraPanX = clamp(this.cameraPanX + deltaPx, -this.maxPanX, this.maxPanX);
+  }
+
+  public resetCameraPan(): void {
+    this.cameraPanX = 0;
+  }
+
+  public getCameraPanInfo(): { canPan: boolean; ratio: number; visibleFraction: number } {
+    const canPan = this.maxPanX > 20;
+    const ratio =
+      this.maxPanX > 0 ? clamp(0.5 - this.cameraPanX / (2 * this.maxPanX), 0, 1) : 0.5;
+    const visibleFraction = clamp(this.viewW / Math.max(1, this.imgW), 0.15, 1);
+    return { canPan, ratio, visibleFraction };
+  }
+
   private updateViewport(w: number, h: number): void {
+    this.viewW = Math.max(1, w);
+    this.viewH = Math.max(1, h);
     const aspect = 16 / 9;
     if (w / Math.max(1, h) > aspect) {
       this.imgW = w;
       this.imgH = w / aspect;
+      this.maxPanX = 0;
+      this.cameraPanX = 0;
       this.imgX = 0;
       this.imgY = (h - this.imgH) * 0.5;
     } else {
       this.imgH = h;
       this.imgW = h * aspect;
-      this.imgX = (w - this.imgW) * 0.5;
+      this.maxPanX = Math.max(0, (this.imgW - w) * 0.5);
+      this.cameraPanX = clamp(this.cameraPanX, -this.maxPanX, this.maxPanX);
+      this.imgX = (w - this.imgW) * 0.5 + this.cameraPanX;
       this.imgY = 0;
     }
   }

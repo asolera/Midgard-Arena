@@ -277,10 +277,10 @@ export function PronteraNpcModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[95dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)] sm:max-h-[90vh]"
+        className="flex h-[94dvh] max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)] sm:h-auto sm:max-h-[90vh]"
       >
         {/* Classic RO NPC Titlebar */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-3 py-2 sm:px-4 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <Sparkles className="h-4 w-4 shrink-0 text-[#fef08a]" />
             <h2 className="font-display truncate text-xs font-bold tracking-wider text-[#f8ead0] sm:text-sm sm:tracking-widest">
@@ -304,43 +304,43 @@ export function PronteraNpcModal({
           </div>
         </div>
 
-        {/* NPC Dialogue Banner with Authentic RO NPC Sprite */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/30 bg-[#130f0c] px-3 py-2.5 sm:gap-3 sm:px-5 sm:py-3">
-          <div className="flex items-center gap-2.5 min-w-0 sm:gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-gradient-to-b from-[#282018] to-[#120e0b] p-1 shadow-inner sm:h-16 sm:w-16">
+        {/* NPC Dialogue Banner with Authentic RO NPC Sprite (Compact on Mobile so Shop + Buy Bar Have Full Room) */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[#c8a15a]/30 bg-[#130f0c] px-3 py-1.5 sm:gap-3 sm:px-5 sm:py-3">
+          <div className="flex items-center gap-2 min-w-0 sm:gap-3.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#c8a15a]/55 bg-gradient-to-b from-[#282018] to-[#120e0b] p-0.5 shadow-inner sm:h-16 sm:w-16 sm:border-2 sm:p-1">
               <img
                 src={npc.spriteUrl}
                 alt={npc.name}
-                className="max-h-10 w-auto object-contain [image-rendering:pixelated] sm:max-h-14"
+                className="max-h-8 w-auto object-contain [image-rendering:pixelated] sm:max-h-14"
               />
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-extrabold text-[#fff5e2]">{npc.name}</span>
-                <span className="rounded bg-[#2a2016] px-2 py-0.5 text-[10px] font-bold text-[#f0c774]">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="text-xs font-extrabold text-[#fff5e2] sm:text-sm">{npc.name}</span>
+                <span className="hidden rounded bg-[#2a2016] px-2 py-0.5 text-[10px] font-bold text-[#f0c774] sm:inline">
                   {npc.role}
                 </span>
                 {npc.id !== 'kafra' && npc.id !== 'refiner' && discountPct > 0 && (
-                  <span className="rounded bg-emerald-950/85 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <span className="rounded bg-emerald-950/85 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300 sm:px-2 sm:text-[10px]">
                     Discount -{discountPct}%
                   </span>
                 )}
                 {npc.id !== 'kafra' && npc.id !== 'refiner' && overchargePct > 0 && (
-                  <span className="rounded bg-amber-950/85 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                  <span className="rounded bg-amber-950/85 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300 sm:px-2 sm:text-[10px]">
                     Overcharge +{overchargePct}%
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-xs italic text-[#cbb89a]">"{npc.greeting}"</p>
+              <p className="mt-1 hidden text-xs italic text-[#cbb89a] sm:block">"{npc.greeting}"</p>
               {feedback && (
-                <p className="mt-1 text-xs font-bold text-emerald-300">{feedback}</p>
+                <p className="mt-0.5 text-[11px] font-bold text-emerald-300 sm:mt-1 sm:text-xs">{feedback}</p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-3 py-1.5 text-[11px]">
-            <Scale className="h-3.5 w-3.5 text-[#f0c774]" />
-            <span className="text-[#b8a588]">Peso:</span>
+          <div className="flex shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2 py-1 text-[10px] sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[11px]">
+            <Scale className="h-3 w-3 text-[#f0c774] sm:h-3.5 sm:w-3.5" />
+            <span className="hidden text-[#b8a588] sm:inline">Peso:</span>
             <span
               className={`font-mono-num font-bold ${
                 weightPct >= 90 ? 'text-red-400' : 'text-[#fff4de]'
@@ -1377,7 +1377,13 @@ export function PronteraNpcModal({
             {/* BUY TAB */}
             {dealerTab === 'buy' && (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                <div
+                  className={`overflow-y-auto p-2.5 sm:p-5 ${
+                    selectedShopItemId && ITEMS_DB[selectedShopItemId]
+                      ? 'max-h-[26%] min-h-[70px] shrink-0 sm:max-h-none sm:min-h-0 sm:flex-1 sm:shrink'
+                      : 'min-h-0 flex-1'
+                  }`}
+                >
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {(npc.shopItemIds ?? []).map((itemId) => {
                       const item = ITEMS_DB[itemId];
@@ -1478,7 +1484,7 @@ export function PronteraNpcModal({
                   const fitsWeight = totalWeight <= weightInfo.remainingWeight;
 
                   return (
-                    <div className="flex max-h-[62vh] shrink-0 flex-col border-t-2 border-[#c8a15a]/50 bg-[#130f0c] sm:max-h-[54vh]">
+                    <div className="flex min-h-0 flex-1 flex-col border-t-2 border-[#c8a15a]/50 bg-[#130f0c] sm:max-h-[58%] sm:flex-none">
                       {/* Scrollable Comparison & Description Body */}
                       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3">
                         <div className="flex items-start justify-between gap-2">

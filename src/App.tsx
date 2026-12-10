@@ -206,6 +206,10 @@ export default function App() {
     progressPct: number;
   } | null>(null);
   const [openedBoxResult, setOpenedBoxResult] = useState<MysteryBoxRollResult | null>(null);
+  const searchingEncounterRef = useRef(searchingEncounter);
+  searchingEncounterRef.current = searchingEncounter;
+  const travelingStateRef = useRef(travelingState);
+  travelingStateRef.current = travelingState;
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [tutorialTargetId, setTutorialTargetId] = useState<TutorialTargetId | null>(null);
   const autoTutorialTriggeredRef = useRef(false);
@@ -1362,53 +1366,73 @@ export default function App() {
   }, []);
 
   const handleUseFlyWingInTravel = useCallback(() => {
-    if (!travelingState) return;
-    const flyEntry = accountRef.current.inventory.find((e) => e.itemId === 601);
-    if (!flyEntry || flyEntry.quantity <= 0) return;
+    const curTravel = travelingStateRef.current;
+    if (!curTravel) return;
+    const latestInv = accountRef.current.inventory;
+    const totalFly = latestInv.reduce(
+      (sum, e) => (e.itemId === 601 && Number(e.quantity) > 0 ? sum + Math.floor(Number(e.quantity)) : sum),
+      0
+    );
+    if (totalFly <= 0) return;
+
+    // Synchronously deduct in accountRef so rapid clicks/taps can never spend a Fly Wing twice or use when at 0
+    accountRef.current = {
+      ...accountRef.current,
+      inventory: removeInventoryItem(latestInv, 601, 1),
+    };
 
     roAudio.unlock();
     roAudio.playWing();
 
-    const nextDurationMs = Math.max(0, travelingState.durationMs - 1000);
-    const elapsed = Date.now() - travelingState.startedAt;
+    const destId = curTravel.targetMapId;
+    const nextDurationMs = Math.max(0, curTravel.durationMs - 1000);
+    const elapsed = Date.now() - curTravel.startedAt;
     const arrivedNow = elapsed >= nextDurationMs;
-    const destId = travelingState.targetMapId;
+
+    if (arrivedNow) {
+      travelingStateRef.current = null;
+      setTravelingState(null);
+    } else {
+      const nextPct = Math.min(100, Math.round((elapsed / Math.max(1, nextDurationMs)) * 100));
+      const updated = { ...curTravel, durationMs: nextDurationMs, progressPct: nextPct };
+      travelingStateRef.current = updated;
+      setTravelingState(updated);
+    }
 
     setAccount((prev) => {
-      const curFly = prev.inventory.find((e) => e.itemId === 601);
-      if (!curFly || curFly.quantity <= 0) return prev;
+      const curFly = prev.inventory.find((e) => e.itemId === 601 && Number(e.quantity) > 0);
+      if (!curFly) return prev;
       return {
         ...prev,
         inventory: removeInventoryItem(prev.inventory, 601, 1),
         ...(arrivedNow && prev.unlockedMaps.includes(destId) ? { currentMapId: destId } : {}),
       };
     });
-
-    if (arrivedNow) {
-      setTravelingState(null);
-    } else {
-      const nextPct = Math.min(100, Math.round((elapsed / Math.max(1, nextDurationMs)) * 100));
-      setTravelingState((prev) =>
-        prev ? { ...prev, durationMs: nextDurationMs, progressPct: nextPct } : null
-      );
-    }
-  }, [travelingState]);
+  }, []);
 
   const handleUseButterflyWingInTravel = useCallback(() => {
     if (!travelingState) return;
     const latest = accountRef.current;
     const destMap = MAPS_DB[travelingState.targetMapId];
     if (!destMap?.isTown || travelingState.targetMapId !== latest.savedMapId) return;
-    const bwing = latest.inventory.find((e) => e.itemId === 602);
-    if (!bwing || bwing.quantity <= 0) return;
+    const totalBwing = latest.inventory.reduce(
+      (sum, e) => (e.itemId === 602 && Number(e.quantity) > 0 ? sum + Math.floor(Number(e.quantity)) : sum),
+      0
+    );
+    if (totalBwing <= 0) return;
+
+    accountRef.current = {
+      ...latest,
+      inventory: removeInventoryItem(latest.inventory, 602, 1),
+    };
 
     roAudio.unlock();
     roAudio.playWing();
     const destId = latest.savedMapId;
     setTravelingState(null);
     setAccount((prev) => {
-      const curBwing = prev.inventory.find((e) => e.itemId === 602);
-      if (!curBwing || curBwing.quantity <= 0) return prev;
+      const curBwing = prev.inventory.find((e) => e.itemId === 602 && Number(e.quantity) > 0);
+      if (!curBwing) return prev;
       return {
         ...prev,
         inventory: removeInventoryItem(prev.inventory, 602, 1),
@@ -2016,20 +2040,31 @@ export default function App() {
   }, []);
 
   const handleUseFlyWingInSearch = useCallback(() => {
-    if (!searchingEncounter) return;
-    const flyEntry = accountRef.current.inventory.find((e) => e.itemId === 601);
-    if (!flyEntry || flyEntry.quantity <= 0) return;
+    const curSearch = searchingEncounterRef.current;
+    if (!curSearch) return;
+    const latestInv = accountRef.current.inventory;
+    const totalFly = latestInv.reduce(
+      (sum, e) => (e.itemId === 601 && Number(e.quantity) > 0 ? sum + Math.floor(Number(e.quantity)) : sum),
+      0
+    );
+    if (totalFly <= 0) return;
+
+    // Synchronously update accountRef before async React commit so rapid clicks can never consume 0-stock Fly Wings
+    accountRef.current = {
+      ...accountRef.current,
+      inventory: removeInventoryItem(latestInv, 601, 1),
+    };
 
     roAudio.unlock();
     roAudio.playWing();
 
-    const nextDurationMs = Math.max(0, searchingEncounter.durationMs - 1000);
-    const elapsed = Date.now() - searchingEncounter.startedAt;
+    const nextDurationMs = Math.max(0, curSearch.durationMs - 1000);
+    const elapsed = Date.now() - curSearch.startedAt;
     const readyNow = elapsed >= nextDurationMs;
 
     setAccount((prev) => {
-      const curFly = prev.inventory.find((e) => e.itemId === 601);
-      if (!curFly || curFly.quantity <= 0) return prev;
+      const curFly = prev.inventory.find((e) => e.itemId === 601 && Number(e.quantity) > 0);
+      if (!curFly) return prev;
       return {
         ...prev,
         inventory: removeInventoryItem(prev.inventory, 601, 1),
@@ -2037,15 +2072,16 @@ export default function App() {
     });
 
     if (readyNow) {
+      searchingEncounterRef.current = null;
       setSearchingEncounter(null);
       launchEncounterNow();
     } else {
       const nextPct = Math.min(100, Math.round((elapsed / Math.max(1, nextDurationMs)) * 100));
-      setSearchingEncounter((prev) =>
-        prev ? { ...prev, durationMs: nextDurationMs, progressPct: nextPct } : null
-      );
+      const updated = { ...curSearch, durationMs: nextDurationMs, progressPct: nextPct };
+      searchingEncounterRef.current = updated;
+      setSearchingEncounter(updated);
     }
-  }, [searchingEncounter, launchEncounterNow]);
+  }, [launchEncounterNow]);
 
   // ESC cancels searching or traveling overlay when active
   useEffect(() => {
@@ -2361,8 +2397,14 @@ export default function App() {
     !partyMembers.some((c) => c.sitting) &&
     partyMembers.some((c) => !(c.deadUntil && c.deadUntil > Date.now()));
 
-  const flyWingCount = account.inventory.find((e) => e.itemId === 601)?.quantity ?? 0;
-  const butterflyWingCount = account.inventory.find((e) => e.itemId === 602)?.quantity ?? 0;
+  const flyWingCount = account.inventory.reduce(
+    (sum, e) => (e.itemId === 601 && Number(e.quantity) > 0 ? sum + Math.floor(Number(e.quantity)) : sum),
+    0
+  );
+  const butterflyWingCount = account.inventory.reduce(
+    (sum, e) => (e.itemId === 602 && Number(e.quantity) > 0 ? sum + Math.floor(Number(e.quantity)) : sum),
+    0
+  );
   const flyWingItem = ITEMS_DB[601];
   const butterflyWingItem = ITEMS_DB[602];
 
@@ -2373,8 +2415,8 @@ export default function App() {
           (searchingEncounter.durationMs - (Date.now() - searchingEncounter.startedAt)) / 1000
         );
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4">
-            <div className="w-full max-w-md overflow-hidden rounded-lg border-2 border-[#f0c774]/80 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2.5 sm:p-4">
+            <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-lg border-2 border-[#f0c774]/80 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
               <div className="flex items-center justify-between border-b border-[#c8a15a]/40 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <Compass className="h-4 w-4 animate-spin text-[#fef08a]" />
@@ -2391,9 +2433,9 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="p-5 text-center">
+              <div className="p-4 text-center sm:p-5">
                 {/* Scouting Party Sprites */}
-                <div className="flex items-center justify-center gap-2 py-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 py-2">
                   {partyMembers
                     .filter((m) => !(m.deadUntil && m.deadUntil > Date.now()))
                     .map((m) => {
@@ -2446,6 +2488,7 @@ export default function App() {
                     <button
                       type="button"
                       disabled={flyWingCount <= 0}
+                      aria-disabled={flyWingCount <= 0}
                       onClick={() => {
                         if (flyWingCount <= 0) return;
                         handleUseFlyWingInSearch();
@@ -2458,7 +2501,7 @@ export default function App() {
                       className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-extrabold transition ${
                         flyWingCount > 0
                           ? 'border-sky-400/75 bg-gradient-to-b from-[#172c44] to-[#0f1d2e] text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.22)] hover:border-sky-300 hover:brightness-115 active:scale-[0.98] cursor-pointer'
-                          : 'border-[#c8a15a]/20 bg-[#14100d] text-[#6d5f4a] cursor-not-allowed opacity-60'
+                          : 'pointer-events-none border-[#c8a15a]/20 bg-[#14100d] text-[#6d5f4a] cursor-not-allowed opacity-55'
                       }`}
                     >
                       <img
@@ -2510,15 +2553,15 @@ export default function App() {
         );
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="w-full max-w-lg overflow-hidden rounded-lg border-2 border-emerald-400/75 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 sm:p-4">
+            <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-lg border-2 border-emerald-400/75 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
               <div className="flex items-center justify-between border-b border-emerald-500/35 bg-gradient-to-r from-[#16261d] via-[#1f3528] to-[#16261d] px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 animate-bounce text-emerald-300" />
-                  <span className="font-display text-xs font-bold tracking-widest text-emerald-100">
+                <div className="flex min-w-0 items-center gap-2">
+                  <MapPin className="h-4 w-4 shrink-0 animate-bounce text-emerald-300" />
+                  <span className="font-display truncate text-xs font-bold tracking-widest text-emerald-100">
                     VIAJANDO PARA {targetMap.id.toUpperCase()}
                   </span>
-                  <span className="font-mono-num rounded bg-emerald-950/90 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <span className="font-mono-num shrink-0 rounded bg-emerald-950/90 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                     {travelingState.hops} {travelingState.hops === 1 ? 'mapa' : 'mapas'}
                   </span>
                 </div>
@@ -2531,7 +2574,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="p-5 text-center">
+              <div className="p-4 text-center sm:p-5">
                 {/* Full Shortest-Path Route Breadcrumbs */}
                 <div className="mb-3 rounded border border-[#c8a15a]/25 bg-[#120e0b] px-3 py-2">
                   <div className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[#9b896e]">

@@ -1313,3 +1313,84 @@ export function calculateMonsterAttackDamage(
   const reduced = raw * (1 - effectiveHardDef / 100) - effectiveSoftDef;
   return { damage: Math.max(1, Math.round(reduced)), isMiss: false };
 }
+
+export interface CharacterDpsEstimate {
+  physicalDps: number;
+  magicDps: number;
+  attacksPerSec: number;
+  avgPhysicalHit: number;
+  avgMatk: number;
+}
+
+/**
+ * Estimates sustained Physical auto-attack DPS (including ASPD, Crit + crit damage cards,
+ * Thief Double Attack, Monk Triple Attack, and Hunter Falcon Blitz) and representative
+ * Magic DPS (MATK scaled by DEX/card/buff cast time reduction) against a neutral baseline target.
+ */
+export function estimateCharacterDps(
+  char: PlayerCharacter,
+  derivedInput?: RpgDerivedStats
+): CharacterDpsEstimate {
+  const derived = derivedInput ?? computeRpgDerivedStats(char);
+  const cardBonuses = aggregateCharacterCardBonuses(char);
+  const skillBuffs = aggregateActiveSkillBuffs(char);
+
+  const avgWeaponAtk = (derived.weaponAtkMin + derived.weaponAtkMax) / 2;
+  const normalDmg = Math.max(1, derived.statusAtk + avgWeaponAtk);
+  const critDmg = Math.max(
+    1,
+    (derived.statusAtk + derived.weaponAtkMax) * (1 + (cardBonuses.critDmgPct ?? 0) / 100)
+  );
+  const critRate = Math.min(1, Math.max(0, derived.crit / 100));
+
+  // Passive auto-attack procs matching pveEngine.ts
+  const tripleLv = char.skills.mo_tripleattack ?? 0;
+  const tripleProb = tripleLv > 0 ? Math.max(0.05, (29 - tripleLv) / 100) : 0;
+  const tripleMult = tripleLv > 0 ? (100 + tripleLv * 20) / 100 : 1;
+
+  const daLv = char.skills.tf_double ?? 0;
+  const doubleProb = derived.weaponType === 'dagger' && daLv > 0 ? Math.min(1, (daLv * 5) / 100) : 0;
+
+  const nonCritMult =
+    tripleProb * tripleMult +
+    (1 - tripleProb) * (doubleProb * 2 + (1 - doubleProb) * 1);
+
+  const totalDex = char.baseStats.dex + derived.jobBonuses.dex;
+  const totalInt = char.baseStats.int + derived.jobBonuses.int;
+  const totalLuk = char.baseStats.luk + derived.jobBonuses.luk;
+
+  let falconExpectedPerSwing = 0;
+  if (derived.weaponType === 'bow' && (char.skills.ht_falcon ?? 0) > 0) {
+    const blitzChance = Math.min(45, 5 + totalLuk * 0.35) / 100;
+    const blitzLv = Math.max(1, Math.min(5, Math.ceil(char.jobLevel / 10)));
+    const crowLv = char.skills.ht_steelcrow ?? 0;
+    const perHit = Math.max(
+      35,
+      (Math.floor(totalDex / 10) + Math.floor(totalInt / 2) + crowLv * 3 + 40) * 2
+    );
+    falconExpectedPerSwing = blitzChance * blitzLv * perHit;
+  }
+
+  const attacksPerSec = 1 / Math.max(0.28, derived.attackInterval);
+  const avgPhysicalHit =
+    critRate * critDmg + (1 - critRate) * normalDmg * nonCritMult + falconExpectedPerSwing;
+  const physicalDps = Math.round(avgPhysicalHit * attacksPerSec * 10) / 10;
+
+  // Representative magic cycle: standard Lv 5 elemental bolt (5x MATK, 2.2s base cast + 0.9s after-cast)
+  const avgMatk = (derived.matkMin + derived.matkMax) / 2;
+  const dexCastMult = Math.max(0.2, 1 - totalDex / 150);
+  const buffCastMult = Math.max(0.25, 1 - (skillBuffs.castTimeCutPct ?? 0) / 100);
+  const cardCastMult = Math.max(0.25, 1 + (cardBonuses.castTimePct ?? 0) / 100);
+  const castTimeSec = 2.2 * dexCastMult * buffCastMult * cardCastMult;
+  const cycleSec = Math.max(0.65, castTimeSec + 0.9);
+  const magicDps = Math.round(((avgMatk * 5) / cycleSec) * 10) / 10;
+
+  return {
+    physicalDps,
+    magicDps,
+    attacksPerSec: Math.round(attacksPerSec * 100) / 100,
+    avgPhysicalHit: Math.round(avgPhysicalHit),
+    avgMatk: Math.round(avgMatk),
+  };
+}
+

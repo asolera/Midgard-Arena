@@ -288,16 +288,20 @@ function DraggableRpgWindow({
 }) {
   const [pos, setPos] = useState<{ x: number; y: number }>(() => getInitialWindowPosition(winId));
   const [dragging, setDragging] = useState(false);
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
   const winRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(
     null
   );
 
-  // Keep inside viewport on window resize
+  // Keep inside viewport on window resize & track mobile breakpoint
   useEffect(() => {
     const clampToViewport = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      setIsMobile(vw < 768);
       const w = winRef.current?.offsetWidth ?? 640;
       setPos((p) => ({
         x: Math.max(-(w - 160), Math.min(vw - 160, p.x)),
@@ -309,6 +313,7 @@ function DraggableRpgWindow({
   }, []);
 
   const handleTitlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isMobile) return;
     if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     onFocus();
@@ -346,40 +351,42 @@ function DraggableRpgWindow({
     <div
       ref={winRef}
       onPointerDown={onFocus}
-      style={{
-        left: pos.x,
-        top: pos.y,
-        zIndex,
-      }}
-      className={`pointer-events-auto fixed flex max-h-[86vh] flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.88)] ${sizeClass}`}
+      style={
+        isMobile
+          ? { left: 6, right: 6, top: 6, bottom: 6, zIndex }
+          : { left: pos.x, top: pos.y, zIndex }
+      }
+      className={`pointer-events-auto fixed flex flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.88)] ${
+        isMobile ? 'w-auto max-h-none' : `max-h-[86vh] ${sizeClass}`
+      }`}
     >
-      {/* Draggable Classic RO Titlebar */}
+      {/* Draggable Classic RO Titlebar (Fixed Header on Mobile) */}
       <div
         onPointerDown={handleTitlePointerDown}
-        className={`flex shrink-0 select-none items-center justify-between gap-2 border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-3.5 py-2 ${
-          dragging ? 'cursor-grabbing' : 'cursor-grab'
+        className={`flex shrink-0 select-none items-center justify-between gap-2 border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-3 py-2 sm:px-3.5 ${
+          isMobile ? '' : dragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#a79069]" />
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          {!isMobile && <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#a79069]" />}
           <Icon className="h-4 w-4 shrink-0 text-[#f5d999]" />
-          <h2 className="font-display truncate text-xs font-bold tracking-widest text-[#f8ead0] sm:text-sm">
+          <h2 className="font-display truncate text-xs font-bold tracking-wider text-[#f8ead0] sm:text-sm sm:tracking-widest">
             {title}
           </h2>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {isMultiWindow && (
-            <div className="hidden items-center gap-1 sm:flex">
+            <div className="flex items-center gap-1">
               {(
                 [
-                  ['status', 'Atributos', Swords],
-                  ['equipment', 'Equip', Shield],
-                  ['inventory', 'Inv', Backpack],
+                  ['status', 'Atrib', 'Atributos', Swords],
+                  ['equipment', 'Equip', 'Equip', Shield],
+                  ['inventory', 'Inv', 'Inv', Backpack],
                 ] as const
               )
                 .filter(([id]) => id !== winId)
-                .map(([id, label, BtnIcon]) => {
+                .map(([id, shortLabel, fullLabel, BtnIcon]) => {
                   const isOpen = openWindows.includes(id);
                   return (
                     <button
@@ -389,15 +396,16 @@ function DraggableRpgWindow({
                         e.stopPropagation();
                         onOpenCompanion(id);
                       }}
-                      title={`Abrir/Focar janela de ${label} ao mesmo tempo`}
-                      className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                      title={`Abrir/Focar janela de ${fullLabel}`}
+                      className={`flex items-center gap-1 rounded border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer sm:py-0.5 ${
                         isOpen
                           ? 'border-[#f5d999]/70 bg-[#3a2a19] text-[#fef08a]'
                           : 'border-[#c8a15a]/30 bg-[#1e1710] text-[#cbb89a] hover:border-[#f0c774] hover:text-white'
                       }`}
                     >
                       <BtnIcon className="h-3 w-3" />
-                      <span>{label}</span>
+                      <span className="sm:hidden">{shortLabel}</span>
+                      <span className="hidden sm:inline">{fullLabel}</span>
                     </button>
                   );
                 })}
@@ -412,7 +420,7 @@ function DraggableRpgWindow({
               onClose();
             }}
             title="Fechar (ESC)"
-            className="rounded border border-[#c8a15a]/40 bg-[#241b13] p-1 text-[#e2cfa9] transition hover:border-[#f5d999] hover:text-white cursor-pointer"
+            className="rounded border border-[#c8a15a]/40 bg-[#241b13] p-1.5 text-[#e2cfa9] transition hover:border-[#f5d999] hover:text-white cursor-pointer sm:p-1"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1731,7 +1739,7 @@ export function RpgWindows({
               )}
 
               {/* Priority-Ordered 5-Slot Active Loadout Bar with Reorder & Cast-Level Controls */}
-              <div className="mt-2.5 grid grid-cols-5 gap-2">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
                 {Array.from({ length: MAX_ACTIVE_BATTLE_SKILLS }, (_, i) => {
                   const skId = selectedChar.activeSkillLoadout[i];
                   const sk = skId ? SKILLS_DB[skId] : null;

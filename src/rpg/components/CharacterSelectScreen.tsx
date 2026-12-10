@@ -201,7 +201,7 @@ export function CharacterSelectScreen({
   const previewArmor = ITEMS_DB[2301];
 
   return (
-    <div className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-[#120f0c]">
+    <div className="relative flex h-[100dvh] w-screen flex-col items-center overflow-x-hidden overflow-y-auto bg-[#120f0c] lg:h-screen lg:justify-center lg:overflow-hidden">
       {/* Atmospheric prt_fild08 background */}
       <div
         className="absolute inset-0 bg-cover bg-center opacity-35"
@@ -210,19 +210,19 @@ export function CharacterSelectScreen({
       <div className="absolute inset-0 bg-gradient-to-b from-[#120f0c]/80 via-[#14100d]/70 to-[#0e0b09]/95" />
 
       {/* Top Bar */}
-      <header className="relative z-10 flex w-full max-w-5xl items-center justify-between px-6 pt-5 pb-3">
+      <header className="relative z-10 flex w-full max-w-5xl flex-col gap-2.5 px-4 pt-4 pb-2 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-5 sm:pb-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-[0.14em] text-[#f5d999] drop-shadow">
+          <h1 className="font-display text-xl font-bold tracking-[0.14em] text-[#f5d999] drop-shadow sm:text-2xl">
             MIDGARD ARENA
           </h1>
-          <p className="text-xs tracking-wider text-[#b7a587]">
+          <p className="text-[11px] tracking-wider text-[#b7a587] sm:text-xs">
             Rune-Midgarts Pre-Renewal Auto-Battler • v1.0 (prt_fild08)
           </p>
         </div>
 
         <button
           onClick={onOpenPvpPoc}
-          className="flex items-center gap-2 rounded border border-[#c8a15a]/45 bg-[#231b14]/90 px-3.5 py-2 text-xs font-semibold text-[#f3dfb6] transition hover:border-[#f0c774] hover:bg-[#31261c] cursor-pointer"
+          className="flex w-fit items-center gap-2 rounded border border-[#c8a15a]/45 bg-[#231b14]/90 px-3.5 py-2 text-xs font-semibold text-[#f3dfb6] transition hover:border-[#f0c774] hover:bg-[#31261c] cursor-pointer"
         >
           <Swords className="h-3.5 w-3.5 text-[#f0c774]" />
           Arena PvP 3v3 (PoC Lv99)
@@ -230,7 +230,7 @@ export function CharacterSelectScreen({
       </header>
 
       {/* Main Classic RO Panel */}
-      <section className="relative z-10 flex w-full max-w-5xl flex-1 items-center justify-center overflow-y-auto px-6 pb-6">
+      <section className="relative z-10 flex w-full max-w-5xl flex-1 items-start justify-center px-3 pb-6 sm:px-6 lg:items-center lg:overflow-y-auto">
         {creating ? (
           /* ==================== CHARACTER CREATION SCREEN ==================== */
           <form
@@ -238,10 +238,10 @@ export function CharacterSelectScreen({
             className="w-full max-w-4xl overflow-hidden rounded-lg border-2 border-[#c8a15a]/70 bg-[#1a1511]/95 shadow-2xl"
           >
             {/* Classic RO Window Title Bar */}
-            <div className="flex items-center justify-between border-b border-[#c8a15a]/40 bg-gradient-to-r from-[#2e2318] via-[#3c2d1e] to-[#2e2318] px-5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/40 bg-gradient-to-r from-[#2e2318] via-[#3c2d1e] to-[#2e2318] px-4 py-2.5 sm:px-5">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#f5d999]" />
-                <span className="font-display text-sm font-bold tracking-widest text-[#f5e5c4]">
+                <span className="font-display text-xs font-bold tracking-widest text-[#f5e5c4] sm:text-sm">
                   CRIAÇÃO DE PERSONAGEM — NOVICE
                 </span>
               </div>
@@ -256,7 +256,7 @@ export function CharacterSelectScreen({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:gap-6 sm:p-6 md:grid-cols-12">
               {/* Left Column: Live Sprite Preview + Appearance */}
               <div className="flex flex-col items-center md:col-span-5">
                 <div className="relative flex h-44 w-full flex-col items-center justify-center rounded border border-[#c8a15a]/35 bg-gradient-to-b from-[#251f19] to-[#15110e]">

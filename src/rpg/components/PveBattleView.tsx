@@ -236,14 +236,14 @@ export function PveBattleView({
     maxWeight > 0 ? Math.min(100, Math.round((currentWeight / maxWeight) * 100)) : 0;
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#14110e]">
+    <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#14110e]">
       {/* Live Battle Canvas (no blur / filter over live gameplay!) */}
       <canvas ref={canvasRef} className="block h-full w-full" />
 
       {/* Top Battle HUD */}
-      <header className="pointer-events-none absolute top-0 right-0 left-0 z-10 flex items-start justify-between gap-3 p-3.5">
-        {/* Left: Party Heroes HUD Stack (with Portrait, Archer Arrow Counter & RO Radial Buff/Debuff Icons!) */}
-        <div className="pointer-events-auto flex flex-col gap-2">
+      <header className="pointer-events-none absolute top-0 right-0 left-0 z-10 flex flex-col gap-1.5 p-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-3.5">
+        {/* Left (Row 2 on mobile): Party Heroes HUD Stack */}
+        <div className="pointer-events-auto order-2 grid grid-cols-2 gap-1.5 sm:order-1 sm:flex sm:flex-col sm:gap-2">
           {hud.heroes.map((hero) => {
             const hpPct = Math.max(0, Math.min(100, (hero.hp / Math.max(1, hero.maxHp)) * 100));
             const spPct = Math.max(0, Math.min(100, (hero.sp / Math.max(1, hero.maxSp)) * 100));
@@ -251,17 +251,17 @@ export function PveBattleView({
             const showArrows = hero.ammoRemaining !== undefined;
 
             return (
-              <div key={hero.charId} className="flex items-start gap-2">
+              <div key={hero.charId} className="flex min-w-0 items-start gap-1.5 sm:gap-2">
                 <div
-                  className={`w-[288px] rounded border px-2.5 py-2 shadow-lg transition ${
+                  className={`w-full rounded border px-2 py-1.5 shadow-lg transition sm:w-[288px] sm:px-2.5 sm:py-2 ${
                     hero.alive
                       ? 'border-[#c8a15a]/65 bg-[#17120e]/92'
                       : 'border-red-500/50 bg-[#211010]/90 opacity-75'
                   }`}
                 >
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-1.5 sm:gap-2">
                     {/* Character Portrait */}
-                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-[#c8a15a]/50 bg-[#120e0b]">
+                    <div className="relative hidden h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border border-[#c8a15a]/50 bg-[#120e0b] sm:flex sm:h-12 sm:w-12">
                       <HeroSpritePreview
                         job={hero.job}
                         gender={hero.gender}
@@ -357,8 +357,8 @@ export function PveBattleView({
                     </div>
                   </div>
 
-                  {/* Real-Time Damage & DPS Indicator */}
-                  <div className="mt-1.5 border-t border-[#c8a15a]/15 pt-1">
+                  {/* Real-Time Damage & DPS Indicator (hidden on compact mobile HUD to preserve canvas view) */}
+                  <div className="mt-1.5 hidden border-t border-[#c8a15a]/15 pt-1 sm:block">
                     <div className="flex items-center justify-between gap-2 text-[10px]">
                       <span className="flex items-center gap-1 font-bold uppercase tracking-wider text-[#fca5a5]">
                         <Swords className="h-2.5 w-2.5 text-[#f97316]" />
@@ -393,7 +393,7 @@ export function PveBattleView({
 
                 {/* Classic RO Active Buff / Debuff Icons (+ Archer Arrows as Buff Icon) */}
                 {(hero.activeEffects.length > 0 || (showArrows && arrowItem)) && (
-                  <div className="flex max-w-[148px] flex-wrap items-start gap-1 pt-0.5">
+                  <div className="hidden max-w-[148px] flex-wrap items-start gap-1 pt-0.5 sm:flex">
                     {showArrows && arrowItem && (() => {
                       const ammoCount = hero.ammoRemaining ?? 0;
                       const isZero = ammoCount === 0;
@@ -560,20 +560,20 @@ export function PveBattleView({
           </span>
         </div>
 
-        {/* Enemy Group Bar + Audio / Pause / Flee Controls */}
-        <div className="pointer-events-auto flex items-start gap-2">
+        {/* Enemy Group Bar + Audio / Pause / Flee Controls (Row 1 on mobile) */}
+        <div className="pointer-events-auto order-1 flex w-full items-start gap-1.5 sm:order-3 sm:w-auto sm:gap-2">
           {(() => {
             const bossEnemies = hud.enemies.filter((e) => e.isEliteOrMvp);
             const singleBoss = hud.enemies.length === 1 && hud.enemies[0].isEliteOrMvp;
             return (
               <div
-                className={`w-60 rounded border px-3 py-2 shadow-lg ${
+                className={`min-w-0 flex-1 rounded border px-2.5 py-1.5 shadow-lg sm:w-60 sm:flex-none sm:px-3 sm:py-2 ${
                   bossEnemies.length > 0
                     ? 'border-red-500 bg-[#220d0f]/95 shadow-[0_0_16px_rgba(239,68,68,0.35)]'
                     : 'border-red-400/45 bg-[#1a1110]/92'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1 text-xs">
+                <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs">
                   <span
                     className={`truncate ${
                       singleBoss
@@ -602,7 +602,7 @@ export function PveBattleView({
                     ))}
                   </div>
                 )}
-                <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-sm bg-[#3a1212]">
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-sm bg-[#3a1212] sm:mt-1.5 sm:h-2.5">
                   <div
                     className="h-full bg-red-500 transition-all duration-150"
                     style={{ width: `${enemyHpPct}%` }}
@@ -613,7 +613,7 @@ export function PveBattleView({
           })()}
 
           {!finalReport && (
-            <div className="flex gap-1.5">
+            <div className="flex shrink-0 gap-1 sm:gap-1.5">
               <button
                 type="button"
                 onClick={() => {
@@ -621,13 +621,13 @@ export function PveBattleView({
                   roAudio.toggleBgmMuted();
                 }}
                 title={audioSnap.bgmMuted ? 'Ativar Música (BGM)' : 'Silenciar Música (BGM)'}
-                className={`flex h-10 w-9 items-center justify-center rounded border bg-[#221a13]/95 transition cursor-pointer ${
+                className={`flex h-9 w-8 items-center justify-center rounded border bg-[#221a13]/95 transition cursor-pointer sm:h-10 sm:w-9 ${
                   audioSnap.bgmMuted
                     ? 'border-[#c8a15a]/30 text-[#7a6b56]'
                     : 'border-[#c8a15a]/60 text-[#fef08a] hover:border-[#fef08a]'
                 }`}
               >
-                <Music className="h-4 w-4" />
+                <Music className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
               <button
                 type="button"
@@ -636,16 +636,16 @@ export function PveBattleView({
                   roAudio.toggleSfxMuted();
                 }}
                 title={audioSnap.sfxMuted ? 'Ativar Sons (SFX)' : 'Silenciar Sons (SFX)'}
-                className={`flex h-10 w-9 items-center justify-center rounded border bg-[#221a13]/95 transition cursor-pointer ${
+                className={`flex h-9 w-8 items-center justify-center rounded border bg-[#221a13]/95 transition cursor-pointer sm:h-10 sm:w-9 ${
                   audioSnap.sfxMuted
                     ? 'border-[#c8a15a]/30 text-[#7a6b56]'
                     : 'border-[#c8a15a]/60 text-emerald-300 hover:border-emerald-300'
                 }`}
               >
                 {audioSnap.sfxMuted ? (
-                  <VolumeX className="h-4 w-4" />
+                  <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 ) : (
-                  <Volume2 className="h-4 w-4" />
+                  <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 )}
               </button>
               <button
@@ -654,12 +654,12 @@ export function PveBattleView({
                   handleTogglePause();
                 }}
                 title={hud.phase === 'PAUSED' ? 'Retomar' : 'Pausar'}
-                className="flex h-10 w-10 items-center justify-center rounded border border-[#c8a15a]/60 bg-[#221a13]/95 text-[#f5d999] transition hover:border-[#fef08a] cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded border border-[#c8a15a]/60 bg-[#221a13]/95 text-[#f5d999] transition hover:border-[#fef08a] cursor-pointer sm:h-10 sm:w-10"
               >
                 {hud.phase === 'PAUSED' ? (
-                  <Play className="h-4 w-4" />
+                  <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 ) : (
-                  <Pause className="h-4 w-4" />
+                  <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 )}
               </button>
               <button
@@ -668,10 +668,10 @@ export function PveBattleView({
                   handleFlee();
                 }}
                 title="Fugir para o mapa"
-                className="flex h-10 items-center gap-1 rounded border border-red-400/50 bg-[#2b1414]/95 px-3 text-xs font-bold text-red-200 transition hover:bg-red-900/80 cursor-pointer"
+                className="flex h-9 items-center gap-1 rounded border border-red-400/50 bg-[#2b1414]/95 px-2.5 text-[11px] font-bold text-red-200 transition hover:bg-red-900/80 cursor-pointer sm:h-10 sm:px-3 sm:text-xs"
               >
                 <Flag className="h-3.5 w-3.5" />
-                Fugir
+                <span className="hidden xs:inline sm:inline">Fugir</span>
               </button>
             </div>
           )}
@@ -680,14 +680,14 @@ export function PveBattleView({
 
       {/* INFERNO STAGE 2: 10-SECOND COUNTDOWN TO WAVE 2 / WAVE 2 ARRIVAL BANNER */}
       {hud.waveInfo && !finalReport && (
-        <div className="pointer-events-none absolute top-20 right-0 left-0 z-20 flex justify-center px-4">
+        <div className="pointer-events-none absolute top-32 right-0 left-0 z-20 flex justify-center px-3 sm:top-20 sm:px-4">
           {hud.waveInfo.nextWaveCountdown !== null ? (() => {
             const secs = hud.waveInfo.nextWaveCountdown;
             const urgent = secs <= 3.0;
             const pct = Math.max(0, Math.min(100, (secs / 10) * 100));
             return (
               <div
-                className={`flex min-w-[290px] flex-col items-center rounded-lg border-2 px-5 py-2.5 shadow-2xl transition-colors ${
+                className={`flex w-full max-w-[340px] flex-col items-center rounded-lg border-2 px-3.5 py-2 shadow-2xl transition-colors sm:w-auto sm:min-w-[290px] sm:px-5 sm:py-2.5 ${
                   urgent
                     ? 'animate-pulse border-red-400 bg-[#3a0808]/95 shadow-[0_0_32px_rgba(239,68,68,0.75)]'
                     : 'border-orange-400/90 bg-[#260b0b]/92 shadow-[0_0_24px_rgba(234,88,12,0.5)]'
@@ -762,11 +762,11 @@ export function PveBattleView({
 
       {/* ==================== POST-BATTLE SUMMARY MODAL (FULL PARTY + HIGH-IMPACT LEVEL UP!) ==================== */}
       {finalReport && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
-          <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-2xl">
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-2 sm:p-4">
+          <div className="max-h-[95dvh] w-full max-w-5xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-2xl sm:max-h-[92vh]">
             {/* Banner */}
             <div
-              className={`flex items-center justify-between border-b px-5 py-4 ${
+              className={`flex items-center justify-between gap-2 border-b px-3.5 py-3 sm:px-5 sm:py-4 ${
                 finalReport.victory
                   ? 'border-[#f0c774]/45 bg-gradient-to-r from-[#2e2314] via-[#473419] to-[#2e2314]'
                   : finalReport.fled
@@ -774,23 +774,23 @@ export function PveBattleView({
                     : 'border-red-500/45 bg-gradient-to-r from-[#2e1212] via-[#451717] to-[#2e1212]'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3">
                 {finalReport.victory ? (
-                  <Award className="h-7 w-7 text-[#fef08a]" />
+                  <Award className="h-6 w-6 shrink-0 text-[#fef08a] sm:h-7 sm:w-7" />
                 ) : finalReport.fled ? (
-                  <Flag className="h-6 w-6 text-[#e2cfa9]" />
+                  <Flag className="h-5 w-5 shrink-0 text-[#e2cfa9] sm:h-6 sm:w-6" />
                 ) : (
-                  <Skull className="h-7 w-7 text-red-400" />
+                  <Skull className="h-6 w-6 shrink-0 text-red-400 sm:h-7 sm:w-7" />
                 )}
                 <div>
-                  <h2 className="font-display text-xl font-bold tracking-widest text-[#fff6e5]">
+                  <h2 className="font-display text-base font-bold tracking-widest text-[#fff6e5] sm:text-xl">
                     {finalReport.victory
                       ? 'VITÓRIA DA EQUIPE!'
                       : finalReport.fled
                         ? 'FUGA CONCLUÍDA'
                         : 'DERROTA'}
                   </h2>
-                  <p className="text-xs text-[#cbb89a]">
+                  <p className="text-[11px] text-[#cbb89a] sm:text-xs">
                     {finalReport.victory
                       ? `Batalha em ${mapDef.id} (${
                           MAP_DIFFICULTY_META[finalReport.difficulty ?? difficulty].label
@@ -815,7 +815,7 @@ export function PveBattleView({
               )}
             </div>
 
-            <div className="space-y-4 p-5">
+            <div className="space-y-3.5 p-3 sm:space-y-4 sm:p-5">
               {/* DEATH EXP PENALTY SUMMARY (Official Pre-Renewal 1% Base & Job EXP!) */}
               {defeatedMembers.length > 0 && (
                 <div className="rounded-lg border border-red-500/60 bg-gradient-to-r from-[#2c1012] via-[#3a1417] to-[#2c1012] p-3.5 shadow-[0_0_20px_rgba(239,68,68,0.2)]">

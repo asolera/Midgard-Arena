@@ -272,24 +272,24 @@ export function PronteraNpcModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-1.5 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
+        className="flex max-h-[95dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)] sm:max-h-[90vh]"
       >
         {/* Classic RO NPC Titlebar */}
-        <div className="flex items-center justify-between border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#fef08a]" />
-            <h2 className="font-display text-sm font-bold tracking-widest text-[#f8ead0]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#fef08a]" />
+            <h2 className="font-display truncate text-xs font-bold tracking-wider text-[#f8ead0] sm:text-sm sm:tracking-widest">
               {currentTown.name.toUpperCase()} — {npc.name.toUpperCase()}
             </h2>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="font-mono-num rounded border border-[#c8a15a]/45 bg-[#16110d] px-2.5 py-0.5 text-xs font-bold text-[#fde68a]">
-              {account.zeny.toLocaleString()} Zeny
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <span className="font-mono-num rounded border border-[#c8a15a]/45 bg-[#16110d] px-2 py-0.5 text-[11px] font-bold text-[#fde68a] sm:px-2.5 sm:text-xs">
+              {account.zeny.toLocaleString()} z
             </span>
             <button
               onClick={() => {
@@ -297,7 +297,7 @@ export function PronteraNpcModal({
                 onClose();
               }}
               title="Fechar (ESC)"
-              className="rounded border border-[#c8a15a]/40 bg-[#241b13] p-1 text-[#e2cfa9] transition hover:border-[#f5d999] hover:text-white cursor-pointer"
+              className="rounded border border-[#c8a15a]/40 bg-[#241b13] p-1.5 text-[#e2cfa9] transition hover:border-[#f5d999] hover:text-white cursor-pointer sm:p-1"
             >
               <X className="h-4 w-4" />
             </button>
@@ -305,13 +305,13 @@ export function PronteraNpcModal({
         </div>
 
         {/* NPC Dialogue Banner with Authentic RO NPC Sprite */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c8a15a]/30 bg-[#130f0c] px-5 py-3">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-gradient-to-b from-[#282018] to-[#120e0b] p-1 shadow-inner">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/30 bg-[#130f0c] px-3 py-2.5 sm:gap-3 sm:px-5 sm:py-3">
+          <div className="flex items-center gap-2.5 min-w-0 sm:gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-gradient-to-b from-[#282018] to-[#120e0b] p-1 shadow-inner sm:h-16 sm:w-16">
               <img
                 src={npc.spriteUrl}
                 alt={npc.name}
-                className="max-h-14 w-auto object-contain [image-rendering:pixelated]"
+                className="max-h-10 w-auto object-contain [image-rendering:pixelated] sm:max-h-14"
               />
             </div>
             <div className="min-w-0">
@@ -355,7 +355,7 @@ export function PronteraNpcModal({
         {npc.id === 'kafra' && (
           <div className="flex flex-1 flex-col overflow-hidden">
             {/* Kafra Service Tabs */}
-            <div className="flex flex-wrap gap-2 border-b border-[#c8a15a]/25 bg-[#15110d] px-5 py-2.5">
+            <div className="flex flex-nowrap gap-1.5 overflow-x-auto border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-2 sm:flex-wrap sm:gap-2 sm:px-5 sm:py-2.5">
               {(
                 [
                   ['save', 'Salvar Ponto de Retorno', MapPin],
@@ -370,7 +370,7 @@ export function PronteraNpcModal({
                     setKafraTab(key);
                     setFeedback(null);
                   }}
-                  className={`flex items-center gap-1.5 rounded border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:px-3.5 ${
                     kafraTab === key
                       ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
                       : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
@@ -389,7 +389,7 @@ export function PronteraNpcModal({
                     setKafraTab('recovery');
                     setFeedback(null);
                   }}
-                  className={`flex items-center gap-1.5 rounded border px-3.5 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition cursor-pointer sm:px-3.5 ${
                     kafraTab === 'recovery'
                       ? 'border-rose-300 bg-rose-950/90 text-rose-50 shadow-[0_0_12px_rgba(244,63,94,0.35)]'
                       : 'border-rose-500/60 bg-[#2b1216] text-rose-200 hover:border-rose-300'
@@ -401,7 +401,7 @@ export function PronteraNpcModal({
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5">
               {/* CONDITIONAL TAB 4: INSTANT RECOVERY (5.000z) — ONLY WHEN RECOVERING */}
               {isRecovering && kafraTab === 'recovery' && (
                 <div className="mx-auto max-w-lg rounded-md border-2 border-rose-500/55 bg-[#191012] p-5 text-center shadow-lg">

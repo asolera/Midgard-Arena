@@ -1,9 +1,10 @@
-import { ArrowRight, CheckCircle2, Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Flame, Minus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { cardsEqual, normalizeCardList } from '../cards';
-import { ITEMS_DB } from '../database';
+import { getBaseFirstJob, ITEMS_DB } from '../database';
 import {
   canEquipItem,
   computeRpgDerivedStats,
+  estimateCharacterDps,
   formatItemWithRefine,
   isTwoHandedWeapon,
 } from '../formulas';
@@ -38,6 +39,17 @@ interface StatDiffRow {
   after: number | string;
   delta: number; // >0 better, <0 worse, 0 neutral
   invertGood?: boolean; // e.g., weight (lower is lighter)
+}
+
+function formatDpsValue(v: number): string {
+  return v >= 100 ? Math.round(v).toLocaleString('pt-BR') : v.toFixed(1);
+}
+
+function formatPctDelta(before: number, after: number): string | null {
+  if (before <= 0) return after > 0 ? '+100%' : null;
+  const pct = ((after - before) / before) * 100;
+  if (Math.abs(pct) < 0.05) return null;
+  return `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
 }
 
 export function EquipmentComparisonCard({
@@ -95,6 +107,25 @@ export function EquipmentComparisonCard({
   };
   const afterDerived = computeRpgDerivedStats(simulatedChar);
 
+  const beforeDps = estimateCharacterDps(character, beforeDerived);
+  const afterDps = estimateCharacterDps(simulatedChar, afterDerived);
+  const physDpsDelta = Math.round((afterDps.physicalDps - beforeDps.physicalDps) * 10) / 10;
+  const magDpsDelta = Math.round((afterDps.magicDps - beforeDps.magicDps) * 10) / 10;
+  const physPctText = formatPctDelta(beforeDps.physicalDps, afterDps.physicalDps);
+  const magPctText = formatPctDelta(beforeDps.magicDps, afterDps.magicDps);
+
+  const baseFirstJob = getBaseFirstJob(character.job);
+  const isCasterBuild =
+    character.combatMode === 'magic' ||
+    baseFirstJob === 'mage' ||
+    baseFirstJob === 'acolyte';
+  const showMagicDps =
+    isCasterBuild ||
+    Math.abs(magDpsDelta) >= 0.1 ||
+    Boolean(candidate.matkBonusPct) ||
+    candidate.weaponType === 'rod' ||
+    equipped?.weaponType === 'rod';
+
   const diffs: StatDiffRow[] = [];
 
   const pushNum = (
@@ -146,6 +177,7 @@ export function EquipmentComparisonCard({
   const bWeight = equipped?.weight ?? 0;
   const aWeight = candidate.weight;
   pushNum('Peso', bWeight, aWeight, true);
+
 
   return (
     <div className="rounded-md border border-[#c8a15a]/45 bg-[#120e0b] p-3.5 shadow-inner">
@@ -259,6 +291,98 @@ export function EquipmentComparisonCard({
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Estimated DPS Comparison (Current vs New) */}
+      <div className="mt-2.5 rounded border border-[#f0c774]/30 bg-gradient-to-r from-[#1c150e] via-[#17120d] to-[#1c150e] px-3 py-2">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#f5d999]">
+            DPS Estimado (Atual → Novo)
+          </span>
+          <span className="text-[9.5px] text-[#9b896e]">
+            Base: ATK/MATK, ASPD, Crit e passivas
+          </span>
+        </div>
+
+        <div className={`grid gap-2 ${showMagicDps ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+          {/* Physical DPS */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#c8a15a]/20 bg-[#120e0b]/90 px-2.5 py-1.5">
+            <div className="flex items-center gap-1.5">
+              <Flame className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <div>
+                <div className="text-[10.5px] font-extrabold text-[#f5e7c9]">DPS Físico</div>
+                <div className="font-mono-num text-[9.5px] text-[#9b896e]">
+                  {beforeDps.attacksPerSec.toFixed(2)}→{afterDps.attacksPerSec.toFixed(2)} atq/s
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 font-mono-num">
+              <span className="text-[11px] font-semibold text-[#cbb89a]">
+                {formatDpsValue(beforeDps.physicalDps)} →{' '}
+                <strong className="text-[#fff8e7]">{formatDpsValue(afterDps.physicalDps)}</strong>
+              </span>
+              <span
+                className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                  physDpsDelta > 0
+                    ? 'bg-emerald-950/80 text-emerald-300'
+                    : physDpsDelta < 0
+                      ? 'bg-red-950/80 text-red-300'
+                      : 'bg-[#261e16] text-[#9b896e]'
+                }`}
+              >
+                {physDpsDelta > 0 ? (
+                  <TrendingUp className="h-3 w-3" />
+                ) : physDpsDelta < 0 ? (
+                  <TrendingDown className="h-3 w-3" />
+                ) : (
+                  <Minus className="h-2.5 w-2.5" />
+                )}
+                {physDpsDelta > 0 ? `+${formatDpsValue(physDpsDelta)}` : formatDpsValue(physDpsDelta)}
+                {physPctText ? ` (${physPctText})` : ''}
+              </span>
+            </div>
+          </div>
+
+          {/* Magic DPS (shown for caster jobs or items affecting MATK / cast time) */}
+          {showMagicDps && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-sky-400/20 bg-[#10141c]/90 px-2.5 py-1.5">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                <div>
+                  <div className="text-[10.5px] font-extrabold text-sky-100">DPS Mágico</div>
+                  <div className="font-mono-num text-[9.5px] text-sky-300/70">
+                    MATK méd. {beforeDps.avgMatk}→{afterDps.avgMatk}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 font-mono-num">
+                <span className="text-[11px] font-semibold text-sky-200/80">
+                  {formatDpsValue(beforeDps.magicDps)} →{' '}
+                  <strong className="text-white">{formatDpsValue(afterDps.magicDps)}</strong>
+                </span>
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                    magDpsDelta > 0
+                      ? 'bg-emerald-950/80 text-emerald-300'
+                      : magDpsDelta < 0
+                        ? 'bg-red-950/80 text-red-300'
+                        : 'bg-[#1c2330] text-slate-400'
+                  }`}
+                >
+                  {magDpsDelta > 0 ? (
+                    <TrendingUp className="h-3 w-3" />
+                  ) : magDpsDelta < 0 ? (
+                    <TrendingDown className="h-3 w-3" />
+                  ) : (
+                    <Minus className="h-2.5 w-2.5" />
+                  )}
+                  {magDpsDelta > 0 ? `+${formatDpsValue(magDpsDelta)}` : formatDpsValue(magDpsDelta)}
+                  {magPctText ? ` (${magPctText})` : ''}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

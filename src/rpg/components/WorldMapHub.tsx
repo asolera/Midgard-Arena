@@ -196,6 +196,7 @@ export function WorldMapHub({
     difficulty: MapDifficulty;
   } | null>(null);
   const [audioSnap, setAudioSnap] = useState(() => roAudio.getSettings());
+  const [mobileTab, setMobileTab] = useState<'map' | 'info' | 'shop'>('map');
   const [showMonsters, setShowMonsters] = useState(true);
   const [showNpcs, setShowNpcs] = useState(true);
   const [showShop, setShowShop] = useState(true);
@@ -225,13 +226,21 @@ export function WorldMapHub({
     return () => window.clearInterval(t);
   }, []);
 
-  // Ensure collapsible sidebar panels are expanded when highlighted by the tutorial
+  // Ensure collapsible sidebar panels and active mobile tab match the highlighted tutorial target
   useEffect(() => {
     if (!tutorialOpen || !tutorialTargetId) return;
-    if (tutorialTargetId === 'bestiary-or-npcs') {
+    if (
+      tutorialTargetId === 'world-map' ||
+      tutorialTargetId === 'explore-action' ||
+      tutorialTargetId === 'consumable-hotbar'
+    ) {
+      setMobileTab('map');
+    } else if (tutorialTargetId === 'map-panel' || tutorialTargetId === 'bestiary-or-npcs') {
+      setMobileTab('info');
       setShowMonsters(true);
       setShowNpcs(true);
     } else if (tutorialTargetId === 'exploration-shop') {
+      setMobileTab('shop');
       setShowShop(true);
     }
   }, [tutorialOpen, tutorialTargetId]);
@@ -519,13 +528,13 @@ export function WorldMapHub({
   const inspectedSpawnLabel = formatSpawnPct(inspectedSpawnWeight, totalSpawnWeight);
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#0e0c0a] text-[#f5efe6]">
+    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0e0c0a] text-[#f5efe6]">
       {/* ==================== TOP MULTI-CHAR PARTY HEADER (1-4 HEROES) ==================== */}
-      <header className="z-20 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#c8a15a]/45 bg-gradient-to-b from-[#231b14] to-[#17120e] px-3.5 py-2 shadow-lg">
+      <header className="z-20 flex flex-col gap-1.5 border-b border-[#c8a15a]/45 bg-gradient-to-b from-[#231b14] to-[#17120e] px-2.5 py-1.5 shadow-lg lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-2.5 lg:px-3.5 lg:py-2">
         {/* Left & Center: Active Party Cards Strip */}
         <div
           data-tutorial-id="party-header"
-          className="flex flex-1 items-center gap-2 overflow-x-auto pb-0.5"
+          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 lg:gap-2"
         >
           {partyMembers.map((member) => {
             const d = computeRpgDerivedStats(member);
@@ -550,7 +559,7 @@ export function WorldMapHub({
               <div
                 key={member.id}
                 onClick={() => onSwitchChar(member.id)}
-                className={`relative flex shrink-0 cursor-pointer items-center gap-2.5 rounded-md border px-2.5 py-1.5 transition ${
+                className={`relative flex shrink-0 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 transition sm:gap-2.5 sm:px-2.5 sm:py-1.5 ${
                   isMemberDead
                     ? isSelected
                       ? 'border-red-400/90 bg-gradient-to-b from-[#2f1515] to-[#1b0d0d] shadow-[0_0_12px_rgba(239,68,68,0.28)]'
@@ -561,7 +570,7 @@ export function WorldMapHub({
                 }`}
               >
                 {/* Sprite Avatar */}
-                <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-[#c8a15a]/45 bg-[#120e0b]">
+                <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border border-[#c8a15a]/45 bg-[#120e0b] sm:h-11 sm:w-11">
                   <HeroSpritePreview
                     job={member.job}
                     gender={member.gender}
@@ -596,7 +605,7 @@ export function WorldMapHub({
                 </div>
 
                 {/* Member Info & Bars */}
-                <div className="w-[172px]">
+                <div className="w-[144px] sm:w-[172px]">
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="truncate text-xs font-extrabold text-[#fff5e2]">
@@ -737,7 +746,7 @@ export function WorldMapHub({
                       ? 'Levantar (habilita exploração)'
                       : 'Sentar (2x recuperação natural; bloqueia exploração)'
                   }
-                  className={`flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded border text-[9px] font-bold transition cursor-pointer disabled:opacity-35 ${
+                  className={`flex h-8 w-8 shrink-0 flex-col items-center justify-center rounded border text-[9px] font-bold transition cursor-pointer disabled:opacity-35 sm:h-9 sm:w-9 ${
                     member.sitting
                       ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
                       : 'border-[#c8a15a]/30 bg-[#1c1611] text-[#cbb89a] hover:border-[#f0c774] hover:text-white'
@@ -753,7 +762,7 @@ export function WorldMapHub({
           {/* Manage Team Quick Button */}
           <button
             onClick={() => onOpenWindow('party')}
-            className="flex h-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-[#c8a15a]/50 bg-[#19130e] px-3 text-[11px] font-bold text-[#f0c774] transition hover:border-[#fef08a] hover:bg-[#261d14] cursor-pointer"
+            className="flex h-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed border-[#c8a15a]/50 bg-[#19130e] px-2.5 text-[10.5px] font-bold text-[#f0c774] transition hover:border-[#fef08a] hover:bg-[#261d14] cursor-pointer sm:h-[68px] sm:gap-1 sm:px-3 sm:text-[11px]"
           >
             <Users className="h-4 w-4" />
             <span>
@@ -778,7 +787,7 @@ export function WorldMapHub({
                   setShowAspdPotionsModal(true);
                 }}
                 title="Ativar Poções de Velocidade de Ataque (Concentration, Awakening, Berserk)"
-                className={`relative flex h-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-md border px-3 text-[11px] font-bold transition cursor-pointer ${
+                className={`relative flex h-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border px-2.5 text-[10.5px] font-bold transition cursor-pointer sm:h-[68px] sm:gap-1 sm:px-3 sm:text-[11px] ${
                   activeBuffCount > 0
                     ? 'border-amber-400/80 bg-gradient-to-b from-[#332411] to-[#1e150b] text-[#fef08a] shadow-[0_0_12px_rgba(251,191,36,0.22)] hover:border-amber-200'
                     : totalAspdPots > 0
@@ -787,12 +796,12 @@ export function WorldMapHub({
                 }`}
               >
                 <Zap
-                  className={`h-4 w-4 ${
+                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
                     activeBuffCount > 0 ? 'text-amber-300' : 'text-[#f0c774]'
                   }`}
                 />
                 <span>Poções ASPD</span>
-                <span className="font-mono-num text-[9.5px] font-extrabold text-[#d6c29f]">
+                <span className="font-mono-num text-[9px] font-extrabold text-[#d6c29f] sm:text-[9.5px]">
                   {activeBuffCount > 0
                     ? `${activeBuffCount}/${partyMembers.length} ativo${activeBuffCount > 1 ? 's' : ''}`
                     : `${totalAspdPots} na bolsa`}
@@ -802,28 +811,28 @@ export function WorldMapHub({
           })()}
         </div>
 
-        {/* Right: Job Change Alert + Zeny + Temporary Admin Toggle */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right: Job Change Alert + Zeny + Audio + Admin + Reset */}
+        <div className="flex shrink-0 items-center justify-between gap-1.5 overflow-x-auto lg:justify-end lg:gap-2">
           {jobChangeReadyChar && (
             <button
               onClick={() => {
                 onSwitchChar(jobChangeReadyChar.id);
                 onOpenWindow('jobChange');
               }}
-              className={`flex animate-pulse items-center gap-1.5 rounded border-2 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer ${
+              className={`flex shrink-0 animate-pulse items-center gap-1 rounded border-2 px-2.5 py-1 text-[11px] font-extrabold text-white whitespace-nowrap cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                 canRebirth(jobChangeReadyChar)
                   ? 'border-fuchsia-200 bg-gradient-to-b from-violet-600 to-purple-900 shadow-[0_0_18px_rgba(217,70,239,0.55)]'
                   : 'border-[#fef08a] bg-gradient-to-b from-[#ca8a04] to-[#854d0e] shadow-[0_0_16px_rgba(254,240,138,0.45)]'
               }`}
             >
-              <Crown className="h-4 w-4" />
+              <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               {canRebirth(jobChangeReadyChar)
                 ? `Transcender (${jobChangeReadyChar.name})`
                 : `Mudar Classe (${jobChangeReadyChar.name})`}
             </button>
           )}
 
-          <div className="font-mono-num rounded border border-[#c8a15a]/40 bg-[#14100c] px-3 py-1.5 text-xs font-bold text-[#fde68a]">
+          <div className="font-mono-num shrink-0 rounded border border-[#c8a15a]/40 bg-[#14100c] px-2.5 py-1 text-[11px] font-bold text-[#fde68a] sm:px-3 sm:py-1.5 sm:text-xs">
             {account.zeny.toLocaleString()} z
           </div>
 
@@ -874,7 +883,7 @@ export function WorldMapHub({
             aria-checked={adminMode}
             onClick={onToggleAdminMode}
             title="Modo Admin (temporário para testes): cura total da equipe, remove penalidade de incapacitado e zera tempo de viagem e busca de batalhas"
-            className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-extrabold uppercase tracking-wider transition cursor-pointer sm:gap-2 sm:px-2.5 sm:py-1.5 sm:text-[11px] ${
               adminMode
                 ? 'border-emerald-400/90 bg-emerald-950/90 text-emerald-200 shadow-[0_0_14px_rgba(52,211,153,0.35)]'
                 : 'border-[#c8a15a]/35 bg-[#16110d] text-[#a79578] hover:border-[#f0c774]/70 hover:text-[#f5e7cc]'
@@ -883,7 +892,7 @@ export function WorldMapHub({
             <Wrench
               className={`h-3.5 w-3.5 ${adminMode ? 'text-emerald-300' : 'text-[#9e8c70]'}`}
             />
-            <span>Admin</span>
+            <span className="hidden sm:inline">Admin</span>
             <span
               className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
                 adminMode ? 'bg-emerald-500' : 'bg-[#362c22]'
@@ -903,10 +912,10 @@ export function WorldMapHub({
               setConfirmResetOpen(true);
             }}
             title="Resetar toda a conta (apaga personagens, itens, cartas, Zeny e progresso dos mapas)"
-            className="flex items-center gap-1.5 rounded-md border border-red-500/55 bg-red-950/65 px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-red-200 transition hover:border-red-400 hover:bg-red-900/85 hover:text-white cursor-pointer"
+            className="flex shrink-0 items-center gap-1 rounded-md border border-red-500/55 bg-red-950/65 px-2 py-1 text-[10.5px] font-extrabold uppercase tracking-wider text-red-200 transition hover:border-red-400 hover:bg-red-900/85 hover:text-white cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-[11px]"
           >
             <RotateCcw className="h-3.5 w-3.5 text-red-300" />
-            <span>Reset</span>
+            <span className="hidden sm:inline">Reset</span>
           </button>
         </div>
       </header>
@@ -1041,13 +1050,70 @@ export function WorldMapHub({
         </div>
       )}
 
+      {/* ==================== MOBILE WORKSPACE TAB BAR (< lg ONLY) ==================== */}
+      <nav
+        aria-label="Navegação de painéis"
+        className="z-20 grid shrink-0 grid-cols-3 border-b border-[#c8a15a]/40 bg-[#14100c] lg:hidden"
+      >
+        <button
+          type="button"
+          onClick={() => setMobileTab('map')}
+          className={`flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
+            mobileTab === 'map'
+              ? 'border-[#f5d999] bg-[#241b13] text-[#fef08a]'
+              : 'border-transparent text-[#a59378] hover:text-[#e6d5b8]'
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5 shrink-0" />
+          <span>Mapa</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('info')}
+          className={`relative flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
+            mobileTab === 'info'
+              ? 'border-[#f5d999] bg-[#241b13] text-[#fef08a]'
+              : 'border-transparent text-[#a59378] hover:text-[#e6d5b8]'
+          }`}
+        >
+          {isTown ? (
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+          ) : (
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span className="truncate">{isTown ? 'Cidade & NPCs' : 'Local & Mobs'}</span>
+          {!isTown && unclaimedCurrentMapDiffs.length > 0 && (
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[#1a1208]">
+              <Gift className="h-2.5 w-2.5" />
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('shop')}
+          className={`flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
+            mobileTab === 'shop'
+              ? 'border-[#f5d999] bg-[#241b13] text-[#fef08a]'
+              : 'border-transparent text-[#a59378] hover:text-[#e6d5b8]'
+          }`}
+        >
+          <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Loja & Rotas</span>
+          <span className="font-mono-num rounded bg-[#261d14] px-1 py-0.2 text-[9px] font-bold text-[#86efac]">
+            {account.explorationPoints}
+          </span>
+        </button>
+      </nav>
+
       {/* ==================== MAIN SPLIT: HOTBAR SIDEBAR + WORLD MAP (LEFT) + MAP INFO & BESTIARY (RIGHT) ==================== */}
-      <div className="relative flex flex-1 flex-col overflow-hidden lg:flex-row">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         {/* LEFT SIDEBAR: 10-Slot Configurable Consumable Hotbar */}
         <aside
           data-tutorial-id="consumable-hotbar"
           aria-label="Atalhos de Consumíveis"
-          className="z-10 flex shrink-0 flex-row items-center gap-1.5 overflow-x-auto border-b border-[#c8a15a]/35 bg-gradient-to-b from-[#1a140f] to-[#120e0b] px-2 py-1.5 lg:w-[68px] lg:flex-col lg:justify-start lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-1.5 lg:py-2"
+          className={`${
+            mobileTab === 'map' ? 'flex' : 'hidden'
+          } z-10 shrink-0 flex-row items-center gap-1.5 overflow-x-auto border-b border-[#c8a15a]/35 bg-gradient-to-b from-[#1a140f] to-[#120e0b] px-2 py-1.5 lg:flex lg:w-[68px] lg:flex-col lg:justify-start lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-1.5 lg:py-2`}
         >
           <div className="hidden shrink-0 flex-col items-center text-center lg:flex">
             <span className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#d6be93]">
@@ -1121,7 +1187,7 @@ export function WorldMapHub({
                     )}
                   </button>
 
-                  {/* Discrete Configure Slot Button */}
+                  {/* Discrete Configure Slot Button (always reachable on touch screens, hover-reveal on desktop) */}
                   {item && (
                     <button
                       type="button"
@@ -1131,7 +1197,7 @@ export function WorldMapHub({
                         setHotbarConfigSlot(idx);
                       }}
                       title={`Configurar atalho ${keyLabel}`}
-                      className="absolute -top-1 -right-1 hidden h-4 w-4 items-center justify-center rounded-full border border-[#c8a15a]/70 bg-[#1a140e] text-[#f0c774] shadow transition hover:border-[#fef08a] hover:text-white group-hover:flex cursor-pointer"
+                      className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#c8a15a]/70 bg-[#1a140e] text-[#f0c774] shadow transition hover:border-[#fef08a] hover:text-white lg:hidden lg:group-hover:flex cursor-pointer"
                     >
                       <Settings className="h-2.5 w-2.5" />
                     </button>
@@ -1143,7 +1209,11 @@ export function WorldMapHub({
         </aside>
 
         {/* CENTER: Interactive Midgard World Map + Explore Action Bar Below */}
-        <div className="relative flex flex-1 flex-col items-center justify-between gap-2.5 overflow-hidden bg-[#0b0a08] p-3">
+        <div
+          className={`${
+            mobileTab === 'map' ? 'flex' : 'hidden'
+          } relative min-h-0 flex-1 flex-col items-center justify-between gap-2 overflow-hidden bg-[#0b0a08] p-2 sm:p-3 lg:flex lg:gap-2.5`}
+        >
           {hotbarToast && (
             <div className="pointer-events-none absolute top-4 left-1/2 z-40 -translate-x-1/2 rounded-md border border-[#f5d999]/80 bg-[#1c150e]/95 px-3.5 py-1.5 text-xs font-extrabold text-[#fef08a] shadow-[0_8px_24px_rgba(0,0,0,0.85)]">
               {hotbarToast}
@@ -1206,7 +1276,7 @@ export function WorldMapHub({
                 <img
                   src={WORLD_MAP_URL}
                   alt="Rune-Midgarts World Map"
-                  className="block max-h-[calc(100vh-252px)] w-auto object-contain select-none brightness-[0.5] saturate-[0.62]"
+                  className="block max-h-[calc(100dvh-318px)] w-auto object-contain select-none brightness-[0.5] saturate-[0.62] lg:max-h-[calc(100vh-252px)]"
                   draggable={false}
                 />
 
@@ -1474,28 +1544,30 @@ export function WorldMapHub({
               </div>
 
               {/* Fixed Subtle Map Title Overlay (unscaled) */}
-              <div className="pointer-events-none absolute top-3 left-3 z-30 rounded border border-[#c8a15a]/40 bg-[#14100c]/88 px-3 py-1.5">
-                <div className="flex items-center gap-1.5 font-display text-xs font-bold tracking-widest text-[#f5d999]">
-                  <span>RUNE-MIDGARTS WORLD MAP</span>
+              <div className="pointer-events-none absolute top-2 left-2 z-30 max-w-[54%] rounded border border-[#c8a15a]/40 bg-[#14100c]/88 px-2 py-1 sm:top-3 sm:left-3 sm:max-w-none sm:px-3 sm:py-1.5">
+                <div className="flex flex-wrap items-center gap-1 font-display text-[10px] font-bold tracking-wider text-[#f5d999] sm:gap-1.5 sm:text-xs sm:tracking-widest">
+                  <span className="truncate">RUNE-MIDGARTS</span>
                   {isDungeon && (
-                    <span className="rounded border border-purple-400/60 bg-purple-950/90 px-1.5 py-0.2 font-sans text-[9px] font-extrabold tracking-normal text-purple-200">
+                    <span className="rounded border border-purple-400/60 bg-purple-950/90 px-1.5 py-0.2 font-sans text-[8.5px] font-extrabold tracking-normal text-purple-200 sm:text-[9px]">
                       DUNGEON
                     </span>
                   )}
                   {isTown && (
-                    <span className="rounded border border-sky-400/60 bg-sky-950/90 px-1.5 py-0.2 font-sans text-[9px] font-extrabold tracking-normal text-sky-200">
+                    <span className="rounded border border-sky-400/60 bg-sky-950/90 px-1.5 py-0.2 font-sans text-[8.5px] font-extrabold tracking-normal text-sky-200 sm:text-[9px]">
                       CIDADE
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-[#cbb89a]">
+                <div className="truncate text-[10px] text-[#cbb89a] sm:text-[11px]">
                   {currentMap.name} ({currentMap.id})
-                  {isDungeon ? ` • Dungeon de ${effectiveWorldMap.id}` : ''} — {currentMap.subtitle}
+                  <span className="hidden sm:inline">
+                    {isDungeon ? ` • Dungeon de ${effectiveWorldMap.id}` : ''} — {currentMap.subtitle}
+                  </span>
                 </div>
               </div>
 
               {/* Fixed World Map Zoom & Focus Controls (top-right) */}
-              <div className="absolute top-3 right-3 z-30 flex items-center gap-1 rounded border border-[#c8a15a]/45 bg-[#14100c]/92 p-1 shadow-lg">
+              <div className="absolute top-2 right-2 z-30 flex items-center gap-1 rounded border border-[#c8a15a]/45 bg-[#14100c]/92 p-1 shadow-lg sm:top-3 sm:right-3">
                 <button
                   type="button"
                   data-map-control="true"
@@ -1511,7 +1583,7 @@ export function WorldMapHub({
                   data-map-control="true"
                   onClick={handleResetMapZoom}
                   title="Resetar zoom (100%)"
-                  className="font-mono-num min-w-[46px] rounded border border-[#c8a15a]/25 bg-[#19130e] px-1.5 py-1 text-[10px] font-extrabold text-[#fef08a] transition hover:border-[#f5d999] cursor-pointer"
+                  className="font-mono-num hidden min-w-[46px] rounded border border-[#c8a15a]/25 bg-[#19130e] px-1.5 py-1 text-[10px] font-extrabold text-[#fef08a] transition hover:border-[#f5d999] sm:inline-block cursor-pointer"
                 >
                   {Math.round(mapZoom * 100)}%
                 </button>
@@ -1548,7 +1620,7 @@ export function WorldMapHub({
               </div>
 
               {/* Fixed Map State Legend (Fields / Towns in Blue / Dungeons in Purple) */}
-              <div className="pointer-events-none absolute bottom-3 left-3 z-30 flex flex-wrap items-center gap-3 rounded border border-[#c8a15a]/35 bg-[#120e0b]/90 px-2.5 py-1.5 text-[10px] font-semibold text-[#d5c3a4]">
+              <div className="pointer-events-none absolute right-2 bottom-2 left-2 z-30 hidden flex-wrap items-center gap-2 rounded border border-[#c8a15a]/35 bg-[#120e0b]/90 px-2.5 py-1.5 text-[10px] font-semibold text-[#d5c3a4] sm:right-auto sm:bottom-3 sm:left-3 sm:flex sm:gap-3">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-[#fde047] bg-amber-300/80 shadow-[0_0_6px_rgba(253,224,71,0.8)]" />
                   Mapa Ativo
@@ -1798,8 +1870,13 @@ export function WorldMapHub({
         </div>
 
         {/* RIGHT: Current Map Panel, Minimap, Collapsible Town NPCs / Field Bestiary & Collapsible Exploration Shop */}
-        <aside className="flex w-full shrink-0 flex-col border-t border-[#c8a15a]/40 bg-[#17120e] p-4 lg:w-[395px] lg:border-t-0 lg:border-l overflow-y-auto">
-          <div className="space-y-3.5">
+        <aside
+          className={`${
+            mobileTab !== 'map' ? 'flex' : 'hidden'
+          } min-h-0 w-full flex-1 flex-col overflow-y-auto bg-[#17120e] p-3 sm:p-4 lg:flex lg:w-[395px] lg:flex-none lg:shrink-0 lg:border-l lg:border-[#c8a15a]/40`}
+        >
+          <div className="space-y-3.5 pb-2 lg:pb-0">
+            <div className={`${mobileTab === 'info' ? 'block' : 'hidden'} space-y-3.5 lg:block`}>
             {/* Current Map Header, Official Minimap & Progress / Town Status (Dynamic Border Color by Difficulty!) */}
             <div
               data-tutorial-id="map-panel"
@@ -2453,8 +2530,10 @@ export function WorldMapHub({
                 )}
               </div>
             )}
+            </div>
 
             {/* Collapsible Exploration Shop & Adjacent Maps Travel (Expanded by default!) */}
+            <div className={`${mobileTab === 'shop' ? 'block' : 'hidden'} lg:block`}>
             <div
               data-tutorial-id="exploration-shop"
               className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3"
@@ -2691,16 +2770,20 @@ export function WorldMapHub({
               </div>
               )}
             </div>
+            </div>
           </div>
         </aside>
       </div>
 
-      {/* ==================== BOTTOM CLASSIC RO ACTION BAR (WITH RED-DOT ALERTS!) ==================== */}
-      <footer className="z-20 flex flex-wrap items-center justify-between gap-2 border-t border-[#c8a15a]/45 bg-[#16110d] px-4 py-2">
-        <div data-tutorial-id="footer-actions" className="flex flex-wrap items-center gap-2">
+      {/* ==================== BOTTOM CLASSIC RO ACTION BAR (SCROLLABLE THUMB DOCK ON MOBILE) ==================== */}
+      <footer className="z-20 flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-[#c8a15a]/45 bg-[#16110d] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:flex-wrap lg:justify-between lg:gap-2 lg:overflow-x-visible lg:px-4 lg:py-2">
+        <div
+          data-tutorial-id="footer-actions"
+          className="flex shrink-0 items-center gap-1.5 lg:flex-wrap lg:gap-2"
+        >
           <button
             onClick={() => onOpenWindow('party')}
-            className="relative flex items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-3.5 py-2 text-xs font-bold text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer"
+            className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
           >
             <Users className="h-3.5 w-3.5 text-emerald-400" />
             Equipe
@@ -2711,7 +2794,7 @@ export function WorldMapHub({
 
           <button
             onClick={() => onOpenWindow('status')}
-            className="relative flex items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-3.5 py-2 text-xs font-bold text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer"
+            className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
           >
             <Swords className="h-3.5 w-3.5 text-[#f0c774]" />
             Atributos
@@ -2733,7 +2816,7 @@ export function WorldMapHub({
 
           <button
             onClick={() => onOpenWindow('skills')}
-            className="relative flex items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-3.5 py-2 text-xs font-bold text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer"
+            className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
           >
             <BookOpen className="h-3.5 w-3.5 text-[#7dd3fc]" />
             Habilidades
@@ -2755,7 +2838,7 @@ export function WorldMapHub({
 
           <button
             onClick={() => onOpenWindow('equipment')}
-            className="flex items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-3.5 py-2 text-xs font-bold text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer"
+            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
           >
             <Shield className="h-3.5 w-3.5 text-[#cbd5e1]" />
             Equipamentos
@@ -2763,7 +2846,7 @@ export function WorldMapHub({
 
           <button
             onClick={() => onOpenWindow('inventory')}
-            className={`relative flex items-center gap-1.5 rounded border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+            className={`relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition cursor-pointer lg:px-3.5 lg:py-2 ${
               isInventoryFull
                 ? 'border-red-400/75 bg-[#2d1414] text-red-100 hover:border-red-300'
                 : 'border-[#c8a15a]/45 bg-[#241c14] text-[#f4e4c6] hover:border-[#f5d999] hover:bg-[#31261b]'
@@ -2785,10 +2868,10 @@ export function WorldMapHub({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
           <button
             onClick={onBackToCharSelect}
-            className="flex items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-3 py-2 text-xs font-semibold text-[#cbb89a] transition hover:border-[#f0c774] hover:text-white cursor-pointer"
+            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#cbb89a] transition hover:border-[#f0c774] hover:text-white cursor-pointer lg:px-3 lg:py-2"
           >
             <Users className="h-3.5 w-3.5" />
             Personagens
@@ -2796,7 +2879,7 @@ export function WorldMapHub({
 
           <button
             onClick={onOpenPvpPoc}
-            className="flex items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-3 py-2 text-xs font-semibold text-[#f0c774] transition hover:border-[#f5d999] whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#f0c774] transition hover:border-[#f5d999] cursor-pointer lg:px-3 lg:py-2"
           >
             <Swords className="h-3.5 w-3.5" />
             Arena PvP (PoC)
@@ -2807,7 +2890,7 @@ export function WorldMapHub({
             data-tutorial-id="tutorial-trigger"
             onClick={onOpenTutorial}
             title="Abrir tutorial interativo de como jogar"
-            className="flex items-center gap-1.5 rounded border border-[#d4ae64]/65 bg-gradient-to-b from-[#2b2116] to-[#1c150e] px-3 py-2 text-xs font-bold text-[#fef08a] transition hover:border-[#fef08a] hover:brightness-110 whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#d4ae64]/65 bg-gradient-to-b from-[#2b2116] to-[#1c150e] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#fef08a] transition hover:border-[#fef08a] hover:brightness-110 cursor-pointer lg:px-3 lg:py-2"
           >
             <HelpCircle className="h-3.5 w-3.5 text-[#fde047]" />
             Tutorial
@@ -2818,12 +2901,12 @@ export function WorldMapHub({
       {/* ==================== MONSTER INFO MODAL (WITH MAP SPAWN PROBABILITY!) ==================== */}
       {inspectedMob && inspectedEntry && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
           onClick={() => setInspectMobId(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/80 bg-[#1a1511] shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/80 bg-[#1a1511] shadow-2xl sm:max-h-[86vh]"
           >
             {/* Header */}
             <div
@@ -2937,7 +3020,7 @@ export function WorldMapHub({
                 <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
                   Tabela Elemental ({inspectedMob.element.toUpperCase()} {inspectedMob.elementLevel})
                 </div>
-                <div className="grid grid-cols-5 gap-1.5 text-center text-[11px]">
+                <div className="grid grid-cols-2 gap-1.5 text-center text-[11px] sm:grid-cols-5">
                   {ELEMENTS_ORDER.map((el) => {
                     const pct = Math.round(
                       getPreRenewalElementMult(el.id, inspectedMob.element, inspectedMob.elementLevel) *
@@ -3027,7 +3110,7 @@ export function WorldMapHub({
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-4"
             onClick={() => {
               roAudio.playUiClose();
               setShowAspdPotionsModal(false);
@@ -3035,7 +3118,7 @@ export function WorldMapHub({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
+              className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
             >
               <div className="flex items-center justify-between border-b border-[#c8a15a]/45 bg-gradient-to-r from-[#2e2318] via-[#403020] to-[#2e2318] px-4 py-2.5">
                 <div className="flex items-center gap-2">
@@ -3431,11 +3514,11 @@ export function WorldMapHub({
         return (
           <div
             onClick={() => setHotbarConfigSlot(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-[0_24px_64px_rgba(0,0,0,0.92)] sm:max-h-[82vh]"
             >
               <div className="flex items-center justify-between border-b border-[#c8a15a]/40 bg-gradient-to-r from-[#2c2116] via-[#3a2b1c] to-[#2c2116] px-4 py-2.5">
                 <div className="flex items-center gap-2">

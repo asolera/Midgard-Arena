@@ -799,7 +799,7 @@ export function PveBattleView({
                         ? 'Sua equipe recuou para o mapa preservando o HP/SP atual.'
                         : respawnMapDef
                           ? `Toda a equipe caiu e foi enviada de volta ao ponto salvo: ${respawnMapDef.name} (${respawnMapDef.id}).`
-                          : 'Toda a equipe caiu. Aguarde 5 minutos para os heróis derrotados se recuperarem.'}
+                          : 'Toda a equipe caiu. Aguarde 30 segundos para os heróis derrotados se recuperarem.'}
                   </p>
                 </div>
               </div>

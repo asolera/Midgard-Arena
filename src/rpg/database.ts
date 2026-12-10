@@ -33,7 +33,7 @@ export const PARTY_SLOT_UNLOCK_COSTS: Record<number, number> = {
   3: 80,
   4: 150,
 };
-export const DEATH_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+export const DEATH_COOLDOWN_MS = 30 * 1000; // 30 seconds
 export const REBIRTH_ZENY_COST = 1_285_000; // Classic Pre-Renewal RO Book of Ymir Rebirth fee (free in Admin Mode)
 
 export const WORLD_MAP_URL = './src/assets/images/ro_worldmap_clean_base.jpg';

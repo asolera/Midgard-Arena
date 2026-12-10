@@ -342,7 +342,7 @@ export interface PlayerCharacter {
   aspdPotionBuff?: AspdPotionBuff | null;
   activeSkillBuffs?: PersistentSkillBuff[];
   sitting: boolean;
-  deadUntil: number | null; // timestamp ms when 5-min death cooldown ends
+  deadUntil: number | null; // timestamp ms when 30-sec death cooldown ends
   battlesWon: number;
   monstersDefeated: number;
 }

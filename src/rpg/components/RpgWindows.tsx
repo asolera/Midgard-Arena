@@ -459,10 +459,10 @@ function PartySelectorStrip({
   if (characters.length <= 1) return null;
   return (
     <div
-      className={`flex shrink-0 items-center border-b border-[#c8a15a]/25 bg-[#15110d] px-4 py-2 ${
+      className={`flex shrink-0 items-center border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-1.5 sm:px-4 sm:py-2 ${
         singleLine
           ? 'flex-nowrap gap-1 overflow-x-auto overflow-y-hidden'
-          : 'flex-wrap gap-1.5'
+          : 'flex-nowrap gap-1.5 overflow-x-auto overflow-y-hidden md:flex-wrap md:overflow-visible'
       }`}
     >
       <span className="mr-1 shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-[#97856b]">
@@ -1485,9 +1485,9 @@ export function RpgWindows({
 
         {/* ==================== 2. SKILLS & 5-SKILL AUTO-BATTLE LOADOUT ==================== */}
         {activeWindow === 'skills' && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
             {/* Active Loadout Bar (with Character Portrait in Header!) */}
-            <div className="shrink-0 border-b border-[#c8a15a]/30 bg-[#14100c] px-5 py-3.5">
+            <div className="shrink-0 border-b border-[#c8a15a]/30 bg-[#14100c] px-3 py-2.5 sm:px-5 sm:py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-gradient-to-b from-[#251d15] to-[#110d0a] shadow-inner">
@@ -2098,7 +2098,7 @@ export function RpgWindows({
               };
 
               return (
-                <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                <div className="space-y-3 p-3 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
                   {canChangeAnyJob(selectedChar) && (
                     <div
                       className={`flex flex-wrap items-center justify-between gap-3 rounded border-2 px-4 py-3 text-xs ${

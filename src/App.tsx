@@ -411,11 +411,15 @@ export default function App() {
       setAccount((prev) => {
         let changed = false;
         const nextChars = prev.characters.map((c) => {
-          // 1. Check 5-minute death cooldown expiration
+          // 1. Check 30-second death cooldown expiration
           if (c.deadUntil !== null) {
             if (now >= c.deadUntil) {
               changed = true;
               return { ...c, deadUntil: null, hp: 1, sp: 1 };
+            }
+            if (c.deadUntil > now + DEATH_COOLDOWN_MS) {
+              changed = true;
+              return { ...c, deadUntil: now + DEATH_COOLDOWN_MS };
             }
             return c;
           }
@@ -2023,8 +2027,8 @@ export default function App() {
         ? Math.max(0.45, 1 - ((levelDiff - 8) / 36) * 0.55)
         : 1;
     const speedBoostPct = speedMult < 0.99 ? Math.round((1 - speedMult) * 100) : 0;
-    const baseDurationMs = 3000 + Math.random() * 4000; // 3.0s to 7.0s base random search
-    const durationMs = Math.max(1200, Math.round(baseDurationMs * speedMult));
+    const baseDurationMs = 1800 + Math.random() * 2400; // 1.8s to 4.2s base random search
+    const durationMs = Math.max(850, Math.round(baseDurationMs * speedMult));
     closeAllWindows();
     setSearchingEncounter({
       startedAt: Date.now(),

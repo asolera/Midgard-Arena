@@ -337,7 +337,10 @@ export function PveBattleView({
             const showArrows = hero.ammoRemaining !== undefined;
 
             return (
-              <div key={hero.charId} className="flex min-w-0 items-start gap-1.5 sm:gap-2">
+              <div
+                key={hero.charId}
+                className="flex min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:items-start sm:gap-2"
+              >
                 <div
                   className={`w-full rounded border px-2 py-1.5 shadow-lg transition sm:w-[288px] sm:px-2.5 sm:py-2 ${
                     hero.alive
@@ -478,7 +481,7 @@ export function PveBattleView({
 
                 {/* Classic RO Active Buff / Debuff Icons (+ Archer Arrows as Buff Icon) */}
                 {(hero.activeEffects.length > 0 || (showArrows && arrowItem)) && (
-                  <div className="hidden max-w-[148px] flex-wrap items-start gap-1 pt-0.5 sm:flex">
+                  <div className="flex flex-wrap items-start gap-1 sm:max-w-[148px] sm:pt-0.5">
                     {showArrows && arrowItem && (() => {
                       const ammoCount = hero.ammoRemaining ?? 0;
                       const isZero = ammoCount === 0;
@@ -487,7 +490,7 @@ export function PveBattleView({
                         <div
                           key={`${hero.charId}_ammo`}
                           title={`${arrowItem.name} — ${ammoCount} restante(s)`}
-                          className={`relative flex h-8 w-8 items-center justify-center overflow-hidden rounded border bg-[#120e0b] shadow-md ${
+                          className={`relative flex h-6 w-6 items-center justify-center overflow-hidden rounded border bg-[#120e0b] shadow-md sm:h-8 sm:w-8 ${
                             isZero
                               ? 'border-red-500 bg-red-950/75 shadow-[0_0_8px_rgba(239,68,68,0.75)] animate-pulse'
                               : isLow
@@ -498,10 +501,10 @@ export function PveBattleView({
                           <img
                             src={arrowItem.icon}
                             alt={arrowItem.name}
-                            className={`h-6 w-6 [image-rendering:pixelated] ${isZero ? 'opacity-45 grayscale' : ''}`}
+                            className={`h-4 w-4 [image-rendering:pixelated] sm:h-6 sm:w-6 ${isZero ? 'opacity-45 grayscale' : ''}`}
                           />
                           <span
-                            className={`font-mono-num pointer-events-none absolute right-0 bottom-0 left-0 bg-black/80 text-center text-[8px] leading-tight font-extrabold ${
+                            className={`font-mono-num pointer-events-none absolute right-0 bottom-0 left-0 bg-black/80 text-center text-[7px] leading-tight font-extrabold sm:text-[8px] ${
                               isZero
                                 ? 'text-red-300'
                                 : isLow
@@ -534,7 +537,7 @@ export function PveBattleView({
                           key={`${hero.charId}_${eff.id}`}
                           title={`${eff.name} — ${remTitle} restantes`}
                           style={{ opacity: fadeOpacity }}
-                          className={`relative flex h-8 w-8 items-center justify-center overflow-hidden rounded border bg-[#120e0b] shadow-md transition-opacity duration-200 ${
+                          className={`relative flex h-6 w-6 items-center justify-center overflow-hidden rounded border bg-[#120e0b] shadow-md transition-opacity duration-200 sm:h-8 sm:w-8 ${
                             eff.isDebuff
                               ? 'border-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]'
                               : 'border-[#f5d999]/85 shadow-[0_0_8px_rgba(245,217,153,0.35)]'
@@ -543,7 +546,7 @@ export function PveBattleView({
                           <img
                             src={eff.icon || getSkillIconUrl(eff.skillId)}
                             alt={eff.name}
-                            className="h-6 w-6 [image-rendering:pixelated]"
+                            className="h-4 w-4 [image-rendering:pixelated] sm:h-6 sm:w-6"
                           />
                           {/* Radial Clock-Sweep Cooldown Overlay */}
                           <div
@@ -552,7 +555,7 @@ export function PveBattleView({
                               background: `conic-gradient(rgba(0,0,0,0.72) ${elapsedDeg}deg, transparent ${elapsedDeg}deg)`,
                             }}
                           />
-                          <span className="font-mono-num pointer-events-none absolute right-0 bottom-0 left-0 bg-black/75 text-center text-[8px] leading-tight font-extrabold text-[#fff4de]">
+                          <span className="font-mono-num pointer-events-none absolute right-0 bottom-0 left-0 bg-black/75 text-center text-[7px] leading-tight font-extrabold text-[#fff4de] sm:text-[8px]">
                             {remLabel}
                           </span>
                         </div>
@@ -884,10 +887,10 @@ export function PveBattleView({
       {/* ==================== POST-BATTLE SUMMARY MODAL (FULL PARTY + HIGH-IMPACT LEVEL UP!) ==================== */}
       {finalReport && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-2 sm:p-4">
-          <div className="max-h-[95dvh] w-full max-w-5xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-2xl sm:max-h-[92vh]">
+          <div className="flex max-h-[95dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border-2 border-[#c8a15a]/85 bg-[#1a1511] shadow-2xl sm:max-h-[92vh]">
             {/* Banner */}
             <div
-              className={`flex items-center justify-between gap-2 border-b px-3.5 py-3 sm:px-5 sm:py-4 ${
+              className={`flex shrink-0 items-center justify-between gap-2 border-b px-3.5 py-2.5 sm:px-5 sm:py-3.5 ${
                 finalReport.victory
                   ? 'border-[#f0c774]/45 bg-gradient-to-r from-[#2e2314] via-[#473419] to-[#2e2314]'
                   : finalReport.fled
@@ -936,7 +939,57 @@ export function PveBattleView({
               )}
             </div>
 
-            <div className="space-y-3.5 p-3 sm:space-y-4 sm:p-5">
+            {/* Top Action Buttons: Voltar & Explorar Novamente (Always immediately visible!) */}
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-[#c8a15a]/30 bg-[#14100c] px-3 py-2.5 sm:gap-2.5 sm:px-5 sm:py-3">
+              <button
+                onClick={onExitToMap}
+                disabled={isSearchingAgain}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#c8a15a]/55 bg-[#241b13] px-2.5 py-2.5 text-xs font-bold tracking-wide text-[#f3e1be] transition hover:border-[#f5d999] hover:bg-[#31251a] disabled:opacity-45 cursor-pointer sm:gap-2 sm:py-3 sm:text-sm"
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" />
+                <span className="flex flex-wrap items-baseline justify-center gap-1">
+                  <span className="truncate">
+                    {respawnMapDef ? `Ir para ${respawnMapDef.name}` : `Voltar para ${mapDef.name}`}
+                  </span>
+                  <span className="hidden font-mono-num text-[10px] font-normal lowercase tracking-normal text-[#a79579] sm:inline">
+                    ({respawnMapDef ? respawnMapDef.id : mapDef.id})
+                  </span>
+                </span>
+              </button>
+
+              {(() => {
+                const infernoCompletedNow =
+                  isInfernoDifficulty(finalReport.difficulty ?? difficulty) &&
+                  finalReport.victory;
+                const allowReplay = canExploreAgain && !infernoCompletedNow;
+                return (
+                  <button
+                    onClick={onExploreAgain}
+                    disabled={!allowReplay || isSearchingAgain}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-md border-2 border-[#f7dfa4] bg-gradient-to-b from-[#c48b2d] to-[#875816] px-2.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#fff9eb] shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:gap-2 sm:py-3 sm:text-sm"
+                  >
+                    {infernoCompletedNow ? (
+                      <Flame className="h-4 w-4 shrink-0 text-orange-300" />
+                    ) : (
+                      <Compass className={`h-4 w-4 shrink-0 ${isSearchingAgain ? 'animate-spin' : ''}`} />
+                    )}
+                    <span className="truncate">
+                      {isSearchingAgain
+                        ? 'Procurando...'
+                        : infernoCompletedNow
+                          ? 'Desafio Concluído ✓'
+                          : allowReplay
+                            ? isInfernoDifficulty(finalReport.difficulty ?? difficulty)
+                              ? 'Tentar Novamente'
+                              : 'Explorar Novamente'
+                            : 'Equipe Incapacitada'}
+                    </span>
+                  </button>
+                );
+              })()}
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3 sm:space-y-4 sm:p-5">
               {/* DEATH EXP PENALTY SUMMARY (Official Pre-Renewal 1% Base & Job EXP!) */}
               {defeatedMembers.length > 0 && (
                 <div className="rounded-lg border border-red-500/60 bg-gradient-to-r from-[#2c1012] via-[#3a1417] to-[#2c1012] p-3.5 shadow-[0_0_20px_rgba(239,68,68,0.2)]">
@@ -1671,53 +1724,6 @@ export function PveBattleView({
                     })}
                   </div>
                 )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <button
-                  onClick={onExitToMap}
-                  disabled={isSearchingAgain}
-                  className="flex w-full items-center justify-center gap-2 rounded-md border border-[#c8a15a]/55 bg-[#241b13] py-3 text-sm font-bold tracking-wide text-[#f3e1be] transition hover:border-[#f5d999] hover:bg-[#31251a] disabled:opacity-45 cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" />
-                  <span className="flex flex-wrap items-baseline justify-center gap-1.5">
-                    <span>
-                      {respawnMapDef ? `Ir para ${respawnMapDef.name}` : `Voltar para ${mapDef.name}`}
-                    </span>
-                    <span className="font-mono-num text-[10px] font-normal lowercase tracking-normal text-[#a79579]">
-                      ({respawnMapDef ? respawnMapDef.id : mapDef.id})
-                    </span>
-                  </span>
-                </button>
-
-                {(() => {
-                  const infernoCompletedNow =
-                    isInfernoDifficulty(finalReport.difficulty ?? difficulty) &&
-                    finalReport.victory;
-                  const allowReplay = canExploreAgain && !infernoCompletedNow;
-                  return (
-                    <button
-                      onClick={onExploreAgain}
-                      disabled={!allowReplay || isSearchingAgain}
-                      className="flex w-full items-center justify-center gap-2 rounded-md border-2 border-[#f7dfa4] bg-gradient-to-b from-[#c48b2d] to-[#875816] py-3 text-sm font-extrabold uppercase tracking-wider text-[#fff9eb] shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                    >
-                      {infernoCompletedNow ? (
-                        <Flame className="h-4 w-4 text-orange-300" />
-                      ) : (
-                        <Compass className={`h-4 w-4 ${isSearchingAgain ? 'animate-spin' : ''}`} />
-                      )}
-                      {isSearchingAgain
-                        ? 'Procurando monstros...'
-                        : infernoCompletedNow
-                          ? 'Desafio Único Concluído ✓'
-                          : allowReplay
-                            ? isInfernoDifficulty(finalReport.difficulty ?? difficulty)
-                              ? 'Tentar Novamente'
-                              : 'Explorar Novamente'
-                            : 'Equipe Incapacitada'}
-                    </button>
-                  );
-                })()}
               </div>
             </div>
           </div>

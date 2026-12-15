@@ -88,17 +88,27 @@ export function drawRoVfxSprite(
 
   const spec = RO_VFX_SPECS[key];
   const clampedT = Math.max(0, Math.min(0.9999, t));
-  const frameIdx = Math.floor(clampedT * spec.frames);
-  const dw = spec.frameW * spec.scale * worldScale * extraScale;
-  const dh = spec.frameH * spec.scale * worldScale * extraScale;
+  const exactFrame = clampedT * spec.frames;
+  const frameIdx = Math.floor(exactFrame);
+  const nextFrameIdx = Math.min(spec.frames - 1, frameIdx + 1);
+  const frac = exactFrame - frameIdx;
 
-  // Smooth fade-out at the tail of the animation so transitions feel natural
-  const tailFade = clampedT > 0.84 ? Math.max(0, 1 - (clampedT - 0.84) / 0.16) : 1;
+  // Crisp subtle scale-in at spawn for juicy RO spell punch
+  const introScale = clampedT < 0.12 ? 0.86 + (clampedT / 0.12) * 0.14 : 1;
+  const dw = spec.frameW * spec.scale * worldScale * extraScale * introScale;
+  const dh = spec.frameH * spec.scale * worldScale * extraScale * introScale;
+
+  // Smooth fade-in and tail fade-out
+  const headFade = clampedT < 0.06 ? clampedT / 0.06 : 1;
+  const tailFade = clampedT > 0.82 ? Math.max(0, 1 - (clampedT - 0.82) / 0.18) : 1;
+  const finalAlpha = Math.max(0, Math.min(1, alpha * headFade * tailFade));
 
   ctx.save();
   ctx.globalCompositeOperation = spec.blend;
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha * tailFade));
   ctx.imageSmoothingEnabled = true;
+
+  // Base frame
+  ctx.globalAlpha = finalAlpha * (nextFrameIdx !== frameIdx ? 1 - frac * 0.45 : 1);
   ctx.drawImage(
     img,
     frameIdx * spec.frameW,
@@ -110,6 +120,22 @@ export function drawRoVfxSprite(
     dw,
     dh
   );
+
+  // Subtle cross-frame blend to smooth low-frame-count STR animations (e.g. Fire Ball / Earth Spike)
+  if (nextFrameIdx !== frameIdx && frac > 0.15) {
+    ctx.globalAlpha = finalAlpha * frac * 0.55;
+    ctx.drawImage(
+      img,
+      nextFrameIdx * spec.frameW,
+      0,
+      spec.frameW,
+      spec.frameH,
+      x - dw * 0.5,
+      y - dh * spec.anchorY,
+      dw,
+      dh
+    );
+  }
   ctx.restore();
   return true;
 }

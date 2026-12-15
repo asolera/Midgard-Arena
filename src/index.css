@@ -27,6 +27,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Classic RO / roBrowser resting Zzz floating animation */
+@keyframes roZzzFloat {
+  0% {
+    opacity: 0;
+    transform: translate(0, 2px) scale(0.72);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -13px) scale(1.1);
+  }
+}
+
+.ro-zzz-glyph {
+  animation: roZzzFloat 2.1s ease-out infinite;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92), 0 0 4px rgba(56, 189, 248, 0.45);
+}
+
+.ro-scene-canvas {
+  transition: filter 0.7s ease;
+}
+
+.ro-scene-canvas.ro-scene-ko {
+  filter: grayscale(0.88) contrast(1.06) brightness(0.84);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

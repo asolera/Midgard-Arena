@@ -863,9 +863,9 @@ export function RpgWindows({
                   const isSlotLocked = slotNumber > account.unlockedPartySlots;
 
                   if (isSlotLocked) {
-                    const cost = PARTY_SLOT_UNLOCK_COSTS[slotNumber] ?? 100;
+                    const cost = adminMode ? 0 : (PARTY_SLOT_UNLOCK_COSTS[slotNumber] ?? 100);
                     const isNextUnlockable = slotNumber === account.unlockedPartySlots + 1;
-                    const canAfford = isNextUnlockable && account.explorationPoints >= cost;
+                    const canAfford = isNextUnlockable && (adminMode || account.explorationPoints >= cost);
 
                     return (
                       <div
@@ -882,8 +882,12 @@ export function RpgWindows({
                           <span className="mt-1.5 text-xs font-bold text-[#cbb89a]">
                             Slot Bloqueado
                           </span>
-                          <span className="font-mono-num mt-0.5 text-[10px] font-bold text-[#fef08a]">
-                            {cost} pts exploração
+                          <span
+                            className={`font-mono-num mt-0.5 text-[10px] font-bold ${
+                              adminMode ? 'text-emerald-300' : 'text-[#fef08a]'
+                            }`}
+                          >
+                            {adminMode ? 'Grátis (Admin)' : `${cost} pts exploração`}
                           </span>
                         </div>
 
@@ -898,7 +902,11 @@ export function RpgWindows({
                             }`}
                           >
                             <Unlock className="h-3 w-3" />
-                            {canAfford ? `Liberar (${cost} pts)` : `Faltam ${cost - account.explorationPoints} pts`}
+                            {adminMode
+                              ? 'Liberar (Grátis)'
+                              : canAfford
+                                ? `Liberar (${cost} pts)`
+                                : `Faltam ${cost - account.explorationPoints} pts`}
                           </button>
                         ) : (
                           <span className="text-[9px] text-[#6d5f4a]">

@@ -130,18 +130,18 @@ const DIGIT_GLYPHS: Record<string, string[]> = {
   ],
 };
 
-// Vertical gradient colors per row (row 0..8) matching classic RO shading
-const PALETTE_RAMPS: Record<DamagePalette, [string, string, string]> = {
-  // Pure crisp RO white-to-cool-silver gradient (matches 2442 in reference screenshot)
-  white: ['#ffffff', '#eef1f6', '#c5ccd8'],
-  // Classic RO vivid lemon-yellow-gold (matches 11568 total/skill damage in reference screenshot)
-  yellow: ['#ffff54', '#ffe600', '#d4a100'],
+// Vertical gradient colors per row (row 0..8) matching classic RO / roBrowser bevel shading
+const PALETTE_RAMPS: Record<DamagePalette, [string, string, string, string]> = {
+  // Pure crisp RO white-to-cool-silver gradient with bright specular top
+  white: ['#ffffff', '#f8fafc', '#dce2ec', '#aeb7c7'],
+  // Classic RO vivid lemon-yellow-gold (crits & skill combos)
+  yellow: ['#ffff8a', '#ffe600', '#f5b800', '#c47b00'],
   // Classic RO emerald heal numbers
-  green: ['#bbf7d0', '#4ade80', '#16a34a'],
+  green: ['#dcfce7', '#86efac', '#22c55e', '#15803d'],
   // Classic RO poison violet
-  purple: ['#f3e8ff', '#c084fc', '#9333ea'],
+  purple: ['#faf5ff', '#d8b4fe', '#a855f7', '#7e22ce'],
   // Monster hit / incoming damage red-orange
-  red: ['#fecaca', '#f87171', '#dc2626'],
+  red: ['#fee2e2', '#fca5a5', '#ef4444', '#b91c1c'],
 };
 
 const glyphCache = new Map<string, HTMLCanvasElement>();
@@ -155,14 +155,24 @@ function getGlyphCanvas(ch: string, palette: DamagePalette): HTMLCanvasElement |
 
   const gw = rows[0].length;
   const gh = rows.length;
-  // 1px solid black pixel outline on all 8 neighbors around each lit pixel
-  const cw = gw + 2;
-  const chH = gh + 2;
+  // 1px solid black pixel outline + 1px bottom-right drop shadow for extra readability on bright spells
+  const cw = gw + 3;
+  const chH = gh + 3;
   const c = document.createElement('canvas');
   c.width = cw;
   c.height = chH;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
+
+  // Pass 0: Subtle 1px bottom-right drop shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (rows[y][x] === 'X') {
+        ctx.fillRect(x + 2, y + 2, 1, 1);
+      }
+    }
+  }
 
   // Pass 1: 8-direction solid black outline
   ctx.fillStyle = '#09090b';
@@ -177,10 +187,10 @@ function getGlyphCanvas(ch: string, palette: DamagePalette): HTMLCanvasElement |
     }
   }
 
-  // Pass 2: Shaded vertical gradient interior pixels
-  const [topC, midC, botC] = PALETTE_RAMPS[palette];
+  // Pass 2: 4-band shaded vertical gradient interior pixels
+  const [specC, topC, midC, botC] = PALETTE_RAMPS[palette];
   for (let y = 0; y < gh; y++) {
-    ctx.fillStyle = y <= 2 ? topC : y <= 5 ? midC : botC;
+    ctx.fillStyle = y <= 1 ? specC : y <= 3 ? topC : y <= 6 ? midC : botC;
     for (let x = 0; x < gw; x++) {
       if (rows[y][x] === 'X') {
         ctx.fillRect(x + 1, y + 1, 1, 1);
@@ -190,6 +200,46 @@ function getGlyphCanvas(ch: string, palette: DamagePalette): HTMLCanvasElement |
 
   glyphCache.set(key, c);
   return c;
+}
+
+/**
+ * Draws the iconic Ragnarok Online jagged crimson-orange critical starburst behind crit numbers.
+ */
+export function drawRoCritStarburst(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  radius: number,
+  scale = 1
+): void {
+  ctx.save();
+  ctx.translate(Math.round(sx), Math.round(sy));
+  const spikes = 10;
+  const outerR = radius * scale;
+  const innerR = outerR * 0.56;
+
+  // Outer jagged crimson burst
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outerR * (i % 4 === 0 ? 1.12 : 0.94) : innerR;
+    const a = (i * Math.PI) / spikes - Math.PI / 2;
+    const px = Math.cos(a) * r * 1.28;
+    const py = Math.sin(a) * r * 0.84;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+
+  const grad = ctx.createRadialGradient(0, 0, innerR * 0.15, 0, 0, outerR * 1.2);
+  grad.addColorStop(0, '#fef08a');
+  grad.addColorStop(0.45, '#f97316');
+  grad.addColorStop(1, '#dc2626');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.stroke();
+  ctx.restore();
 }
 
 /**
@@ -209,9 +259,9 @@ export function drawRoBitmapNumber(
     if (!DIGIT_GLYPHS[text[i]]) return false;
   }
 
-  const glyphW = 9 * pixelScale;
-  const glyphH = 11 * pixelScale;
-  const spacing = 1.5 * pixelScale;
+  const glyphW = 10 * pixelScale;
+  const glyphH = 12 * pixelScale;
+  const spacing = 0.6 * pixelScale;
   const totalW = text.length * glyphW + Math.max(0, text.length - 1) * spacing;
   const startX = Math.round(sx - totalW / 2);
   const startY = Math.round(sy - glyphH / 2);

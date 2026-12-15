@@ -598,7 +598,7 @@ export default function App() {
     setAccount((prev) => {
       if (prev.unlockedPartySlots >= MAX_PARTY_SLOTS) return prev;
       const nextSlot = prev.unlockedPartySlots + 1;
-      const cost = PARTY_SLOT_UNLOCK_COSTS[nextSlot] ?? 100;
+      const cost = adminModeRef.current ? 0 : (PARTY_SLOT_UNLOCK_COSTS[nextSlot] ?? 100);
       if (prev.explorationPoints < cost) return prev;
       roAudio.unlock();
       roAudio.playRewardClaim();
@@ -2294,6 +2294,9 @@ export default function App() {
             }
           }
         }
+        if (rawReport.fled && !adminModeRef.current) {
+          nextInv = removeInventoryItem(nextInv, 601, 1);
+        }
         let remainingCap = computeTotalAccountWeight({ ...prev, inventory: nextInv }).remainingWeight;
         for (const drop of rawReport.drops) {
           if (drop.lostDueToWeight) continue;
@@ -2952,6 +2955,7 @@ export default function App() {
           maxWeight={liveWeight.maxWeight}
           canExploreAgain={canExplorePartyNow}
           isSearchingAgain={Boolean(searchingEncounter)}
+          adminMode={adminMode}
           onComplete={handleBattleComplete}
           onExploreAgain={handleExplore}
           onExitToMap={() => {

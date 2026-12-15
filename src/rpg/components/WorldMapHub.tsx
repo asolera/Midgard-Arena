@@ -583,6 +583,8 @@ export function WorldMapHub({
                     headTopId={member.equipment.headTop}
                     headMidId={member.equipment.headMid}
                     headLowId={member.equipment.headLow}
+                    pose={isMemberDead ? 'dead' : 'idle'}
+                    sitting={Boolean(member.sitting && !isMemberDead)}
                     width={48}
                     height={48}
                   />
@@ -2603,8 +2605,8 @@ export function WorldMapHub({
                 {account.unlockedPartySlots < MAX_PARTY_SLOTS ? (
                   (() => {
                     const nextSlot = account.unlockedPartySlots + 1;
-                    const cost = PARTY_SLOT_UNLOCK_COSTS[nextSlot] ?? 100;
-                    const canBuy = account.explorationPoints >= cost;
+                    const cost = adminMode ? 0 : (PARTY_SLOT_UNLOCK_COSTS[nextSlot] ?? 100);
+                    const canBuy = adminMode || account.explorationPoints >= cost;
                     return (
                       <div className="flex items-center justify-between gap-2 rounded border border-[#f0c774]/40 bg-gradient-to-r from-[#241b12] to-[#19130d] px-2.5 py-2">
                         <div className="flex items-center gap-2 min-w-0">
@@ -2617,7 +2619,11 @@ export function WorldMapHub({
                             </div>
                             <div className="font-mono-num text-[10px] text-[#cbb89a]">
                               {account.unlockedPartySlots}/{MAX_PARTY_SLOTS} liberados •{' '}
-                              <span className="font-bold text-[#fef08a]">{cost} pts</span>
+                              {adminMode ? (
+                                <span className="font-bold text-emerald-300">Grátis (Admin)</span>
+                              ) : (
+                                <span className="font-bold text-[#fef08a]">{cost} pts</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -2631,7 +2637,7 @@ export function WorldMapHub({
                           }`}
                         >
                           <Unlock className="h-3 w-3" />
-                          {canBuy ? 'Liberar' : `${cost} pts`}
+                          {adminMode ? 'Liberar (Grátis)' : canBuy ? 'Liberar' : `${cost} pts`}
                         </button>
                       </div>
                     );

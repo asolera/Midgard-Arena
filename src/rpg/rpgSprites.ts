@@ -1,5 +1,20 @@
 import { MONSTERS_DB, getBaseFirstJob, isTranscendentJob, isTranscendentSecondJob } from './database';
-import { Gender, HairColorId, RpgJobClass, WeaponType } from './types';
+import { drawRoComposedHero } from './roFormats/roCharacterRenderer';
+import { drawRoOfficialRing, drawRoParticle2Frame } from './roFormats/roEffectSprites';
+import {
+  HeroActMotion,
+  classifyMonsterArchetype,
+  drawRoCastingCircle,
+  drawRoEntityBars,
+  drawRoMvpAura,
+  drawRoTranscendentAura,
+  drawRoWeaponSlashTrail,
+  getHeroActMotion,
+  getMonsterActMotion,
+  getRoElementPalette,
+  getRoHandAnchors,
+} from './roSpriteAnim';
+import { Gender, HairColorId, RoElement, RpgJobClass, WeaponType } from './types';
 
 export type RpgSpritePose = 'idle' | 'walk' | 'attack' | 'cast' | 'hurt' | 'dead';
 
@@ -515,6 +530,7 @@ export function drawEquippedHeadgearsOverlay(
     drawY: number;
     drawCellSize: number;
     useHairStylePreview?: boolean;
+    actMotion?: HeroActMotion;
   }
 ): void {
   if (params.pose === 'dead') return;
@@ -530,17 +546,29 @@ export function drawEquippedHeadgearsOverlay(
       : (JOB_HEADGEAR_OFFSETS[baseKey] ?? { dx: 0, dy: 0 });
 
   const cellScale = params.drawCellSize / CELL;
-  const walkBob = params.pose === 'walk' ? Math.sin(params.animTime * 9.5) * 1.4 * cellScale : 0;
-  const castLift = params.pose === 'cast' ? -1.2 * cellScale : 0;
-  const hurtTilt = params.pose === 'hurt' ? 1.5 * cellScale : 0;
+  const act = params.actMotion;
+  const dynDx = act ? act.headDx * cellScale : 0;
+  const dynDy = act
+    ? act.headDy * cellScale
+    : (params.pose === 'walk' ? Math.sin(params.animTime * 9.5) * 1.4 * cellScale : 0) +
+      (params.pose === 'cast' ? -1.2 * cellScale : 0) +
+      (params.pose === 'hurt' ? 1.5 * cellScale : 0);
+  const headTilt = act ? act.headTilt : 0;
 
-  const ox = params.drawX + offset.dx * cellScale;
-  const oy = params.drawY + offset.dy * cellScale + walkBob + castLift + hurtTilt;
+  const ox = Math.round(params.drawX + offset.dx * cellScale + dynDx);
+  const oy = Math.round(params.drawY + offset.dy * cellScale + dynDy);
 
   // Classic RO official layering order: Lower -> Middle -> Upper
   const orderedIds = [headLowId, headMidId, headTopId];
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  if (Math.abs(headTilt) > 0.005) {
+    const pivotX = ox + params.drawCellSize * 0.52;
+    const pivotY = oy + params.drawCellSize * 0.36;
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(headTilt);
+    ctx.translate(-pivotX, -pivotY);
+  }
   for (const itemId of orderedIds) {
     const img = getHeadgearSprite(itemId);
     if (!img) continue;
@@ -591,33 +619,61 @@ export function drawEquippedWeaponOverlay(
   pose: RpgSpritePose,
   attackProgress: number,
   scale: number,
-  animTime: number
+  animTime: number,
+  options?: {
+    pass?: 'behind' | 'front' | 'all';
+    actMotion?: HeroActMotion;
+    elementEndow?: RoElement;
+    job?: RpgJobClass;
+    gender?: Gender;
+    frameCol?: number;
+  }
 ): void {
   if (pose === 'dead') return;
   preloadRpgAssets();
 
+  const pass = options?.pass ?? 'all';
+  const act = options?.actMotion;
   const pxScale = (138 / 128) * scale;
-  const walkBob = pose === 'walk' ? Math.sin(animTime * 10) * 1.6 * pxScale : 0;
-  const idleBob = Math.sin(animTime * 3.5) * 0.5 * pxScale;
+  const anchors = getRoHandAnchors(
+    options?.job,
+    options?.gender,
+    pose,
+    options?.frameCol ?? 0,
+    weaponType
+  );
 
-  // 1. Official RO Guard Shield on off-hand (held close against torso)
+  // 1. Official RO Guard Shield strapped snugly onto the character's off-hand forearm
   if (hasShield && weaponType !== 'bow') {
-    const shImg = weaponSpriteImages.get('shield');
-    if (shImg && shImg.complete && shImg.naturalWidth > 0) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      const sx = -11 * pxScale;
-      const sy = (-27 + (pose === 'walk' ? Math.sin(animTime * 10) * 1.4 : 0)) * pxScale;
-      const dw = shImg.naturalWidth * pxScale * 0.85;
-      const dh = shImg.naturalHeight * pxScale * 0.85;
-      ctx.translate(sx, sy);
-      ctx.scale(-1, 1);
-      ctx.drawImage(shImg, -dw / 2, -dh / 2, dw, dh);
-      ctx.restore();
+    const shieldBehind = anchors.sBehind || (act ? act.shield.behindBody : false);
+    const drawShieldNow =
+      pass === 'all' || (pass === 'behind' && shieldBehind) || (pass === 'front' && !shieldBehind);
+    if (drawShieldNow) {
+      const shImg = weaponSpriteImages.get('shield');
+      if (shImg && shImg.complete && shImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const sx = (anchors.sx + (act ? act.shield.dx : 0)) * pxScale;
+        const sy = (anchors.sy + (act ? act.shield.dy : 0)) * pxScale;
+        const dw = shImg.naturalWidth * pxScale * 0.72;
+        const dh = shImg.naturalHeight * pxScale * 0.72;
+        ctx.translate(Math.round(sx), Math.round(sy));
+        if (act && Math.abs(act.shield.rot) > 0.004) {
+          ctx.rotate(act.shield.rot);
+        }
+        // Official RO Guard shield faces front-right cleanly on the character's left forearm
+        ctx.drawImage(shImg, -dw * 0.48, -dh * 0.52, dw, dh);
+        ctx.restore();
+      }
     }
   }
 
   if (weaponType === 'unarmed') return;
+
+  const weaponBehind = anchors.wBehind || (act ? act.weapon.behindBody : false);
+  const drawWeaponNow =
+    pass === 'all' || (pass === 'behind' && weaponBehind) || (pass === 'front' && !weaponBehind);
+  if (!drawWeaponNow) return;
 
   const wImg = weaponSpriteImages.get(weaponType);
   if (!wImg || !wImg.complete || wImg.naturalWidth <= 0) return;
@@ -625,13 +681,15 @@ export function drawEquippedWeaponOverlay(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // Calibrated hand-grip anchors (facing +1 = right, feet at y=0, waist/hand at y=-20..-24)
-  // Matches RO reference screenshots: weapon grip tucked in hand, blade extending forward cleanly!
+  // Visually verified grip pixel coordinates on each official RO weapon PNG:
+  // - sword/mace/axe/dagger: hilt/gauntlet at bottom-right -> flipX:false welds hilt INSIDE right fist (left side of sprite)!
+  // - rod: transparent hand cutout at (0.67, 0.69) -> flipX:true welds staff onto forward hand with ornate head forward-up!
+  // - bow: convex stave curves right toward enemy -> flipX:false welds grip at (0.54, 0.56) right onto bow-hand!
   const config: Record<
     Exclude<WeaponType, 'unarmed'>,
     {
-      x: number;
-      y: number;
+      nudgeX: number;
+      nudgeY: number;
       rot: number;
       flipX: boolean;
       sizeScale: number;
@@ -639,90 +697,124 @@ export function drawEquippedWeaponOverlay(
       pivotY: number;
     }
   > = {
-    dagger: { x: 8, y: -21, rot: 0.14, flipX: true, sizeScale: 0.78, pivotX: 0.9, pivotY: 0.45 },
-    sword: { x: 8, y: -23, rot: 0.28, flipX: true, sizeScale: 0.86, pivotX: 0.9, pivotY: 0.9 },
-    mace: { x: 8, y: -23, rot: 0.24, flipX: true, sizeScale: 0.84, pivotX: 0.86, pivotY: 0.9 },
-    axe: { x: 8, y: -23, rot: 0.18, flipX: true, sizeScale: 0.84, pivotX: 0.86, pivotY: 0.78 },
-    bow: { x: 13, y: -28, rot: 0.04, flipX: false, sizeScale: 0.88, pivotX: 0.45, pivotY: 0.5 },
-    rod: { x: 9, y: -26, rot: -0.1, flipX: false, sizeScale: 0.84, pivotX: 0.55, pivotY: 0.65 },
+    dagger: { nudgeX: 0, nudgeY: 0, rot: -0.2, flipX: false, sizeScale: 0.84, pivotX: 0.85, pivotY: 0.56 },
+    sword: { nudgeX: 0, nudgeY: 0, rot: 0.05, flipX: false, sizeScale: 0.92, pivotX: 0.88, pivotY: 0.9 },
+    mace: { nudgeX: 0, nudgeY: 0, rot: 0.05, flipX: false, sizeScale: 0.88, pivotX: 0.86, pivotY: 0.88 },
+    axe: { nudgeX: 0, nudgeY: 0, rot: 0.08, flipX: false, sizeScale: 0.9, pivotX: 0.84, pivotY: 0.78 },
+    bow: { nudgeX: 0, nudgeY: 0, rot: 0.03, flipX: false, sizeScale: 0.88, pivotX: 0.54, pivotY: 0.56 },
+    rod: { nudgeX: 0, nudgeY: 0, rot: -0.08, flipX: true, sizeScale: 0.92, pivotX: 0.67, pivotY: 0.69 },
   };
 
   const cfg = config[weaponType];
-  let hx = cfg.x * pxScale;
-  let hy = cfg.y * pxScale + walkBob + idleBob;
-  let rot = cfg.rot + (pose === 'walk' ? Math.sin(animTime * 10) * 0.1 : 0);
+  let hx = (anchors.wx + cfg.nudgeX) * pxScale;
+  let hy = (anchors.wy + cfg.nudgeY) * pxScale;
+  let rot = cfg.rot;
+  const wScale = act ? act.weapon.scale : 1;
 
-  if (pose === 'attack') {
+  if (act) {
+    hx += act.weapon.dx * pxScale;
+    hy += act.weapon.dy * pxScale;
+    rot += act.weapon.rot;
+  } else if (pose === 'walk') {
+    rot += Math.sin(animTime * 9.5) * 0.12;
+  } else if (pose === 'attack') {
     if (weaponType === 'bow') {
-      const draw = Math.sin(attackProgress * Math.PI);
-      hx = (cfg.x + draw * 3.5) * pxScale;
-      hy = (cfg.y - 2) * pxScale;
-      rot = -0.05 * draw;
+      rot += -0.05 * Math.sin(attackProgress * Math.PI);
     } else if (weaponType === 'dagger') {
-      // Classic RO horizontal forward dagger thrust (matching reference screenshot #2!)
-      const thrust = Math.sin(attackProgress * Math.PI);
-      hx = (cfg.x + 2 + thrust * 10) * pxScale;
-      hy = (cfg.y - 1 + thrust * 2) * pxScale;
-      rot = 0.08 + thrust * 0.08;
+      rot += attackProgress * 2.8;
+    } else if (weaponType === 'rod') {
+      rot += -0.25 + attackProgress * 0.7;
     } else {
-      const swing = -0.75 + attackProgress * 1.65;
-      hx = (cfg.x + Math.sin(attackProgress * Math.PI) * 5) * pxScale;
-      hy = (cfg.y - 3) * pxScale;
-      rot = cfg.rot + swing;
+      rot += -0.35 + attackProgress * 2.3;
     }
   } else if (pose === 'cast') {
-    hx = (cfg.x + 2) * pxScale;
-    hy = (cfg.y - 6 + Math.sin(animTime * 8) * 1.2) * pxScale;
-    rot = cfg.rot - 0.3;
+    rot -= 0.18;
   } else if (pose === 'hurt') {
-    hx = (cfg.x - 3) * pxScale;
-    hy = (cfg.y + 1.5) * pxScale;
-    rot = cfg.rot - 0.32;
+    rot -= 0.25;
   }
 
-  ctx.translate(hx, hy);
+  ctx.translate(Math.round(hx), Math.round(hy));
   ctx.rotate(rot);
 
-  const dw = wImg.naturalWidth * pxScale * cfg.sizeScale;
-  const dh = wImg.naturalHeight * pxScale * cfg.sizeScale;
+  const dw = wImg.naturalWidth * pxScale * cfg.sizeScale * wScale;
+  const dh = wImg.naturalHeight * pxScale * cfg.sizeScale * wScale;
 
-  // Classic RO piercing silver-white spear/thrust flash on dagger & melee attacks (reference screenshot #2)
-  if (pose === 'attack' && weaponType !== 'bow' && attackProgress > 0.22 && attackProgress < 0.82) {
-    const flashAlpha = Math.sin(((attackProgress - 0.22) / 0.6) * Math.PI);
+  // Elemental Endow aura shimmer around blade/staff tip when endowed
+  if (options?.elementEndow && options.elementEndow !== 'neutral') {
+    const pal = getRoElementPalette(options.elementEndow);
+    const glint = 0.45 + Math.sin(animTime * 11) * 0.25;
     ctx.save();
-    ctx.globalAlpha = flashAlpha * 0.9;
-    if (weaponType === 'dagger') {
-      // Sharp tapered silver-white thrust cone extending from blade tip
-      const grad = ctx.createLinearGradient(6 * pxScale, 0, 38 * pxScale, 0);
-      grad.addColorStop(0, 'rgba(226, 232, 240, 0.25)');
-      grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.95)');
-      grad.addColorStop(1, 'rgba(196, 181, 253, 0.9)');
-      ctx.fillStyle = grad;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = glint * 0.55;
+    const tipX = cfg.flipX ? dw * 0.55 : weaponType === 'bow' ? dw * 0.3 : -dw * 0.52;
+    const tipY = -dh * 0.46;
+    const glow = ctx.createRadialGradient(tipX, tipY, 1, tipX, tipY, Math.max(dw, dh) * 0.56);
+    glow.addColorStop(0, pal.bright);
+    glow.addColorStop(0.5, pal.primary);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, Math.max(dw, dh) * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Crisp RO bowstring tension line while Archer/Hunter draws an arrow
+  if (weaponType === 'bow') {
+    const drawPull = pose === 'attack' ? Math.sin(Math.min(1, attackProgress * 1.25) * Math.PI) : 0;
+    const topX = dw * (0.76 - cfg.pivotX);
+    const topY = -dh * cfg.pivotY + 2 * pxScale;
+    const botX = dw * (0.28 - cfg.pivotX);
+    const botY = dh * (1 - cfg.pivotY) - 2 * pxScale;
+    const pullX = (topX + botX) * 0.5 - (3.5 + drawPull * 7.5) * pxScale;
+    const pullY = (topY + botY) * 0.5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
+    ctx.lineWidth = Math.max(1, 1.15 * pxScale);
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    ctx.lineTo(pullX, pullY);
+    ctx.lineTo(botX, botY);
+    ctx.stroke();
+    if (drawPull > 0.15) {
+      // Nocked wooden arrow gleaming ready to fire
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = Math.max(1.2, 1.5 * pxScale);
       ctx.beginPath();
-      ctx.moveTo(8 * pxScale, -4.5 * pxScale);
-      ctx.lineTo(39 * pxScale, 0);
-      ctx.lineTo(8 * pxScale, 4.5 * pxScale);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(99, 102, 241, 0.65)';
-      ctx.lineWidth = 1.2 * pxScale;
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.lineWidth = 3 * pxScale;
-      ctx.beginPath();
-      ctx.arc(4 * pxScale, -6 * pxScale, 22 * pxScale, -1.05, 0.45);
+      ctx.moveTo(pullX, pullY);
+      ctx.lineTo(pullX + 18 * pxScale, pullY);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // Classic RO piercing dagger thrust gleam attached directly to weapon frame
+  if (pose === 'attack' && weaponType === 'dagger' && attackProgress > 0.24 && attackProgress < 0.78) {
+    const flashAlpha = Math.sin(((attackProgress - 0.24) / 0.54) * Math.PI);
+    const pal =
+      options?.elementEndow && options.elementEndow !== 'neutral'
+        ? getRoElementPalette(options.elementEndow)
+        : { primary: 'rgba(196, 181, 253, 0.9)', bright: 'rgba(255, 255, 255, 0.96)', glow: '', dark: '' };
+    ctx.save();
+    ctx.globalAlpha = flashAlpha * 0.92;
+    const grad = ctx.createLinearGradient(4 * pxScale, 0, 36 * pxScale, 0);
+    grad.addColorStop(0, 'rgba(226, 232, 240, 0.18)');
+    grad.addColorStop(0.55, pal.bright);
+    grad.addColorStop(1, pal.primary);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(6 * pxScale, -4 * pxScale);
+    ctx.lineTo(37 * pxScale, 0);
+    ctx.lineTo(6 * pxScale, 4 * pxScale);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
   if (cfg.flipX) {
     ctx.scale(-1, 1);
   }
-  // When flipped horizontally, mirror pivotX so the weapon's grip sits right on (0, 0)!
-  const drawLeft = cfg.flipX ? -dw * cfg.pivotX : -dw * cfg.pivotX;
-  ctx.drawImage(wImg, drawLeft, -dh * cfg.pivotY, dw, dh);
+  ctx.drawImage(wImg, -dw * cfg.pivotX, -dh * cfg.pivotY, dw, dh);
 
   ctx.restore();
 }
@@ -732,6 +824,7 @@ export function drawRpgHeroSprite(
   params: {
     job: RpgJobClass;
     gender: Gender;
+    hairStyle?: number;
     hairColor: HairColorId;
     weaponType: WeaponType;
     hasShield: boolean;
@@ -749,80 +842,112 @@ export function drawRpgHeroSprite(
     scale: number;
     hp: number;
     maxHp: number;
+    trailHp?: number;
     sp: number;
     maxSp: number;
     name: string;
     casting?: { elapsed: number; duration: number; skillName?: string; element?: string } | null;
     buffGlow?: string | null;
+    elementEndow?: RoElement;
+    afterimageAlpha?: number;
+    baseLevel?: number;
   }
 ): void {
-  const { sx, sy, scale, pose } = params;
+  const { scale, pose } = params;
+  const sx = Math.round(params.sx);
+  const sy = Math.round(params.sy);
   const asset = getHeroSheet(params.job, params.gender, params.hairColor);
+
+  const poseProgress =
+    params.poseDuration > 0
+      ? Math.max(0, Math.min(0.999, 1 - params.poseTimer / params.poseDuration))
+      : 0;
+  const attackProgress = pose === 'attack' ? poseProgress : 0;
+
+  // Resolve exact sheet frame index
+  const spec = POSE_ROWS[pose] ?? POSE_ROWS.idle;
+  let col = 0;
+  if (pose === 'dead') {
+    col = 0;
+  } else if (pose === 'walk') {
+    col = safeMod(params.animTime * 9.5, spec.frames);
+  } else if (pose === 'attack') {
+    col = safeMod(attackProgress * spec.frames, spec.frames);
+  } else if (pose === 'cast') {
+    col = safeMod((params.casting ? params.casting.elapsed : params.animTime) * 6.5, spec.frames);
+  } else if (pose === 'hurt') {
+    col = safeMod(poseProgress * spec.frames, spec.frames);
+  } else {
+    col = safeMod(params.animTime * 2.6, spec.frames);
+  }
+
+  const act = getHeroActMotion(pose, col, poseProgress, params.animTime, params.weaponType);
 
   ctx.save();
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(15, 23, 15, 0.34)';
+  // Soft two-tier ground contact shadow (reacts to stride bob & lunge like roBrowser)
+  const shScale = act.shadowScale;
+  const shRx = (pose === 'dead' ? 27 : 20) * scale * shScale;
+  const shRy = (pose === 'dead' ? 10 : 7.8) * scale * shScale;
+  const shadowGrad = ctx.createRadialGradient(sx, sy + 2 * scale, shRx * 0.15, sx, sy + 2 * scale, shRx);
+  shadowGrad.addColorStop(0, 'rgba(10, 14, 12, 0.48)');
+  shadowGrad.addColorStop(0.65, 'rgba(10, 14, 12, 0.24)');
+  shadowGrad.addColorStop(1, 'rgba(10, 14, 12, 0)');
+  ctx.fillStyle = shadowGrad;
   ctx.beginPath();
-  ctx.ellipse(
-    sx,
-    sy + 2 * scale,
-    (pose === 'dead' ? 26 : 19) * scale,
-    (pose === 'dead' ? 9.5 : 8) * scale,
-    0,
-    0,
-    Math.PI * 2
-  );
+  ctx.ellipse(sx, sy + 2 * scale, shRx, shRy, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle Golden Transcendent Halo under feet for Reborn / Transclass heroes!
-  if (isTranscendentJob(params.job) && pose !== 'dead') {
-    const pulse = 0.72 + Math.sin(params.animTime * 4.5) * 0.22;
+  // Upgraded Classic RO Lv99 / Transcendent swirling aura under feet
+  if ((isTranscendentJob(params.job) || (params.baseLevel ?? 1) >= 99) && pose !== 'dead') {
+    drawRoTranscendentAura(
+      ctx,
+      sx,
+      sy + 1 * scale,
+      params.animTime,
+      scale * (isTranscendentSecondJob(params.job) ? 1.04 : 0.9),
+      isTranscendentSecondJob(params.job) ? 'transcendent' : 'lv99'
+    );
+  }
+
+  // Buff ring with subtle pulse
+  if (params.buffGlow && pose !== 'dead') {
+    const buffPulse = 0.72 + Math.sin(params.animTime * 6) * 0.28;
     ctx.save();
-    ctx.strokeStyle = isTranscendentSecondJob(params.job)
-      ? `rgba(254, 240, 138, ${(0.72 * pulse).toFixed(2)})`
-      : `rgba(186, 230, 253, ${(0.58 * pulse).toFixed(2)})`;
-    ctx.lineWidth = (isTranscendentSecondJob(params.job) ? 2.4 : 1.7) * scale;
+    ctx.strokeStyle = params.buffGlow;
+    ctx.globalAlpha = buffPulse;
+    ctx.lineWidth = 2.1 * scale;
     ctx.beginPath();
-    ctx.ellipse(sx, sy + 1 * scale, 24 * scale, 10 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy, 26 * scale, 10.5 * scale, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Buff ring
-  if (params.buffGlow && pose !== 'dead') {
-    ctx.strokeStyle = params.buffGlow;
-    ctx.lineWidth = 2.2 * scale;
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, 26 * scale, 11 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // Authentic Classic RO Casting Aura Pillar (Back Layer): luminous warm-golden/elemental vertical light column & base mist!
+  // Ornate roBrowser-style Ground Casting Magic Circle + Luminous Vertical Pillar (Back Layer)
   const castColors = (() => {
-    const el = params.casting?.element ?? 'fire';
+    const el = (params.casting?.element ?? 'fire').toLowerCase();
     if (el === 'water') {
       return {
         core: 'rgba(235, 250, 255, 0.82)',
         mid: 'rgba(125, 211, 252, 0.44)',
         outer: 'rgba(56, 189, 248, 0)',
-        ring: 'rgba(186, 230, 253, 0.85)',
+        ring: 'rgba(186, 230, 253, 0.88)',
       };
     }
     if (el === 'wind') {
       return {
-        core: 'rgba(254, 252, 224, 0.82)',
-        mid: 'rgba(147, 197, 253, 0.44)',
-        outer: 'rgba(96, 165, 250, 0)',
-        ring: 'rgba(254, 240, 138, 0.85)',
+        core: 'rgba(236, 254, 255, 0.82)',
+        mid: 'rgba(94, 234, 212, 0.44)',
+        outer: 'rgba(45, 212, 191, 0)',
+        ring: 'rgba(153, 246, 228, 0.88)',
       };
     }
-    if (el === 'ghost') {
+    if (el === 'ghost' || el === 'shadow') {
       return {
         core: 'rgba(248, 240, 255, 0.8)',
         mid: 'rgba(192, 132, 252, 0.42)',
         outer: 'rgba(168, 85, 247, 0)',
-        ring: 'rgba(233, 213, 255, 0.85)',
+        ring: 'rgba(233, 213, 255, 0.88)',
       };
     }
     if (el === 'holy') {
@@ -830,192 +955,230 @@ export function drawRpgHeroSprite(
         core: 'rgba(255, 254, 240, 0.86)',
         mid: 'rgba(253, 224, 71, 0.46)',
         outer: 'rgba(250, 204, 21, 0)',
-        ring: 'rgba(254, 249, 195, 0.9)',
+        ring: 'rgba(254, 249, 195, 0.92)',
       };
     }
-    // Classic RO Golden-Amber Casting Pillar (matching Mage Fire Bolt reference screenshot!)
     return {
       core: 'rgba(255, 250, 220, 0.84)',
       mid: 'rgba(253, 211, 118, 0.48)',
       outer: 'rgba(245, 158, 11, 0)',
-      ring: 'rgba(254, 240, 138, 0.88)',
+      ring: 'rgba(254, 240, 138, 0.9)',
     };
   })();
 
   if (params.casting && pose !== 'dead') {
     const t = params.animTime;
-    const pulse = 0.88 + Math.sin(t * 11) * 0.12;
-    const pillarW = 54 * scale * pulse;
-    const pillarH = 250 * scale;
+    const castPct =
+      params.casting.duration > 0
+        ? Math.min(1, params.casting.elapsed / params.casting.duration)
+        : 0.5;
+    const pulse = 0.9 + Math.sin(t * 9) * 0.1;
+    const pillarW = 34 * scale * pulse;
+    const pillarH = 145 * scale;
+    const castRingTint =
+      params.casting.element === 'water'
+        ? '#38bdf8'
+        : params.casting.element === 'fire'
+          ? '#f97316'
+          : params.casting.element === 'ghost' || params.casting.element === 'shadow'
+            ? '#a855f7'
+            : '#fde047';
 
+    // 1. Official RO magic_target.tga rotating ground casting circle
+    drawRoCastingCircle(ctx, sx, sy + 1 * scale, 36 * scale, params.casting.element, t, castPct);
+
+    // 2. Subtle translucent vertical back-glow (strictly behind sprite so hero is never bleached!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-
-    // 1. Tall vertical luminous shaft rising from the caster into the sky
-    const hGrad = ctx.createLinearGradient(sx - pillarW * 0.85, sy, sx + pillarW * 0.85, sy);
-    hGrad.addColorStop(0, castColors.outer);
-    hGrad.addColorStop(0.28, castColors.mid);
-    hGrad.addColorStop(0.5, castColors.core);
-    hGrad.addColorStop(0.72, castColors.mid);
-    hGrad.addColorStop(1, castColors.outer);
-
-    const vFade = ctx.createLinearGradient(sx, sy + 12 * scale, sx, sy - pillarH);
-    vFade.addColorStop(0, 'rgba(255, 246, 205, 0.82)');
-    vFade.addColorStop(0.22, 'rgba(255, 236, 170, 0.52)');
-    vFade.addColorStop(0.65, 'rgba(255, 230, 150, 0.22)');
-    vFade.addColorStop(1, 'rgba(255, 230, 150, 0)');
-
-    ctx.fillStyle = hGrad;
-    ctx.globalAlpha = 0.62 * pulse;
-    ctx.fillRect(sx - pillarW * 0.85, sy - pillarH, pillarW * 1.7, pillarH + 8 * scale);
-
+    const vFade = ctx.createLinearGradient(sx, sy + 4 * scale, sx, sy - pillarH);
+    vFade.addColorStop(0, castColors.mid);
+    vFade.addColorStop(0.55, 'rgba(255, 245, 200, 0.12)');
+    vFade.addColorStop(1, 'rgba(255, 245, 200, 0)');
     ctx.fillStyle = vFade;
-    ctx.globalAlpha = 0.72;
-    ctx.fillRect(sx - pillarW * 0.56, sy - pillarH, pillarW * 1.12, pillarH + 6 * scale);
+    ctx.globalAlpha = (0.2 + castPct * 0.12) * pulse;
+    ctx.fillRect(sx - pillarW * 0.5, sy - pillarH, pillarW, pillarH + 4 * scale);
+    ctx.restore();
 
-    // 2. Billowing warm radiant haze around the caster's feet/base
-    const baseGlow = ctx.createRadialGradient(
+    // 3. Authentic RO rising energy ring behind the caster
+    const risePhase = (t * 1.15) % 1;
+    drawRoOfficialRing(
+      ctx,
       sx,
-      sy - 14 * scale,
-      4 * scale,
-      sx,
-      sy - 14 * scale,
-      54 * scale * pulse
+      sy - risePhase * 68 * scale,
+      (28 - risePhase * 8) * scale,
+      (11 - risePhase * 3) * scale,
+      t * 2.4,
+      castRingTint,
+      Math.sin(risePhase * Math.PI) * 0.55
     );
-    baseGlow.addColorStop(0, castColors.core);
-    baseGlow.addColorStop(0.42, castColors.mid);
-    baseGlow.addColorStop(1, castColors.outer);
-    ctx.globalAlpha = 0.88;
-    ctx.fillStyle = baseGlow;
-    ctx.beginPath();
-    ctx.ellipse(sx, sy - 10 * scale, 52 * scale * pulse, 28 * scale * pulse, 0, 0, Math.PI * 2);
-    ctx.fill();
+  }
 
-    // 3. Soft rotating ground cast circle
-    ctx.globalAlpha = 0.75;
-    ctx.strokeStyle = castColors.ring;
-    ctx.lineWidth = 2 * scale;
-    ctx.beginPath();
-    ctx.ellipse(sx, sy + 1 * scale, 34 * scale, 13 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
+  const drawCellSize = Math.round(138 * scale);
+
+  // Primary roBrowser Path: Official RO binary .ACT + .SPR + .PAL multi-layer character
+  // with 100% pixel-synchronized Weapon, Weapon Slash Trail (_검광), Shield & Head attachPoints!
+  const drewRoBinary = drawRoComposedHero(ctx, {
+    job: params.job,
+    gender: params.gender,
+    hairStyle: params.hairStyle ?? 0,
+    hairColor: params.hairColor,
+    weaponType: params.weaponType,
+    hasShield: params.hasShield,
+    headTopImg: getHeadgearSprite(params.headTopId),
+    headMidImg: getHeadgearSprite(params.headMidId),
+    headLowImg: getHeadgearSprite(params.headLowId),
+    pose,
+    combatStance: true,
+    animTime: params.animTime,
+    poseProgress,
+    facing: params.facing,
+    hitFlash: params.hitFlash,
+    sx,
+    sy,
+    scale,
+    elementEndow: params.elementEndow,
+  });
+
+  if (!drewRoBinary) {
+    // Seamless fallback while official .ACT/.SPR files finish streaming
+    if (asset && pose === 'attack' && act.weapon.slashProgress > 0.15 && act.weapon.slashProgress < 0.85) {
+      const echoAlpha = (params.afterimageAlpha ?? 0.22) * Math.sin(act.weapon.slashProgress * Math.PI);
+      if (echoAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = echoAlpha;
+        ctx.translate(
+          Math.round(sx + (act.bodyOffsetX - 6) * params.facing * scale),
+          Math.round(sy + act.bodyOffsetY * scale)
+        );
+        if (params.facing === -1) ctx.scale(-1, 1);
+        ctx.imageSmoothingEnabled = false;
+        const drawX = -drawCellSize / 2;
+        const drawY = -drawCellSize * (CELL_FOOT_Y / CELL);
+        ctx.drawImage(asset.sheet, col * CELL, spec.row * CELL, CELL, CELL, drawX, drawY, drawCellSize, drawCellSize);
+        ctx.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.translate(
+      Math.round(sx + act.bodyOffsetX * params.facing * scale),
+      Math.round(sy + act.bodyOffsetY * scale)
+    );
+    if (params.facing === -1) {
+      ctx.scale(-1, 1);
+    }
+    if (Math.abs(act.tiltRad) > 0.002) {
+      ctx.rotate(act.tiltRad);
+    }
+    if (Math.abs(act.scaleX - 1) > 0.002 || Math.abs(act.scaleY - 1) > 0.002) {
+      ctx.scale(act.scaleX, act.scaleY);
+    }
+
+    if (asset) {
+      const srcX = col * CELL;
+      const srcY = spec.row * CELL;
+      const drawX = Math.round(-drawCellSize / 2);
+      const drawY = Math.round(-drawCellSize * (CELL_FOOT_Y / CELL));
+
+      drawEquippedWeaponOverlay(
+        ctx,
+        params.weaponType,
+        params.hasShield,
+        pose,
+        attackProgress,
+        scale,
+        params.animTime,
+        {
+          pass: 'behind',
+          actMotion: act,
+          elementEndow: params.elementEndow,
+          job: params.job,
+          gender: params.gender,
+          frameCol: col,
+        }
+      );
+
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(asset.sheet, srcX, srcY, CELL, CELL, drawX, drawY, drawCellSize, drawCellSize);
+
+      drawEquippedHeadgearsOverlay(ctx, {
+        headTopId: params.headTopId,
+        headMidId: params.headMidId,
+        headLowId: params.headLowId,
+        job: params.job,
+        gender: params.gender,
+        pose,
+        animTime: params.animTime,
+        drawX,
+        drawY,
+        drawCellSize,
+        actMotion: act,
+      });
+
+      drawEquippedWeaponOverlay(
+        ctx,
+        params.weaponType,
+        params.hasShield,
+        pose,
+        attackProgress,
+        scale,
+        params.animTime,
+        {
+          pass: 'front',
+          actMotion: act,
+          elementEndow: params.elementEndow,
+          job: params.job,
+          gender: params.gender,
+          frameCol: col,
+        }
+      );
+
+      if (params.hitFlash > 0 && pose !== 'dead') {
+        ctx.globalAlpha = Math.min(0.72, params.hitFlash * 4.8);
+        ctx.drawImage(asset.flashSheet, srcX, srcY, CELL, CELL, drawX, drawY, drawCellSize, drawCellSize);
+      }
+    } else {
+      ctx.fillStyle = '#3b82f6';
+      ctx.beginPath();
+      ctx.ellipse(0, -38 * scale, 16 * scale, 34 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
-  }
 
-  const drawCellSize = 138 * scale;
-  const attackProgress =
-    pose === 'attack' && params.poseDuration > 0
-      ? Math.max(0, Math.min(0.999, 1 - params.poseTimer / params.poseDuration))
-      : 0;
-
-  ctx.save();
-  ctx.translate(sx, sy);
-  if (pose === 'hurt' && params.hitFlash > 0) {
-    ctx.translate(-params.facing * 2.5 * scale, 0);
-  }
-  if (params.facing === -1) {
-    ctx.scale(-1, 1);
-  }
-
-  if (asset) {
-    const spec = POSE_ROWS[pose] ?? POSE_ROWS.idle;
-    let col = 0;
-    if (pose === 'dead') {
-      col = 0;
-    } else if (pose === 'walk') {
-      col = safeMod(params.animTime * 9.5, spec.frames);
-    } else if (pose === 'attack') {
-      col = safeMod(attackProgress * spec.frames, spec.frames);
-    } else if (pose === 'cast') {
-      col = safeMod((params.casting ? params.casting.elapsed : params.animTime) * 6.5, spec.frames);
-    } else if (pose === 'hurt') {
-      const p =
-        params.poseDuration > 0
-          ? Math.max(0, Math.min(0.999, 1 - params.poseTimer / params.poseDuration))
-          : 0.5;
-      col = safeMod(p * spec.frames, spec.frames);
-    } else {
-      col = safeMod(params.animTime * 3.5, spec.frames);
+    if (pose === 'attack' && act.weapon.slashProgress > 0 && params.weaponType !== 'unarmed' && params.weaponType !== 'bow') {
+      drawRoWeaponSlashTrail(
+        ctx,
+        sx + act.bodyOffsetX * params.facing * scale,
+        sy - 26 * scale + act.bodyOffsetY * scale,
+        params.facing,
+        act.weapon.slashProgress,
+        params.weaponType,
+        params.elementEndow,
+        scale
+      );
     }
-
-    const srcX = col * CELL;
-    const srcY = spec.row * CELL;
-    const drawX = -drawCellSize / 2;
-    const drawY = -drawCellSize * (CELL_FOOT_Y / CELL);
-
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(asset.sheet, srcX, srcY, CELL, CELL, drawX, drawY, drawCellSize, drawCellSize);
-
-    // Draw equipped Upper / Middle / Lower headgears right on the hero's head!
-    drawEquippedHeadgearsOverlay(ctx, {
-      headTopId: params.headTopId,
-      headMidId: params.headMidId,
-      headLowId: params.headLowId,
-      job: params.job,
-      gender: params.gender,
-      pose,
-      animTime: params.animTime,
-      drawX,
-      drawY,
-      drawCellSize,
-    });
-
-    // Draw equipped weapon & shield right on the hero sprite!
-    drawEquippedWeaponOverlay(
-      ctx,
-      params.weaponType,
-      params.hasShield,
-      pose,
-      attackProgress,
-      scale,
-      params.animTime
-    );
-
-    if (params.hitFlash > 0 && pose !== 'dead') {
-      ctx.globalAlpha = Math.min(0.68, params.hitFlash * 4.5);
-      ctx.drawImage(asset.flashSheet, srcX, srcY, CELL, CELL, drawX, drawY, drawCellSize, drawCellSize);
-    }
-  } else {
-    ctx.fillStyle = '#3b82f6';
-    ctx.beginPath();
-    ctx.ellipse(0, -38 * scale, 16 * scale, 34 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
   }
 
-  ctx.restore();
-
-  // Foreground translucent aura veil & rising light motes while casting (envelops caster naturally!)
+  // Subtle official RO rising casting sparks (keeps character pixel-art crisp!)
   if (params.casting && params.casting.duration > 0 && pose !== 'dead') {
     const t = params.animTime;
     const pct = Math.min(1, params.casting.elapsed / params.casting.duration);
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    // Soft vertical luminous veil wrapping the front of the caster
-    const frontGrad = ctx.createLinearGradient(sx, sy + 6 * scale, sx, sy - 175 * scale);
-    frontGrad.addColorStop(0, castColors.mid);
-    frontGrad.addColorStop(0.35, 'rgba(255, 246, 200, 0.22)');
-    frontGrad.addColorStop(1, 'rgba(255, 246, 200, 0)');
-    ctx.fillStyle = frontGrad;
-    ctx.fillRect(sx - 24 * scale, sy - 175 * scale, 48 * scale, 180 * scale);
-
-    // Rising vertical shimmer wisps inside the pillar
-    for (let i = 0; i < 6; i++) {
-      const phase = ((t * 1.7 + i * 0.19) % 1);
-      const wx = sx + Math.sin(i * 2.1 + t * 3) * 18 * scale;
-      const wy = sy - phase * 155 * scale;
-      const wAlpha = Math.sin(phase * Math.PI) * 0.72;
-      ctx.globalAlpha = wAlpha;
-      ctx.fillStyle = castColors.core;
-      ctx.fillRect(wx - 1.5 * scale, wy - 14 * scale, 3 * scale, 22 * scale);
+    for (let i = 0; i < 4; i++) {
+      const phase = (t * 1.55 + i * 0.25) % 1;
+      const angle = i * 1.57 + t * 2.2;
+      const wx = sx + Math.cos(angle) * 20 * scale;
+      const wy = sy - 6 * scale - phase * 76 * scale;
+      const wAlpha = Math.sin(phase * Math.PI) * 0.62;
+      drawRoParticle2Frame(ctx, wx, wy, (5 + (1 - phase) * 3) * scale, t * 3 + i, i * 3, wAlpha, 1, 2);
     }
-    ctx.restore();
 
-    // Cast Skill Callout + Crisp Classic RO Green Cast Bar directly above head!
-    const cw = 62 * scale;
-    const ch = 6.5 * scale;
-    const cx = sx - cw / 2;
-    const cy = sy - 108 * scale;
+    // Cast Skill Callout + Crisp Classic RO Green Cast Bar above head
+    const cw = Math.round(62 * scale);
+    const ch = Math.max(5, Math.round(6.5 * scale));
+    const cx = Math.round(sx - cw / 2);
+    const cy = Math.round(sy - 108 * scale);
     if (params.casting.skillName) {
       const label = `${params.casting.skillName} !!`;
       ctx.save();
@@ -1024,47 +1187,54 @@ export function drawRpgHeroSprite(
       const padX = 7 * scale;
       const boxH = 18 * scale;
       const boxY = cy - boxH - 4 * scale;
-      ctx.fillStyle = 'rgba(15, 18, 22, 0.72)';
+      ctx.fillStyle = 'rgba(13, 16, 22, 0.78)';
       ctx.fillRect(sx - tw / 2 - padX, boxY, tw + padX * 2, boxH);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx - tw / 2 - padX + 0.5, boxY + 0.5, tw + padX * 2 - 1, boxH - 1);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f8fafc';
       ctx.fillText(label, sx, boxY + boxH / 2);
       ctx.restore();
     }
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#0d0b10';
     ctx.fillRect(cx - 1, cy - 1, cw + 2, ch + 2);
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#263244';
     ctx.fillRect(cx, cy, cw, ch);
     ctx.fillStyle = '#22c55e';
-    ctx.fillRect(cx, cy, cw * pct, ch);
+    ctx.fillRect(cx, cy, Math.round(cw * pct), ch);
+    ctx.fillStyle = 'rgba(187, 247, 208, 0.65)';
+    ctx.fillRect(cx, cy, Math.round(cw * pct), 1);
   }
 
-  // Under-foot classic RO HP & SP twin mini-bars + Name
+  // Crisp roBrowser-style entity-life HP & SP twin bar + shadowed nameplate
   if (pose !== 'dead') {
-    const bw = 58 * scale;
-    const hpH = 5.5 * scale;
-    const spH = 3.5 * scale;
-    const bx = sx - bw / 2;
-    const by = sy + 10 * scale;
+    const bw = Math.round(60 * scale);
+    const hpH = Math.max(4, Math.round(5 * scale));
+    const spH = Math.max(3, Math.round(3.5 * scale));
+    const by = Math.round(sy + 10 * scale);
     const hpPct = Math.max(0, Math.min(1, params.hp / Math.max(1, params.maxHp)));
+    const trailPct =
+      params.trailHp !== undefined
+        ? Math.max(hpPct, Math.min(1, params.trailHp / Math.max(1, params.maxHp)))
+        : hpPct;
     const spPct = Math.max(0, Math.min(1, params.sp / Math.max(1, params.maxSp)));
 
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(bx - 1, by - 1, bw + 2, hpH + spH + 3);
-    ctx.fillStyle = '#450a0a';
-    ctx.fillRect(bx, by, bw, hpH);
-    ctx.fillStyle = hpPct > 0.25 ? '#22c55e' : '#ef4444';
-    ctx.fillRect(bx, by, bw * hpPct, hpH);
-    ctx.fillStyle = '#172554';
-    ctx.fillRect(bx, by + hpH + 1, bw, spH);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(bx, by + hpH + 1, bw * spPct, spH);
+    drawRoEntityBars(ctx, sx, by, {
+      width: bw,
+      hpRatio: hpPct,
+      trailHpRatio: trailPct,
+      spRatio: spPct,
+      hpHeight: hpH,
+      spHeight: spH,
+      isAlly: true,
+    });
 
     ctx.font = `700 ${Math.round(12 * scale)}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.2;
-    ctx.strokeStyle = 'rgba(12, 10, 9, 0.92)';
+    ctx.strokeStyle = 'rgba(10, 10, 12, 0.94)';
     ctx.strokeText(params.name, sx, by + hpH + spH + 14 * scale);
     ctx.fillStyle = '#e0f2fe';
     ctx.fillText(params.name, sx, by + hpH + spH + 14 * scale);
@@ -1080,9 +1250,12 @@ export function drawRpgMonsterSprite(
     name: string;
     hp: number;
     maxHp: number;
+    trailHp?: number;
     alive: boolean;
     deathElapsed?: number;
     pose: 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
+    poseTimer?: number;
+    poseDuration?: number;
     animTime: number;
     hitFlash: number;
     facing: 1 | -1;
@@ -1097,7 +1270,9 @@ export function drawRpgMonsterSprite(
 ): void {
   preloadRpgAssets();
   const sheet = mobSheets.get(params.mobId);
-  const { sx, sy, scale } = params;
+  const { scale } = params;
+  const sx = Math.round(params.sx);
+  const sy = Math.round(params.sy);
   const deathElapsed = params.deathElapsed ?? 0;
 
   // Completely gone once death spirit ascent finishes!
@@ -1105,30 +1280,49 @@ export function drawRpgMonsterSprite(
     return;
   }
 
+  const mobDef = MONSTERS_DB[params.mobId];
+  const archetype = classifyMonsterArchetype(mobDef ?? { id: params.mobId, name: params.name, race: 'Formless', size: 'Medium', isBoss: params.isMvp, isMiniBoss: params.isEliteOrMvp });
+  const poseDur = params.poseDuration ?? (params.pose === 'attack' ? 0.28 : 0.22);
+  const poseProgress =
+    params.poseTimer !== undefined && poseDur > 0
+      ? Math.max(0, Math.min(0.999, 1 - params.poseTimer / poseDur))
+      : 0.5;
+  const mobAct = getMonsterActMotion(
+    params.alive ? params.pose : 'dead',
+    poseProgress,
+    params.animTime,
+    params.facing,
+    archetype
+  );
+
   ctx.save();
 
-  // Ground shadow (fades out cleanly as monster dies; wider for massive Golems & MVPs)
+  // Soft two-tier ground shadow (reacts to slime bounce & flyer altitude!)
   const isMassiveMob =
     params.mobId === 1040 ||
     params.mobId === 1278 ||
     params.mobId === 1366 ||
     params.mobId === 1065 ||
     params.mobId === 1086 ||
-    params.mobId === 1190;
-  const shadowAlpha = params.alive ? 0.34 : Math.max(0, 0.34 * (1 - deathElapsed / 0.52));
+    params.mobId === 1190 ||
+    Boolean(params.isMvp);
+  const shadowAlpha = params.alive ? 0.42 : Math.max(0, 0.42 * (1 - deathElapsed / 0.52));
   if (shadowAlpha > 0.01) {
-    ctx.fillStyle = `rgba(15, 23, 15, ${shadowAlpha.toFixed(3)})`;
+    const shRx = (isMassiveMob ? 25 : 15.5) * scale * mobAct.shadowScale;
+    const shRy = (isMassiveMob ? 9.5 : 6.2) * scale * mobAct.shadowScale;
+    const shGrad = ctx.createRadialGradient(sx, sy + 2 * scale, shRx * 0.15, sx, sy + 2 * scale, shRx);
+    shGrad.addColorStop(0, `rgba(10, 14, 12, ${shadowAlpha.toFixed(3)})`);
+    shGrad.addColorStop(0.65, `rgba(10, 14, 12, ${(shadowAlpha * 0.45).toFixed(3)})`);
+    shGrad.addColorStop(1, 'rgba(10, 14, 12, 0)');
+    ctx.fillStyle = shGrad;
     ctx.beginPath();
-    ctx.ellipse(
-      sx,
-      sy + 2 * scale,
-      (isMassiveMob ? 24 : 14.5) * scale,
-      (isMassiveMob ? 9 : 6) * scale,
-      0,
-      0,
-      Math.PI * 2
-    );
+    ctx.ellipse(sx, sy + 2 * scale, shRx, shRy, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // MVP / Elite crimson-gold swirling aura beneath monster
+  if (params.alive && (params.isMvp || params.isEliteOrMvp)) {
+    drawRoMvpAura(ctx, sx, sy + 1 * scale, params.animTime, Boolean(params.isMvp), scale);
   }
 
   const fps = params.mobId === 1063 ? 11 : params.mobId === 1008 ? 6 : 6.5;
@@ -1214,43 +1408,35 @@ export function drawRpgMonsterSprite(
   const drawScale = baseScale * scale;
   const flip = params.facing === 1 ? -1 : 1;
 
-  // 1. Main Monster Body (smoothly fades & flattens on death!)
+  // 1. Main Monster Body with archetype-aware ACT kinematics & smooth death dissolve
   const bodyAlpha = params.alive ? 1 : Math.max(0, 1 - deathElapsed / 0.55);
   if (bodyAlpha > 0.01) {
     ctx.save();
-    ctx.translate(sx, sy);
+    ctx.translate(
+      Math.round(sx + (params.alive ? mobAct.offsetX * scale : 0)),
+      Math.round(sy + (params.alive ? mobAct.offsetY * scale : 0))
+    );
 
-    let hopY = 0;
-    let lungeX = 0;
-    let scaleX = 1;
-    let scaleY = 1;
+    let scaleX = mobAct.scaleX;
+    let scaleY = mobAct.scaleY;
 
     if (!params.alive) {
       const dtNorm = Math.min(1, deathElapsed / 0.55);
-      ctx.globalAlpha = bodyAlpha * 0.9;
-      scaleY = 1 - dtNorm * 0.38;
-      scaleX = 1 + dtNorm * 0.14;
-    } else if (params.pose === 'walk') {
-      hopY = -Math.abs(Math.sin(params.animTime * 9)) * 7 * scale;
-    } else if (params.pose === 'attack') {
-      lungeX = params.facing * 9 * scale;
-      hopY = -4 * scale;
-      scaleX = 1.12;
-      scaleY = 0.92;
-    } else if (params.pose === 'hurt') {
-      lungeX = -params.facing * 6 * scale;
-      scaleX = 0.9;
-      scaleY = 1.1;
+      ctx.globalAlpha = bodyAlpha * 0.92;
+      scaleY = 1 - dtNorm * 0.4;
+      scaleX = 1 + dtNorm * 0.16;
+    } else if (Math.abs(mobAct.tiltRad) > 0.003) {
+      ctx.rotate(mobAct.tiltRad);
     }
 
-    ctx.translate(lungeX, hopY);
     // Most RMS mob GIFs naturally face left (-1)
     ctx.scale(flip * scaleX, scaleY);
 
     if (sheet && sheet.img.complete && sheet.img.naturalWidth > 0) {
-      const frame = params.alive ? safeMod(params.animTime * fps, sheet.frames) : 0;
-      const dw = sheet.cellW * drawScale;
-      const dh = sheet.cellH * drawScale;
+      const speedMult = params.pose === 'walk' ? 1.25 : params.pose === 'attack' ? 1.45 : 1;
+      const frame = params.alive ? safeMod(params.animTime * fps * speedMult, sheet.frames) : 0;
+      const dw = Math.round(sheet.cellW * drawScale);
+      const dh = Math.round(sheet.cellH * drawScale);
 
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
@@ -1259,22 +1445,22 @@ export function drawRpgMonsterSprite(
         0,
         sheet.cellW,
         sheet.cellH,
-        -dw / 2,
-        -dh + 4 * scale,
+        Math.round(-dw / 2),
+        Math.round(-dh + 4 * scale),
         dw,
         dh
       );
 
       if (params.hitFlash > 0 && params.alive) {
-        ctx.globalAlpha = Math.min(0.75, params.hitFlash * 4.8);
+        ctx.globalAlpha = Math.min(0.78, params.hitFlash * 4.8);
         ctx.drawImage(
           sheet.flash,
           frame * sheet.cellW,
           0,
           sheet.cellW,
           sheet.cellH,
-          -dw / 2,
-          -dh + 4 * scale,
+          Math.round(-dw / 2),
+          Math.round(-dh + 4 * scale),
           dw,
           dh
         );
@@ -1359,19 +1545,25 @@ export function drawRpgMonsterSprite(
       }
     }
 
-    // Monster HP bar
-    const bw = (params.isEliteOrMvp ? 54 : 44) * scale;
-    const bh = (params.isEliteOrMvp ? 5.5 : 4.5) * scale;
-    const bx = sx - bw / 2;
-    const by = sy + 7 * scale;
+    // Crisp roBrowser-style Monster HP bar with delayed damage-drain trail
+    const bw = Math.round((params.isEliteOrMvp ? 58 : 48) * scale);
+    const bh = Math.max(4, Math.round((params.isEliteOrMvp ? 6 : 4.5) * scale));
+    const by = Math.round(sy + 7 * scale);
     const pct = Math.max(0, Math.min(1, params.hp / Math.max(1, params.maxHp)));
+    const trailPct =
+      params.trailHp !== undefined
+        ? Math.max(pct, Math.min(1, params.trailHp / Math.max(1, params.maxHp)))
+        : pct;
 
-    ctx.fillStyle = params.isEliteOrMvp ? '#dc2626' : '#111827';
-    ctx.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
-    ctx.fillStyle = '#450a0a';
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.fillStyle = params.isEliteOrMvp ? '#ff2424' : pct > 0.3 ? '#ef4444' : '#f97316';
-    ctx.fillRect(bx, by, bw * pct, bh);
+    drawRoEntityBars(ctx, sx, by, {
+      width: bw,
+      hpRatio: pct,
+      trailHpRatio: trailPct,
+      hpHeight: bh,
+      isAlly: false,
+      isBoss: Boolean(params.isEliteOrMvp || params.isMvp),
+      hpOverrideColor: params.isEliteOrMvp ? '#ff2424' : undefined,
+    });
 
     const displayName = params.isMvp
       ? `[MVP] ${params.name}`
@@ -1383,13 +1575,13 @@ export function drawRpgMonsterSprite(
     ctx.font = `${params.isEliteOrMvp ? 800 : 700} ${Math.round((params.isEliteOrMvp ? 12.5 : 11) * scale)}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = params.isEliteOrMvp ? 3.8 : 3;
-    ctx.strokeStyle = 'rgba(12, 10, 9, 0.96)';
+    ctx.strokeStyle = 'rgba(10, 10, 12, 0.96)';
     if (params.isEliteOrMvp) {
       ctx.shadowColor = 'rgba(255, 24, 24, 0.85)';
       ctx.shadowBlur = 7 * scale;
     }
     ctx.strokeText(displayName, sx, by + bh + 13 * scale);
-    ctx.fillStyle = params.isEliteOrMvp ? '#ff2424' : '#fecaca';
+    ctx.fillStyle = params.isEliteOrMvp ? '#ff3b3b' : '#fecaca';
     ctx.fillText(displayName, sx, by + bh + 13 * scale);
     ctx.restore();
   }
@@ -1415,14 +1607,92 @@ export function drawHeroPreviewOnCanvas(
     headMidId?: number;
     headLowId?: number;
     useHairStylePreview?: boolean;
+    animTime?: number;
+    pose?: RpgSpritePose;
+    sitting?: boolean;
+    showShadow?: boolean;
+    showAura?: boolean;
   }
 ): void {
   preloadRpgAssets();
   ctx.clearRect(0, 0, w, h);
 
-  const size = Math.min(w, h) * 1.15;
-  const drawX = (w - size) / 2;
-  const drawY = (h - size) / 2 + 8;
+  const animTime = params.animTime ?? 0;
+  const pose: RpgSpritePose = params.pose ?? 'idle';
+  const sitting = Boolean(params.sitting);
+  const size = Math.round(Math.min(w, h) * 1.15);
+  const footX = Math.round(w / 2);
+  const footY = Math.round((h - size) / 2 + 8 + size * (CELL_FOOT_Y / CELL));
+  const scale = size / 138;
+
+  const spec = POSE_ROWS[pose] ?? POSE_ROWS.idle;
+  const frameCol =
+    pose === 'dead' || sitting
+      ? 0
+      : pose === 'walk'
+        ? safeMod(animTime * 7.5, spec.frames)
+        : pose === 'attack'
+          ? safeMod(animTime * 6.5, spec.frames)
+          : safeMod(animTime * 2.2, spec.frames);
+  const act = getHeroActMotion(pose, frameCol, (animTime * 1.6) % 1, animTime, params.weaponType ?? 'unarmed', sitting);
+
+  // Subtle grounded contact shadow beneath preview hero
+  if (params.showShadow !== false && w >= 44) {
+    ctx.save();
+    const shRx = 18 * scale * act.shadowScale;
+    const shRy = 6.5 * scale * act.shadowScale;
+    const grad = ctx.createRadialGradient(footX, footY + 1, shRx * 0.15, footX, footY + 1, shRx);
+    grad.addColorStop(0, 'rgba(6, 8, 12, 0.5)');
+    grad.addColorStop(0.65, 'rgba(6, 8, 12, 0.22)');
+    grad.addColorStop(1, 'rgba(6, 8, 12, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(footX, footY + 1, shRx, shRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Subtle Transcendent aura in larger previews
+  if ((params.showAura ?? isTranscendentJob(params.job)) && w >= 72 && pose !== 'dead') {
+    drawRoTranscendentAura(
+      ctx,
+      footX,
+      footY,
+      animTime,
+      scale * 0.85,
+      isTranscendentSecondJob(params.job) ? 'transcendent' : 'lv99'
+    );
+  }
+
+  // Primary roBrowser Path for Previews (Character Select, Equipment, Party Cards):
+  // Real synchronized RO .ACT + .SPR + .PAL Body, Head, HairStyle, Weapon & Shield!
+  const drewPreviewRo = drawRoComposedHero(ctx, {
+    job: params.job,
+    gender: params.gender,
+    hairStyle: params.hairStyle,
+    hairColor: params.hairColor,
+    weaponType: params.weaponType ?? 'unarmed',
+    hasShield: Boolean(params.hasShield),
+    headTopImg: getHeadgearSprite(params.headTopId),
+    headMidImg: getHeadgearSprite(params.headMidId),
+    headLowImg: getHeadgearSprite(params.headLowId),
+    pose,
+    sitting,
+    combatStance: !sitting && Boolean(params.weaponType && params.weaponType !== 'unarmed'),
+    animTime,
+    poseProgress: (animTime * 1.6) % 1,
+    facing: 1,
+    hitFlash: 0,
+    sx: footX,
+    sy: footY,
+    scale,
+  });
+  if (drewPreviewRo) {
+    return;
+  }
+
+  const drawX = Math.round((w - size) / 2);
+  const drawY = Math.round((h - size) / 2 + 8);
 
   if (params.useHairStylePreview && (params.job === 'novice' || params.job === 'high_novice')) {
     const gTag = params.gender === 'male' ? 'm' : 'f';
@@ -1436,6 +1706,10 @@ export function drawHeroPreviewOnCanvas(
       }
       const col = safeMod(params.hairStyle, 6);
       ctx.save();
+      ctx.translate(footX, footY);
+      ctx.translate(Math.round(act.bodyOffsetX * scale), Math.round(act.bodyOffsetY * scale));
+      ctx.scale(act.scaleX, act.scaleY);
+      ctx.translate(-footX, -footY);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(tinted, col * CELL, 0, CELL, CELL, drawX, drawY, size, size);
       drawEquippedHeadgearsOverlay(ctx, {
@@ -1444,12 +1718,13 @@ export function drawHeroPreviewOnCanvas(
         headLowId: params.headLowId,
         job: params.job,
         gender: params.gender,
-        pose: 'idle',
-        animTime: 0,
+        pose,
+        animTime,
         drawX,
         drawY,
         drawCellSize: size,
         useHairStylePreview: true,
+        actMotion: act,
       });
       ctx.restore();
       return;
@@ -1458,33 +1733,62 @@ export function drawHeroPreviewOnCanvas(
 
   const asset = getHeroSheet(params.job, params.gender, params.hairColor);
   if (!asset) return;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(asset.sheet, 0, 0, CELL, CELL, drawX, drawY, size, size);
 
+  ctx.save();
+  ctx.translate(footX, footY);
+  ctx.translate(Math.round(act.bodyOffsetX * scale), Math.round(act.bodyOffsetY * scale));
+  if (Math.abs(act.tiltRad) > 0.002) ctx.rotate(act.tiltRad);
+  if (Math.abs(act.scaleX - 1) > 0.002 || Math.abs(act.scaleY - 1) > 0.002) {
+    ctx.scale(act.scaleX, act.scaleY);
+  }
+
+  // Pass 1: Behind weapon/shield
+  if (params.weaponType || params.hasShield) {
+    drawEquippedWeaponOverlay(
+      ctx,
+      params.weaponType ?? 'unarmed',
+      Boolean(params.hasShield),
+      pose,
+      pose === 'attack' ? (animTime * 1.6) % 1 : 0,
+      scale,
+      animTime,
+      { pass: 'behind', actMotion: act, job: params.job, gender: params.gender, frameCol }
+    );
+  }
+
+  const localDrawX = Math.round(-size / 2);
+  const localDrawY = Math.round(-size * (CELL_FOOT_Y / CELL));
+
+  // Pass 2: Body sprite
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(asset.sheet, frameCol * CELL, spec.row * CELL, CELL, CELL, localDrawX, localDrawY, size, size);
+
+  // Pass 3: Headgears locked to ACT head offset
   drawEquippedHeadgearsOverlay(ctx, {
     headTopId: params.headTopId,
     headMidId: params.headMidId,
     headLowId: params.headLowId,
     job: params.job,
     gender: params.gender,
-    pose: 'idle',
-    animTime: 0,
-    drawX,
-    drawY,
+    pose,
+    animTime,
+    drawX: localDrawX,
+    drawY: localDrawY,
     drawCellSize: size,
+    actMotion: act,
   });
 
+  // Pass 4: Front weapon/shield
   if (params.weaponType || params.hasShield) {
-    ctx.translate(w / 2, drawY + size * (CELL_FOOT_Y / CELL));
     drawEquippedWeaponOverlay(
       ctx,
       params.weaponType ?? 'unarmed',
       Boolean(params.hasShield),
-      'idle',
-      0,
-      size / 138,
-      0
+      pose,
+      pose === 'attack' ? (animTime * 1.6) % 1 : 0,
+      scale,
+      animTime,
+      { pass: 'front', actMotion: act, job: params.job, gender: params.gender, frameCol }
     );
   }
   ctx.restore();

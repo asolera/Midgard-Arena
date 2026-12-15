@@ -1,3 +1,10 @@
+import {
+  drawRoCastingCircle,
+  drawRoEntityBars,
+  drawRoTranscendentAura,
+  getHeroActMotion,
+} from '../rpg/roSpriteAnim';
+import { WeaponType } from '../rpg/types';
 import { JobClass, SpritePose, UnitState } from './types';
 
 /**
@@ -253,41 +260,18 @@ export function drawLevel99Aura(
   time: number,
   team: 1 | 2
 ): void {
+  drawRoTranscendentAura(ctx, sx, sy, time, scale * 1.05, 'lv99');
+
+  // Crisp team-colored ring so Time 1 (Azul) vs Time 2 (Vermelho) reads immediately
   ctx.save();
   ctx.translate(sx, sy);
-
   const rx = 30 * scale;
-  const ry = 13.5 * scale;
-
-  const grad = ctx.createRadialGradient(0, 0, rx * 0.22, 0, 0, rx * 1.18);
-  grad.addColorStop(0, 'rgba(96, 210, 255, 0.04)');
-  grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.4)');
-  grad.addColorStop(0.88, 'rgba(186, 230, 253, 0.58)');
-  grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx * 1.18, ry * 1.18, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle team-colored ring so Time 1 (Azul) vs Time 2 (Vermelho) reads immediately
-  ctx.strokeStyle = team === 1 ? 'rgba(59, 130, 246, 0.88)' : 'rgba(239, 68, 68, 0.88)';
-  ctx.lineWidth = 2.2 * scale;
+  const ry = 13 * scale;
+  ctx.strokeStyle = team === 1 ? 'rgba(59, 130, 246, 0.9)' : 'rgba(239, 68, 68, 0.9)';
+  ctx.lineWidth = 2.1 * scale;
   ctx.beginPath();
   ctx.ellipse(0, 0, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2);
   ctx.stroke();
-
-  // Rotating Lv99 cyan energy wisps
-  for (let i = 0; i < 4; i++) {
-    const angle = time * 2.6 + (i * Math.PI) / 2;
-    const wx = Math.cos(angle) * rx * 0.9;
-    const wy = Math.sin(angle) * ry * 0.9;
-    const lift = ((time * 18 + i * 7) % 14) * scale;
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.82)';
-    ctx.beginPath();
-    ctx.ellipse(wx, wy - lift * 0.45, 3.2 * scale, 1.6 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   ctx.restore();
 }
 
@@ -307,26 +291,41 @@ export function drawROUnit(
 ): void {
   preloadOfficialSprites();
   const asset = loadedSheets.get(unit.job);
+  const pxX = Math.round(sx);
+  const pxY = Math.round(sy);
+
+  const poseProgress =
+    unit.poseDuration > 0
+      ? Math.max(0, Math.min(0.999, 1 - unit.poseTimer / unit.poseDuration))
+      : 0;
+  const { row, col } = resolveAnimationFrame(unit);
+  const pvpWeapon: WeaponType =
+    unit.job === 'sniper'
+      ? 'bow'
+      : unit.job === 'assassin'
+        ? 'dagger'
+        : unit.job === 'wizard' || unit.job === 'priest'
+          ? 'rod'
+          : 'sword';
+  const act = getHeroActMotion(unit.alive ? unit.pose : 'dead', col, poseProgress, unit.animTime, pvpWeapon);
 
   ctx.save();
 
-  // 1. Ground shadow
-  ctx.fillStyle = 'rgba(15, 10, 8, 0.36)';
+  // 1. Soft radial ground shadow reactive to ACT stride/lunge
+  const shRx = (unit.alive ? 21 : 28) * scale * act.shadowScale;
+  const shRy = (unit.alive ? 8.4 : 10) * scale * act.shadowScale;
+  const shGrad = ctx.createRadialGradient(pxX, pxY + 2 * scale, shRx * 0.15, pxX, pxY + 2 * scale, shRx);
+  shGrad.addColorStop(0, 'rgba(10, 10, 14, 0.46)');
+  shGrad.addColorStop(0.65, 'rgba(10, 10, 14, 0.22)');
+  shGrad.addColorStop(1, 'rgba(10, 10, 14, 0)');
+  ctx.fillStyle = shGrad;
   ctx.beginPath();
-  ctx.ellipse(
-    sx,
-    sy + 2 * scale,
-    (unit.alive ? 20 : 28) * scale,
-    (unit.alive ? 8.5 : 10) * scale,
-    0,
-    0,
-    Math.PI * 2
-  );
+  ctx.ellipse(pxX, pxY + 2 * scale, shRx, shRy, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // 2. Classic RO Lv99 Aura (only while alive)
   if (unit.alive) {
-    drawLevel99Aura(ctx, sx, sy, scale, time, unit.team);
+    drawLevel99Aura(ctx, pxX, pxY, scale, time, unit.team);
   }
 
   // Selection dashed ring when inspecting Lv99 build
@@ -335,44 +334,59 @@ export function drawROUnit(
     ctx.lineWidth = 2.5 * scale;
     ctx.setLineDash([5 * scale, 3 * scale]);
     ctx.beginPath();
-    ctx.ellipse(sx, sy, 36 * scale, 16 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(pxX, pxY, 36 * scale, 16 * scale, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // 3. Classic RO Ground Casting Circle under caster
+  // 3. Ornate roBrowser-Style Ground Casting Circle under caster
   if (unit.alive && unit.casting && unit.casting.duration > 0.35) {
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.strokeStyle = unit.team === 1 ? 'rgba(125, 211, 252, 0.88)' : 'rgba(253, 224, 71, 0.88)';
-    ctx.lineWidth = 1.8 * scale;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 34 * scale, 15 * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      const a = time * 3 + (i * Math.PI) / 3;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 14 * scale, Math.sin(a) * 6 * scale);
-      ctx.lineTo(Math.cos(a) * 34 * scale, Math.sin(a) * 15 * scale);
-      ctx.stroke();
-    }
-    ctx.restore();
+    const castPct = Math.min(1, unit.casting.elapsed / unit.casting.duration);
+    const castEl = unit.job === 'priest' ? 'holy' : unit.job === 'wizard' ? 'water' : unit.team === 1 ? 'wind' : 'fire';
+    drawRoCastingCircle(ctx, pxX, pxY, 36 * scale, castEl, time, castPct);
   }
 
-  // 4. Official Multi-Frame Animated RO Sprite
-  const drawCellSize = 142 * scale; // standing character inside cell is ~104px tall at scale=1
+  // 4. Official Multi-Frame Animated RO Sprite with ACT motion & afterimage burst trails
+  const drawCellSize = Math.round(142 * scale);
   const visualHeight = 104 * scale;
 
+  // High-speed afterimage echo on Knight Two-Hand Quicken / Assassin burst / attack strikes
+  if (
+    unit.alive &&
+    asset &&
+    asset.sheet.complete &&
+    asset.sheet.naturalWidth > 0 &&
+    ((unit.pose === 'attack' && act.weapon.slashProgress > 0.14 && act.weapon.slashProgress < 0.86) ||
+      (unit.pose === 'walk' && (unit.statuses.twoHandQuicken || unit.job === 'assassin')))
+  ) {
+    const echoAlpha =
+      unit.pose === 'attack'
+        ? (unit.statuses.twoHandQuicken || unit.job === 'assassin' ? 0.34 : 0.2) * Math.sin(act.weapon.slashProgress * Math.PI)
+        : 0.18;
+    if (echoAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = unit.statuses.cloaking ? echoAlpha * 0.45 : echoAlpha;
+      ctx.translate(
+        Math.round(pxX + (act.bodyOffsetX - 7) * unit.facing * scale),
+        Math.round(pxY + act.bodyOffsetY * scale)
+      );
+      if (unit.facing === -1) ctx.scale(-1, 1);
+      ctx.imageSmoothingEnabled = false;
+      const drawX = Math.round(-drawCellSize / 2);
+      const drawY = Math.round(-drawCellSize * (CELL_FOOT_Y / CELL_SIZE));
+      ctx.drawImage(asset.sheet, col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE, drawX, drawY, drawCellSize, drawCellSize);
+      ctx.restore();
+    }
+  }
+
   ctx.save();
-  ctx.translate(sx, sy);
+  ctx.translate(
+    Math.round(pxX + (unit.alive ? act.bodyOffsetX * 0.72 * unit.facing * scale : 0)),
+    Math.round(pxY + (unit.alive ? act.bodyOffsetY * 0.72 * scale : 0))
+  );
 
   if (unit.alive && unit.statuses.cloaking) {
     ctx.globalAlpha = 0.36;
-  }
-
-  // Subtle knock-back micro-jitter only during active damage flash so hits feel weighty
-  if (unit.alive && unit.pose === 'hurt' && unit.hitFlash > 0) {
-    ctx.translate(-unit.facing * 2.5 * scale, 0);
   }
 
   if (asset && asset.sheet.complete && asset.sheet.naturalWidth > 0) {
@@ -380,17 +394,21 @@ export function drawROUnit(
     if (unit.facing === -1) {
       ctx.scale(-1, 1);
     }
+    if (unit.alive && Math.abs(act.tiltRad) > 0.003) {
+      ctx.rotate(act.tiltRad * 0.65);
+    }
+    if (unit.alive && (Math.abs(act.scaleX - 1) > 0.002 || Math.abs(act.scaleY - 1) > 0.002)) {
+      ctx.scale(1 + (act.scaleX - 1) * 0.75, 1 + (act.scaleY - 1) * 0.75);
+    }
 
-    const drawX = -drawCellSize / 2;
-    const drawY = -drawCellSize * (CELL_FOOT_Y / CELL_SIZE);
+    const drawX = Math.round(-drawCellSize / 2);
+    const drawY = Math.round(-drawCellSize * (CELL_FOOT_Y / CELL_SIZE));
 
     ctx.imageSmoothingEnabled = false;
 
     if (!unit.alive) {
-      // Authentic RO fallen corpse frame lying flat on the arena tiles
       ctx.drawImage(asset.deadCell, 0, 0, CELL_SIZE, CELL_SIZE, drawX, drawY, drawCellSize, drawCellSize);
     } else {
-      const { row, col } = resolveAnimationFrame(unit);
       const srcX = col * CELL_SIZE;
       const srcY = row * CELL_SIZE;
 
@@ -406,9 +424,8 @@ export function drawROUnit(
         drawCellSize
       );
 
-      // Silhouette-accurate white hit flash matched to the exact current animation frame
       if (unit.hitFlash > 0) {
-        ctx.globalAlpha = Math.min(0.68, unit.hitFlash * 4.2);
+        ctx.globalAlpha = Math.min(0.7, unit.hitFlash * 4.4);
         ctx.drawImage(
           asset.flashSheet,
           srcX,
@@ -423,7 +440,6 @@ export function drawROUnit(
       }
     }
   } else {
-    // Instant lightweight silhouette while sprite sheet finishes loading (<30ms)
     ctx.fillStyle = unit.team === 1 ? '#3b82f6' : '#ef4444';
     ctx.beginPath();
     ctx.ellipse(0, -42 * scale, 18 * scale, 38 * scale, 0, 0, Math.PI * 2);
@@ -579,36 +595,31 @@ export function drawROUnit(
       ctx.fillRect(cxPos, cyPos, cw * pct, ch * 0.35);
     }
 
-    // 7. Classic RO Under-Foot HP (green/red) & SP (blue) Twin Mini-Bars + Nameplate
-    const bw = 58 * scale;
-    const hpH = 5.2 * scale;
-    const spH = 3.5 * scale;
-    const bx = sx - bw / 2;
-    const by = sy + 11 * scale;
+    // 7. Crisp roBrowser-style Under-Foot HP & SP Twin Mini-Bars + Nameplate
+    const bw = Math.round(60 * scale);
+    const hpH = Math.max(4, Math.round(5.2 * scale));
+    const spH = Math.max(3, Math.round(3.5 * scale));
+    const by = Math.round(pxY + 11 * scale);
 
     const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
     const spRatio = Math.max(0, Math.min(1, unit.sp / unit.maxSp));
 
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(bx - 1, by - 1, bw + 2, hpH + spH + 3);
-
-    ctx.fillStyle = '#450a0a';
-    ctx.fillRect(bx, by, bw, hpH);
-    ctx.fillStyle = hpRatio > 0.25 ? '#22c55e' : '#ef4444';
-    ctx.fillRect(bx, by, bw * hpRatio, hpH);
-
-    ctx.fillStyle = '#172554';
-    ctx.fillRect(bx, by + hpH + 1, bw, spH);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(bx, by + hpH + 1, bw * spRatio, spH);
+    drawRoEntityBars(ctx, pxX, by, {
+      width: bw,
+      hpRatio,
+      spRatio,
+      hpHeight: hpH,
+      spHeight: spH,
+      isAlly: true,
+    });
 
     ctx.font = `700 ${Math.round(11.5 * scale)}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(12, 10, 9, 0.92)';
-    ctx.strokeText(unit.name, sx, by + hpH + spH + 13.5 * scale);
+    ctx.strokeStyle = 'rgba(10, 10, 12, 0.94)';
+    ctx.strokeText(unit.name, pxX, by + hpH + spH + 13.5 * scale);
     ctx.fillStyle = unit.team === 1 ? '#bfdbfe' : '#fecaca';
-    ctx.fillText(unit.name, sx, by + hpH + spH + 13.5 * scale);
+    ctx.fillText(unit.name, pxX, by + hpH + spH + 13.5 * scale);
   } else {
     ctx.font = `600 ${Math.round(10.5 * scale)}px "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';

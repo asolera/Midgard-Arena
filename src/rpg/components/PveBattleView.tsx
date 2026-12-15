@@ -52,6 +52,7 @@ interface PveBattleViewProps {
   maxWeight: number;
   canExploreAgain: boolean;
   isSearchingAgain: boolean;
+  adminMode?: boolean;
   onComplete: (report: BattleReport, encounteredMobIds: number[]) => BattleReport;
   onExploreAgain: () => void;
   onExitToMap: () => void;
@@ -77,6 +78,7 @@ export function PveBattleView({
   maxWeight,
   canExploreAgain,
   isSearchingAgain,
+  adminMode = false,
   onComplete,
   onExploreAgain,
   onExitToMap,
@@ -206,9 +208,16 @@ export function PveBattleView({
     setHud(engine.getHudState());
   };
 
+  const flyWingCount = inventory.reduce((sum, entry) => (entry.itemId === 601 ? sum + entry.quantity : sum), 0);
+  const canFlee = adminMode || flyWingCount > 0;
+
   const handleFlee = () => {
     const engine = engineRef.current;
     if (!engine || engine.phase === 'ENDED' || completedRef.current) return;
+    if (!canFlee) return;
+    if (!adminMode) {
+      roAudio.playWing();
+    }
     const rep = engine.flee();
     completedRef.current = true;
     const enriched = onCompleteRef.current(rep, mobIds);
@@ -321,9 +330,9 @@ export function PveBattleView({
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={handleCanvasPointerEnd}
         onPointerCancel={handleCanvasPointerEnd}
-        className={`block h-full w-full touch-none select-none ${
-          panInfo.canPan ? 'cursor-grab active:cursor-grabbing' : ''
-        }`}
+        className={`ro-scene-canvas block h-full w-full touch-none select-none ${
+          finalReport && !finalReport.victory && !finalReport.fled ? 'ro-scene-ko' : ''
+        } ${panInfo.canPan ? 'cursor-grab active:cursor-grabbing' : ''}`}
       />
 
       {/* Top Battle HUD */}
@@ -361,6 +370,7 @@ export function PveBattleView({
                         headTopId={characters.find((c) => c.id === hero.charId)?.equipment.headTop}
                         headMidId={characters.find((c) => c.id === hero.charId)?.equipment.headMid}
                         headLowId={characters.find((c) => c.id === hero.charId)?.equipment.headLow}
+                        pose={hero.alive ? 'idle' : 'dead'}
                         width={50}
                         height={50}
                       />
@@ -752,14 +762,35 @@ export function PveBattleView({
               </button>
               <button
                 onClick={() => {
-                  roAudio.playUiClick();
+                  if (!canFlee) return;
+                  if (adminMode) roAudio.playUiClick();
                   handleFlee();
                 }}
-                title="Fugir para o mapa"
-                className="flex h-9 items-center gap-1 rounded border border-red-400/50 bg-[#2b1414]/95 px-2.5 text-[11px] font-bold text-red-200 transition hover:bg-red-900/80 cursor-pointer sm:h-10 sm:px-3 sm:text-xs"
+                disabled={!canFlee}
+                title={
+                  adminMode
+                    ? 'Fugir para o mapa (Admin)'
+                    : canFlee
+                      ? `Fugir usando 1 Asa de Mosca (você tem ${flyWingCount})`
+                      : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
+                }
+                className={`flex h-9 items-center gap-1 rounded border px-2.5 text-[11px] font-bold transition sm:h-10 sm:px-3 sm:text-xs ${
+                  canFlee
+                    ? 'border-red-400/50 bg-[#2b1414]/95 text-red-200 hover:bg-red-900/80 cursor-pointer'
+                    : 'border-stone-600/45 bg-[#1b1614]/85 text-stone-400 opacity-60 cursor-not-allowed'
+                }`}
               >
                 <Flag className="h-3.5 w-3.5" />
                 <span className="hidden xs:inline sm:inline">Fugir</span>
+                {!adminMode && (
+                  <span
+                    className={`font-mono-num text-[10px] ${
+                      canFlee ? 'text-amber-200/90' : 'text-red-300/80'
+                    }`}
+                  >
+                    ({flyWingCount})
+                  </span>
+                )}
               </button>
             </div>
           )}
@@ -875,9 +906,25 @@ export function PveBattleView({
               </button>
               <button
                 onClick={handleFlee}
-                className="rounded border border-red-400/50 bg-[#2b1414] py-2.5 text-xs font-bold uppercase tracking-wider text-red-200 cursor-pointer"
+                disabled={!canFlee}
+                title={
+                  adminMode
+                    ? 'Fugir para o mapa (Admin)'
+                    : canFlee
+                      ? `Consome 1 Asa de Mosca (você tem ${flyWingCount})`
+                      : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
+                }
+                className={`rounded border py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                  canFlee
+                    ? 'border-red-400/50 bg-[#2b1414] text-red-200 hover:bg-red-900/75 cursor-pointer'
+                    : 'border-stone-600/45 bg-[#1b1614] text-stone-400 opacity-60 cursor-not-allowed'
+                }`}
               >
-                Fugir para {mapDef.id}
+                {adminMode
+                  ? `Fugir para ${mapDef.id}`
+                  : canFlee
+                    ? `Fugir (1 Asa de Mosca • ×${flyWingCount})`
+                    : 'Sem Asa de Mosca para fugir'}
               </button>
             </div>
           </div>

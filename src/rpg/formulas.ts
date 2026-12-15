@@ -437,6 +437,7 @@ export function computeCharacterMaxWeight(char: PlayerCharacter): number {
   const pushcartLv = char.skills.mc_pushcart ?? 0;
   const changeCartLv = char.skills.mc_changecart ?? 0;
   const pecoBonus = (char.skills.kn_riding ?? 0) > 0 ? 1000 : 0;
+  const greedBonus = (char.skills.bs_greed ?? 0) > 0 ? 400 : 0;
   return (
     2000 +
     char.baseStats.str * 30 +
@@ -444,7 +445,8 @@ export function computeCharacterMaxWeight(char: PlayerCharacter): number {
     enlargeLv * 200 +
     pushcartLv * 800 +
     changeCartLv * 500 +
-    pecoBonus
+    pecoBonus +
+    greedBonus
   );
 }
 
@@ -637,21 +639,35 @@ export function computeRpgDerivedStats(
   const dpLv = char.skills.al_dp ?? 0;
   const hpRecLv = char.skills.sm_recovery ?? 0;
   const spRecLv = char.skills.mg_srecovery ?? 0;
+  const autoBerserkLv = char.skills.sm_autoberserk ?? 0;
+  const makingArrowLv = char.skills.ac_makingarrow ?? 0;
+  const backSlideLv = char.skills.tf_backsliding ?? 0;
 
   // 2nd-Class Passive skill stat bonuses
   const spearMasteryLv = char.skills.kn_spearmastery ?? 0;
   const ridingLv = char.skills.kn_riding ?? 0;
+  const cavalierLv = char.skills.kn_cavaliermastery ?? 0;
   const faithLv = char.skills.cr_trust ?? 0;
   const advBookLv = char.skills.sa_advancedbook ?? 0;
   const dragonologyLv = char.skills.sa_dragonology ?? 0;
   const musicLessonLv = char.skills.ba_musicallesson ?? 0;
   const danceLessonLv = char.skills.dc_dancinglesson ?? 0;
   const rightHandLv = char.skills.as_right ?? 0;
+  const leftHandLv = char.skills.as_left ?? 0;
   const katarMasteryLv = char.skills.as_katar ?? 0;
+  const rogueSwordLv = char.skills.rg_swordmastery ?? 0;
+  const tunnelDriveLv = char.skills.rg_tunneldrive ?? 0;
   const hiltBindingLv = char.skills.bs_hiltbinding ?? 0;
   const weaponResearchLv = char.skills.bs_weaponresearch ?? 0;
+  const ironTempLv = char.skills.bs_iron ?? 0;
+  const steelTempLv = char.skills.bs_steel ?? 0;
+  const orideconResLv = char.skills.bs_oridecon ?? 0;
+  const findOreLv = char.skills.bs_find_ore ?? 0;
+  const dubiousSalesLv = char.skills.bs_unfairlytrick ?? 0;
   const learningPotionLv = char.skills.am_learningpotion ?? 0;
   const pharmacyLv = char.skills.am_pharmacy ?? 0;
+  const axeMasteryLv = char.skills.am_axemastery ?? 0;
+  const maceMasteryLv = char.skills.pr_mace ?? 0;
   const ironFistLv = char.skills.mo_ironhand ?? 0;
   const fleeMonkLv = char.skills.mo_dodge ?? 0;
 
@@ -740,11 +756,12 @@ export function computeRpgDerivedStats(
   const effSpiritSpheres = buffs ? (buffs.spiritSpheres ?? 0) : (persistentBuffs?.spiritSpheres ?? 0);
   const effAppleIdunPct = buffs ? (buffs.appleIdunPct ?? 0) : (persistentBuffs?.appleIdunPct ?? 0);
 
-  const passiveStr = hiltBindingLv > 0 ? 1 : 0;
+  const passiveStr = (hiltBindingLv > 0 ? 1 : 0) + ironTempLv;
   const passiveInt =
     (dragonologyLv > 0 ? Math.ceil(dragonologyLv * 0.6) : 0) +
     (learningPotionLv > 0 ? Math.ceil(learningPotionLv / 2) : 0) +
     bioAlchemyLv * 4;
+  const passiveLuk = findOreLv > 0 ? 3 : 0;
 
   const totalJobBonuses: BaseStats = {
     str: jb.str + eqStats.str + cardBonuses.bonusStats.str + passiveStr + effBonusStr,
@@ -752,7 +769,7 @@ export function computeRpgDerivedStats(
     vit: jb.vit + eqStats.vit + cardBonuses.bonusStats.vit + effBonusVit,
     int: jb.int + eqStats.int + cardBonuses.bonusStats.int + passiveInt + effBonusInt,
     dex: jb.dex + eqStats.dex + cardBonuses.bonusStats.dex + owlLv + effBonusDex,
-    luk: jb.luk + eqStats.luk + cardBonuses.bonusStats.luk + effBonusLuk,
+    luk: jb.luk + eqStats.luk + cardBonuses.bonusStats.luk + passiveLuk + effBonusLuk,
   };
 
   const str = char.baseStats.str + totalJobBonuses.str;
@@ -774,6 +791,8 @@ export function computeRpgDerivedStats(
   const passiveMaxHpFlat = faithLv * 200;
   const passiveMaxHpPct =
     (ridingLv > 0 ? 10 : 0) +
+    (autoBerserkLv > 0 ? 5 : 0) +
+    steelTempLv * 3 +
     pharmacyLv * 2 +
     effAppleIdunPct +
     effBonusMaxHpPct +
@@ -797,7 +816,7 @@ export function computeRpgDerivedStats(
   // Classic Pre-Renewal Status ATK & Weapon ATK (including EDP, Frenzy, Adv Katar Mastery & Aura Blade!)
   const isBow = weaponType === 'bow';
   const rawWeaponAtk = weaponAtk + (isBow ? ammoAtk : 0) + effBonusWeaponAtk;
-  const rightHandPct = rightHandLv > 0 ? rightHandLv * 6 : 0;
+  const rightHandPct = rightHandLv * 6 + leftHandLv * 4;
   const advKatarPct = advKatarLv > 0 && weaponType === 'dagger' ? 10 + advKatarLv * 2 : 0;
   const totalAtkPct =
     effAtkBonusPct + rightHandPct + advKatarPct + effEdpBonusPct + (effFrenzy ? 100 : 0);
@@ -813,16 +832,32 @@ export function computeRpgDerivedStats(
       : 0;
   const bookAtkBonus = advBookLv > 0 && weaponType === 'rod' ? advBookLv * 3 : 0;
   const katarAtkBonus = katarMasteryLv > 0 && weaponType === 'dagger' ? katarMasteryLv * 3 : 0;
+  const rogueSwordBonus =
+    rogueSwordLv > 0 && (weaponType === 'dagger' || weaponType === 'sword') ? rogueSwordLv * 4 : 0;
+  const axeMasteryBonus =
+    axeMasteryLv > 0 && (weaponType === 'axe' || weaponType === 'sword' || weaponType === 'mace')
+      ? axeMasteryLv * 4
+      : 0;
+  const maceMasteryBonus =
+    maceMasteryLv > 0 && (weaponType === 'mace' || weaponType === 'rod') ? maceMasteryLv * 4 : 0;
   const masteryBonus =
     ((weaponType === 'sword' && !weaponIsTwoHanded) || weaponType === 'dagger' ? swordMasteryLv * 4 : 0) +
     (weaponType === 'sword' && weaponIsTwoHanded ? twoHandMasteryLv * 4 : 0) +
+    (autoBerserkLv > 0 ? 10 : 0) +
+    (makingArrowLv > 0 && isBow ? 8 : 0) +
     spearBonus +
     bookAtkBonus +
     katarAtkBonus +
+    rogueSwordBonus +
+    axeMasteryBonus +
+    maceMasteryBonus +
     musicLessonLv * 3 +
     danceLessonLv * 3 +
     (hiltBindingLv > 0 ? 4 : 0) +
     weaponResearchLv * 2 +
+    ironTempLv * 3 +
+    orideconResLv * 4 +
+    dubiousSalesLv * 4 +
     ironFistLv * 4 +
     effSpiritSpheres * 3 +
     incCarryLv * 2 +
@@ -850,6 +885,7 @@ export function computeRpgDerivedStats(
     getArmorRefineDefBonus(totalArmorRefine) +
     cardBonuses.bonusDef +
     (ridingLv > 0 ? 4 : 0) +
+    steelTempLv * 2 +
     (effSteelBody ? 60 : 0) +
     (effAssumptio ? 25 : 0) +
     effBonusDef;
@@ -869,7 +905,9 @@ export function computeRpgDerivedStats(
     char.baseLevel +
     dex +
     vultureLv +
+    cavalierLv * 2 +
     weaponResearchLv * 2 +
+    dubiousSalesLv * 3 +
     (weaponType === 'dagger' ? doubleAtkLv : 0) +
     cardBonuses.bonusHit +
     effBonusHit;
@@ -877,14 +915,29 @@ export function computeRpgDerivedStats(
     char.baseLevel +
     agi +
     improveDodgeLv * 3 +
+    (backSlideLv > 0 ? 6 : 0) +
+    tunnelDriveLv * 3 +
     fleeMonkLv * 2 +
     equipFlee +
     cardBonuses.bonusFlee +
     effBonusFlee;
-  const perfectDodge = 1 + Math.floor(luk / 10) + cardBonuses.bonusPerfectDodge + effBonusPD;
+  const perfectDodge =
+    1 +
+    Math.floor(luk / 10) +
+    (backSlideLv > 0 ? 2 : 0) +
+    cardBonuses.bonusPerfectDodge +
+    effBonusPD;
   const isKatar = weaponType === 'dagger' && weaponIsTwoHanded;
-  const baseCrit =
-    Math.max(1, Math.floor(1 + luk * 0.3) + cardBonuses.bonusCrit + danceLessonLv * 2 + katarMasteryLv * 2 + effBonusCrit);
+  const baseCrit = Math.max(
+    1,
+    Math.floor(1 + luk * 0.3) +
+      cardBonuses.bonusCrit +
+      danceLessonLv * 2 +
+      katarMasteryLv * 2 +
+      orideconResLv * 2 +
+      maceMasteryLv * 2 +
+      effBonusCrit
+  );
   // Classic RO Katar doubles final Critical Rate!
   const crit = isKatar ? Math.min(100, baseCrit * 2) : Math.min(100, baseCrit);
 
@@ -893,7 +946,11 @@ export function computeRpgDerivedStats(
   const aspdGain = (200 - baseAspd) * ((agi * 4 + dex) / 1000);
   const rawAspd = Math.min(190, baseAspd + aspdGain);
   const activePotPct = buffs?.aspdPotionPct ?? getActiveAspdPotion(char)?.bonusPct ?? 0;
-  const passiveAspdPct = advBookLv > 0 && weaponType === 'rod' ? advBookLv : 0;
+  const passiveAspdPct =
+    (advBookLv > 0 && weaponType === 'rod' ? advBookLv : 0) +
+    cavalierLv * 3 +
+    leftHandLv * 2 +
+    tunnelDriveLv * 2;
   const totalAspdBoostPct = Math.min(
     60,
     activePotPct + effAspdBuffPct + passiveAspdPct + (effFrenzy ? 30 : 0) - (effSteelBody ? 25 : 0)
@@ -1053,12 +1110,13 @@ export function canChangeFirstJob(char: PlayerCharacter): boolean {
   );
 }
 
-// Official Pre-Renewal RO: 2nd / Trans 2nd Class unlocks at Job Lv 40~50 once all 1st-Class skill points are spent
+// Official Pre-Renewal RO: 2nd / Trans 2nd Class unlocks at Job Lv 40~50 once all spendable 1st-Class skill points are spent
 export function needsSpendFirstSkillPointsForJobChange(char: PlayerCharacter): boolean {
   return (
     getJobTier(char.job) === 'first' &&
     char.jobLevel >= 40 &&
-    (char.skillPoints > 0 || getCharacterTierSkillPoints(char, 'first') > 0)
+    (char.skillPoints > 0 || getCharacterTierSkillPoints(char, 'first') > 0) &&
+    canSpendSkillPoints(char)
   );
 }
 
@@ -1066,18 +1124,19 @@ export function canChangeSecondJob(char: PlayerCharacter): boolean {
   return (
     getJobTier(char.job) === 'first' &&
     char.jobLevel >= 40 &&
-    char.skillPoints === 0 &&
-    getCharacterTierSkillPoints(char, 'first') === 0
+    ((char.skillPoints === 0 && getCharacterTierSkillPoints(char, 'first') === 0) ||
+      !canSpendSkillPoints(char))
   );
 }
 
-// Official Pre-Renewal RO Valkyrie Rebirth: Normal 2nd Class at Base Lv 99 & Job Lv 50 with all skill points spent!
+// Official Pre-Renewal RO Valkyrie Rebirth: Normal 2nd Class at Base Lv 99 & Job Lv 50 with all spendable skill points spent!
 export function needsSpendSecondSkillPointsForRebirth(char: PlayerCharacter): boolean {
   return (
     isNormalSecondJob(char.job) &&
     char.baseLevel >= 99 &&
     char.jobLevel >= 50 &&
-    (char.skillPoints > 0 || getCharacterTierSkillPoints(char, 'second') > 0)
+    (char.skillPoints > 0 || getCharacterTierSkillPoints(char, 'second') > 0) &&
+    canSpendSkillPoints(char)
   );
 }
 
@@ -1086,8 +1145,8 @@ export function canRebirth(char: PlayerCharacter): boolean {
     isNormalSecondJob(char.job) &&
     char.baseLevel >= 99 &&
     char.jobLevel >= 50 &&
-    char.skillPoints === 0 &&
-    getCharacterTierSkillPoints(char, 'second') === 0
+    ((char.skillPoints === 0 && getCharacterTierSkillPoints(char, 'second') === 0) ||
+      !canSpendSkillPoints(char))
   );
 }
 

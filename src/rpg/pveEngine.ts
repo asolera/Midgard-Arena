@@ -28,7 +28,37 @@ import {
   getRequiredJobExp,
   getSkillCastLevel,
 } from './formulas';
-import { drawRoBitmapNumber } from './roDamageFont';
+import { drawRoBitmapNumber, drawRoCritStarburst } from './roDamageFont';
+import {
+  RoSpellFlash,
+  drawRoBattleStageAtmosphere,
+  drawRoBattleStageBackground,
+  drawRoIsometricCellHighlight,
+  getRoStageDrawRect,
+} from './roMapStage';
+import {
+  drawRoAsuraBlastStr,
+  drawRoBashSlashStr,
+  drawRoBuffAuraStr,
+  drawRoColdBoltStr,
+  drawRoDoubleStrafeStr,
+  drawRoEnvenomSlashStr,
+  drawRoFireBallStr,
+  drawRoFireBoltStr,
+  drawRoGrandCrossStr,
+  drawRoHealStr,
+  drawRoHolyLightStr,
+  drawRoLightningBoltStr,
+  drawRoMagnumBreakStr,
+  drawRoMammoniteStr,
+  drawRoMeleeHitStr,
+  drawRoMeteorStormStr,
+  drawRoStormGustStr,
+  drawRoStrRing,
+  drawRoStrSpark,
+  drawRoVermilionStr,
+  preloadRoStrTextures,
+} from './roStrEffects';
 import { drawRoVfxSprite, preloadRoVfxSprites } from './roVfxSprites';
 import {
   RpgSpritePose,
@@ -36,6 +66,13 @@ import {
   drawRpgMonsterSprite,
   preloadRpgAssets,
 } from './rpgSprites';
+import { getRoHeroAttackHitFraction, preloadRoHeroBinaryAssets } from './roFormats/roCharacterRenderer';
+import { preloadRoOfficialEffectTextures, preloadRoParticleEffects } from './roFormats/roEffectSprites';
+import {
+  flushRoBinaryStrEffects,
+  preloadCommonRoStrEffects,
+  queueRoBinaryStrEffect,
+} from './roFormats/roStrRenderer';
 import {
   BattleDroppedItem,
   BattleReport,
@@ -54,12 +91,12 @@ import {
   WeaponType,
 } from './types';
 
-// Open grassy field walkable trapezoid on authentic prt_fild08 field
+// Open grassy field walkable trapezoid on authentic RO battle stage
 const FIELD_CORNERS = {
-  tl: { x: 0.14, y: 0.44 },
-  tr: { x: 0.86, y: 0.44 },
-  br: { x: 0.88, y: 0.88 },
-  bl: { x: 0.12, y: 0.88 },
+  tl: { x: 0.10, y: 0.41 },
+  tr: { x: 0.90, y: 0.41 },
+  br: { x: 0.92, y: 0.89 },
+  bl: { x: 0.08, y: 0.89 },
 };
 
 interface BattleHero {
@@ -72,6 +109,7 @@ interface BattleHero {
   facing: 1 | -1;
   hp: number;
   maxHp: number;
+  trailHp: number;
   sp: number;
   maxSp: number;
   alive: boolean;
@@ -159,10 +197,14 @@ interface BattleMonster {
   facing: 1 | -1;
   hp: number;
   maxHp: number;
+  trailHp: number;
+  pendingVisualDmg: number;
   alive: boolean;
+  deathDelay: number;
   deathElapsed: number;
   pose: 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
   poseTimer: number;
+  poseDuration: number;
   animTime: number;
   attackTimer: number;
   hitFlash: number;
@@ -186,6 +228,7 @@ interface RoDamageNumber {
   elapsed: number;
   duration: number;
   delay: number;
+  targetUid?: string;
   style:
     | 'normal'
     | 'skill'
@@ -247,6 +290,10 @@ interface BattleVfx {
   delay?: number;
   seed?: number;
   radius?: number;
+  targetUid?: string;
+  offsetX?: number;
+  offsetY?: number;
+  strName?: string;
 }
 
 interface GroundDropIcon {
@@ -256,6 +303,17 @@ interface GroundDropIcon {
   y: number;
   elapsed: number;
   img: HTMLImageElement;
+}
+
+interface DustPuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  elapsed: number;
+  duration: number;
+  size: number;
+  color: string;
 }
 
 export interface ActiveStatusEffect {
@@ -423,6 +481,8 @@ export class PveAutoBattleEngine {
   private monsters: BattleMonster[] = [];
   private dmgNumbers: RoDamageNumber[] = [];
   private vfx: BattleVfx[] = [];
+  private dustPuffs: DustPuff[] = [];
+  private dustTick = 0;
   private groundDrops: GroundDropIcon[] = [];
   private bgImg: HTMLImageElement | null = null;
   private bgLoaded = false;
@@ -436,6 +496,9 @@ export class PveAutoBattleEngine {
   private imgH = 720;
   private cameraPanX = 0;
   private maxPanX = 0;
+  private camTrackX = 0;
+  private camTrackY = 0;
+  private stageRect = { x: 0, y: 0, w: 1280, h: 720 };
 
   // Party combat report accumulators
   private difficulty: MapDifficulty = 'easy';
@@ -455,6 +518,14 @@ export class PveAutoBattleEngine {
   private totalWaves = 1;
   private nextWaveCountdown: number | null = null;
   private wave2AlertTimer = 0;
+  private pendingHitFlashes: {
+    mobUid?: string;
+    heroId?: string;
+    delay: number;
+    isCrit: boolean;
+    visualDmg: number;
+    sfx?: 'crit' | 'sword' | 'slash' | 'arrow' | 'hitTaken';
+  }[] = [];
 
   constructor(
     characters: PlayerCharacter[],
@@ -471,6 +542,21 @@ export class PveAutoBattleEngine {
   ) {
     preloadRpgAssets();
     preloadRoVfxSprites();
+    preloadRoStrTextures();
+    preloadRoParticleEffects();
+    preloadRoOfficialEffectTextures();
+    preloadCommonRoStrEffects();
+    for (const c of characters.slice(0, 4)) {
+      const d = computeRpgDerivedStats(c);
+      preloadRoHeroBinaryAssets(
+        c.job,
+        c.gender,
+        c.hairStyle,
+        c.hairColor,
+        d.weaponType,
+        Boolean(c.equipment.shield)
+      );
+    }
     this.mapId = mapId;
     this.difficulty = options?.difficulty ?? 'easy';
     this.expRate = Math.max(0.1, options?.expRate ?? EXP_RATE_MULTIPLIER);
@@ -631,6 +717,7 @@ export class PveAutoBattleEngine {
         facing: isInfernoMode && pos.x < 0 ? -1 : 1,
         hp: 1,
         maxHp: 1,
+        trailHp: 1,
         sp: 0,
         maxSp: 1,
         alive: true,
@@ -703,6 +790,7 @@ export class PveAutoBattleEngine {
       hero.maxHp = hero.derived.maxHp;
       hero.maxSp = hero.derived.maxSp;
       hero.hp = Math.max(1, Math.min(hero.maxHp, character.hp));
+      hero.trailHp = hero.hp;
       hero.sp = Math.max(0, Math.min(hero.maxSp, character.sp));
       return hero;
     });
@@ -796,10 +884,14 @@ export class PveAutoBattleEngine {
         facing: isInfernoMode ? (pos.x >= 0 ? -1 : 1) : -1,
         hp: def.hp,
         maxHp: def.hp,
+        trailHp: def.hp,
+        pendingVisualDmg: 0,
         alive: true,
+        deathDelay: 0,
         deathElapsed: 0,
         pose: 'idle',
         poseTimer: 0,
+        poseDuration: 0,
         animTime: Math.random() * 2,
         attackTimer: isInfernoMode ? 0.55 + (idx % 6) * 0.18 : 0.6 + idx * 0.25,
         hitFlash: 0,
@@ -862,6 +954,14 @@ export class PveAutoBattleEngine {
       this.imgX = (w - this.imgW) * 0.5 + this.cameraPanX;
       this.imgY = 0;
     }
+    this.stageRect = getRoStageDrawRect(
+      this.imgX,
+      this.imgY,
+      this.imgW,
+      this.imgH,
+      this.camTrackX,
+      this.camTrackY
+    );
   }
 
   private cellToScreen(cx: number, cy: number): { x: number; y: number; scale: number } {
@@ -873,9 +973,9 @@ export class PveAutoBattleEngine {
     const botY = FIELD_CORNERS.bl.y + (FIELD_CORNERS.br.y - FIELD_CORNERS.bl.y) * u;
     const nx = topX + (botX - topX) * v;
     const ny = topY + (botY - topY) * v;
-    const sx = this.imgX + nx * this.imgW;
-    const sy = this.imgY + ny * this.imgH;
-    const scale = (this.imgW / 1360) * (0.88 + ny * 0.24);
+    const sx = this.stageRect.x + nx * this.stageRect.w;
+    const sy = this.stageRect.y + ny * this.stageRect.h;
+    const scale = (this.stageRect.w / 1760) * (0.86 + ny * 0.24);
     return { x: sx, y: sy, scale };
   }
 
@@ -889,11 +989,98 @@ export class PveAutoBattleEngine {
     }
     if (this.shakeIntensity > 0) this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 28);
 
-    // Update floating damage numbers (classic RO parabolic arc!)
+    // Gentle roBrowser-style camera tracking toward the active combat centroid
+    let sumX = 0;
+    let sumY = 0;
+    let count = 0;
+    for (const h of this.heroes) {
+      if (h.alive) {
+        sumX += h.x;
+        sumY += h.y;
+        count++;
+      }
+    }
+    for (const m of this.monsters) {
+      if (m.alive) {
+        sumX += m.x * 0.55;
+        sumY += m.y * 0.55;
+        count += 0.55;
+      }
+    }
+    if (count > 0) {
+      const targetCamX = clamp(-(sumX / count) * 2.4, -22, 22);
+      const targetCamY = clamp(-(sumY / count) * 1.4, -12, 12);
+      const lerp = Math.min(1, dt * 2.2);
+      this.camTrackX += (targetCamX - this.camTrackX) * lerp;
+      this.camTrackY += (targetCamY - this.camTrackY) * lerp;
+    }
+
+    // Trigger delayed impact flashes, hurt flinches, visual HP bar drops & impact SFX right on the exact RO strike frame!
+    for (let i = this.pendingHitFlashes.length - 1; i >= 0; i--) {
+      const pf = this.pendingHitFlashes[i];
+      pf.delay -= dt;
+      if (pf.delay <= 0) {
+        this.pendingHitFlashes.splice(i, 1);
+        if (pf.sfx === 'crit') {
+          roAudio.playCrit();
+        } else if (pf.sfx === 'sword') {
+          roAudio.playSwordSlash();
+        } else if (pf.sfx === 'slash') {
+          roAudio.playSlash(false);
+        } else if (pf.sfx === 'arrow') {
+          roAudio.playArrow();
+        } else if (pf.sfx === 'hitTaken') {
+          roAudio.playHitTaken();
+        }
+        if (pf.isCrit) {
+          this.shakeIntensity = Math.max(this.shakeIntensity, 4);
+        }
+        if (pf.mobUid) {
+          const m = this.monsters.find((mob) => mob.uid === pf.mobUid);
+          if (m) {
+            if (pf.visualDmg > 0) {
+              m.pendingVisualDmg = Math.max(0, m.pendingVisualDmg - pf.visualDmg);
+            }
+            m.hitFlash = 0.16;
+            if (m.alive) {
+              m.pose = 'hurt';
+              m.poseTimer = 0.22;
+              m.poseDuration = 0.22;
+            }
+            if (this.dustPuffs.length < 56) {
+              this.dustPuffs.push({
+                x: m.x + (Math.random() - 0.5) * 0.2,
+                y: m.y,
+                vx: -m.facing * (0.6 + Math.random() * 0.5),
+                vy: -(0.2 + Math.random() * 0.25),
+                elapsed: 0,
+                duration: 0.3,
+                size: pf.isCrit ? 9.5 : 6.2,
+                color: pf.isCrit ? 'rgba(254, 226, 140, 0.58)' : 'rgba(241, 245, 249, 0.42)',
+              });
+            }
+          }
+        } else if (pf.heroId) {
+          const hero = this.heroes.find((hh) => hh.char.id === pf.heroId);
+          if (hero && hero.alive) {
+            hero.hitFlash = 0.16;
+          }
+        }
+      }
+    }
+
+    // Update floating damage numbers (classic RO parabolic arc + live target sync before pop!)
     for (let i = this.dmgNumbers.length - 1; i >= 0; i--) {
       const f = this.dmgNumbers[i];
       if (f.delay > 0) {
         f.delay -= dt;
+        if (f.targetUid) {
+          const m = this.monsters.find((mob) => mob.uid === f.targetUid);
+          if (m) {
+            f.x = m.x + (f.style === 'callout' ? 0 : (Math.random() - 0.5) * 0.12);
+            f.y = m.y;
+          }
+        }
         continue;
       }
       f.elapsed += dt;
@@ -907,6 +1094,13 @@ export class PveAutoBattleEngine {
 
     for (let i = this.vfx.length - 1; i >= 0; i--) {
       const v = this.vfx[i];
+      if (v.targetUid) {
+        const m = this.monsters.find((mob) => mob.uid === v.targetUid);
+        if (m) {
+          v.x = m.x + (v.offsetX ?? 0);
+          v.y = m.y + (v.offsetY ?? 0);
+        }
+      }
       if (v.delay && v.delay > 0) {
         v.delay -= dt;
         continue;
@@ -917,14 +1111,87 @@ export class PveAutoBattleEngine {
 
     for (const gd of this.groundDrops) gd.elapsed += dt;
 
-    // Brief celebration pause after last monster dies so rising death spirit & drops finish visibly!
+    // Update footstep & impact dust puffs
+    for (let i = this.dustPuffs.length - 1; i >= 0; i--) {
+      const p = this.dustPuffs[i];
+      p.elapsed += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.elapsed >= p.duration) this.dustPuffs.splice(i, 1);
+    }
+
+    // Smoothly decay trailing HP bars & emit subtle footstep dust while walking
+    this.dustTick += dt;
+    const emitFootsteps = this.dustTick >= 0.22;
+    if (emitFootsteps) this.dustTick = 0;
+
+    for (const h of this.heroes) {
+      if (h.trailHp > h.hp) {
+        h.trailHp = Math.max(h.hp, h.trailHp - Math.max(h.maxHp * 0.45, (h.trailHp - h.hp) * 3.8) * dt);
+      } else {
+        h.trailHp = h.hp;
+      }
+      if (emitFootsteps && h.alive && h.pose === 'walk' && this.dustPuffs.length < 48) {
+        this.dustPuffs.push({
+          x: h.x - h.facing * 0.18 + (Math.random() - 0.5) * 0.16,
+          y: h.y + 0.08,
+          vx: -h.facing * (0.45 + Math.random() * 0.35),
+          vy: -(0.12 + Math.random() * 0.15),
+          elapsed: 0,
+          duration: 0.36,
+          size: 5.5 + Math.random() * 3,
+          color: MAPS_DB[this.mapId]?.isDungeon ? 'rgba(186, 198, 214, 0.38)' : 'rgba(225, 212, 178, 0.45)',
+        });
+      }
+    }
+
+    for (const m of this.monsters) {
+      const visualHp = Math.min(m.maxHp, m.hp + m.pendingVisualDmg);
+      if (m.trailHp > visualHp) {
+        m.trailHp = Math.max(visualHp, m.trailHp - Math.max(m.maxHp * 0.55, (m.trailHp - visualHp) * 4.4) * dt);
+      } else {
+        m.trailHp = visualHp;
+      }
+      if (emitFootsteps && m.alive && m.pose === 'walk' && this.dustPuffs.length < 48 && Math.random() < 0.55) {
+        this.dustPuffs.push({
+          x: m.x - m.facing * 0.15 + (Math.random() - 0.5) * 0.2,
+          y: m.y + 0.08,
+          vx: -m.facing * 0.35,
+          vy: -0.1,
+          elapsed: 0,
+          duration: 0.32,
+          size: 4.5 + Math.random() * 2.5,
+          color: MAPS_DB[this.mapId]?.isDungeon ? 'rgba(180, 192, 210, 0.3)' : 'rgba(218, 206, 170, 0.36)',
+        });
+      }
+    }
+
+    // Brief celebration pause after last monster dies so final attack swing, hit ring & rising spirit finish cleanly!
     if (this.pendingVictory) {
       for (const h of this.heroes) {
         h.animTime += dt;
-        if (h.alive) h.pose = 'idle';
+        if (h.poseTimer > 0) {
+          h.poseTimer = Math.max(0, h.poseTimer - dt);
+          if (h.poseTimer <= 0 && h.alive) h.pose = 'idle';
+        } else if (h.alive) {
+          h.pose = 'idle';
+        }
       }
       for (const m of this.monsters) {
-        if (!m.alive) m.deathElapsed += dt;
+        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
+        if (!m.alive) {
+          if (m.deathDelay > 0) {
+            m.deathDelay -= dt;
+            if (m.deathDelay <= 0) {
+              m.deathDelay = 0;
+              m.pose = 'dead';
+              m.deathElapsed = 0;
+              roAudio.playKO();
+            }
+          } else {
+            m.deathElapsed += dt;
+          }
+        }
       }
       this.victoryDelay -= dt;
       if (this.victoryDelay <= 0) {
@@ -1144,6 +1411,7 @@ export class PveAutoBattleEngine {
     if (
       skillId === 'ac_double' ||
       skillId === 'ac_shower' ||
+      skillId === 'ac_chargearrow' ||
       skillId === 'ba_musicalstrike' ||
       skillId === 'dc_throwarrow' ||
       skillId === 'sn_sharpshooting' ||
@@ -1501,6 +1769,7 @@ export class PveAutoBattleEngine {
       if (
         (skillId === 'ac_double' ||
           skillId === 'ac_shower' ||
+          skillId === 'ac_chargearrow' ||
           skillId === 'ba_musicalstrike' ||
           skillId === 'dc_throwarrow' ||
           skillId === 'sn_sharpshooting' ||
@@ -1550,6 +1819,7 @@ export class PveAutoBattleEngine {
       if (
         (id === 'ac_double' ||
           id === 'ac_shower' ||
+          id === 'ac_chargearrow' ||
           id === 'ba_musicalstrike' ||
           id === 'dc_throwarrow' ||
           id === 'sn_sharpshooting' ||
@@ -1566,14 +1836,20 @@ export class PveAutoBattleEngine {
       'ac_concentration',
       'mc_loud',
       'sm_endure',
+      'mg_sight',
+      'tf_hiding',
       'kn_twohandquicken',
       'cr_autoguard',
       'cr_reflectshield',
+      'cr_spearquicken',
       'sa_autospell',
+      'ht_detecting',
       'as_enchantpoison',
+      'as_cloaking',
       'bs_maximize',
       'mo_callspirits',
       'mo_steelbody',
+      'mo_explosion',
       // Transclass Self Buffs
       'lk_aurablade',
       'lk_parrying',
@@ -1596,12 +1872,14 @@ export class PveAutoBattleEngine {
 
     const PARTY_BUFF_IDS = new Set([
       'al_angelus',
+      'al_pneuma',
       'sa_flamelauncher',
       'sa_frostweapon',
       'sa_lightningloader',
       'sa_volcano',
       'sa_deluge',
       'sa_violentgale',
+      'sa_landprotector',
       'ba_whistle',
       'ba_assassincross',
       'ba_poembragi',
@@ -1612,11 +1890,16 @@ export class PveAutoBattleEngine {
       'bs_adrenaline',
       'bs_weaponperfect',
       'bs_overthrust',
+      'bs_repairweapon',
+      'am_cp_weapon',
+      'am_cp_armor',
+      'am_cp_shield',
       'pr_impositio',
       'pr_suffragium',
       'pr_kyrie',
       'pr_magnificat',
       'pr_gloria',
+      'pr_aspersio',
       // Transclass Party Buffs
       'pa_gospel',
       'pf_mindbreaker',
@@ -1666,8 +1949,8 @@ export class PveAutoBattleEngine {
         continue;
       }
 
-      if (skillId === 'nv_firstaid') {
-        if (h.hp / h.maxHp < 0.75) return { skillId: 'nv_firstaid', allyTargetId: h.char.id };
+      if (skillId === 'nv_firstaid' || skillId === 'tf_detoxify') {
+        if (h.hp / h.maxHp < 0.78) return { skillId, allyTargetId: h.char.id };
         continue;
       }
 
@@ -1831,6 +2114,7 @@ export class PveAutoBattleEngine {
     if (
       (skillId === 'ac_double' ||
         skillId === 'ac_shower' ||
+        skillId === 'ac_chargearrow' ||
         skillId === 'ba_musicalstrike' ||
         skillId === 'dc_throwarrow' ||
         skillId === 'sn_sharpshooting' ||
@@ -1988,8 +2272,225 @@ export class PveAutoBattleEngine {
       return;
     }
 
+    if (skillId === 'mg_sight') {
+      this.upsertHeroEffect(h, {
+        id: 'mg_sight',
+        skillId,
+        name: 'Sight (+10 HIT, +6% MATK)',
+        icon: getSkillIconUrl(skillId),
+        duration: 40,
+        persistAcrossBattles: true,
+        bonusHit: 10,
+        matkBonusPct: 6,
+      });
+      roAudio.playBuff();
+      this.vfx.push({ type: 'buffAura', variant: 'focus', x: h.x, y: h.y, color: '#fb923c', elapsed: 0, duration: 0.68 });
+      return;
+    }
+
+    if (skillId === 'tf_hiding') {
+      const dur = 25 + lv * 5;
+      const fleeB = 10 + lv * 3;
+      const pdB = Math.ceil(lv / 2);
+      this.upsertHeroEffect(h, {
+        id: 'tf_hiding',
+        skillId,
+        name: `Hiding Lv.${lv} (+${fleeB} FLEE)`,
+        icon: getSkillIconUrl(skillId),
+        duration: dur,
+        persistAcrossBattles: true,
+        bonusFlee: fleeB,
+        bonusPerfectDodge: pdB,
+      });
+      roAudio.playBuff();
+      this.vfx.push({ type: 'buffAura', variant: 'focus', x: h.x, y: h.y, color: '#94a3b8', elapsed: 0, duration: 0.68 });
+      return;
+    }
+
+    if (skillId === 'tf_detoxify') {
+      const healAmt = Math.max(20, Math.round(h.maxHp * 0.12));
+      h.hp = Math.min(h.maxHp, h.hp + healAmt);
+      roAudio.playHeal();
+      this.vfx.push({ type: 'healPillar', x: h.x, y: h.y, color: '#4ade80', elapsed: 0, duration: 0.55 });
+      this.spawnText(`+${healAmt}`, h.x, h.y, 'heal');
+      return;
+    }
+
+    if (skillId === 'al_pneuma') {
+      for (const a of this.heroes) {
+        if (!a.alive) continue;
+        this.upsertHeroEffect(a, {
+          id: 'al_pneuma',
+          skillId,
+          name: 'Pneuma (+10 DEF, +10 FLEE)',
+          icon: getSkillIconUrl(skillId),
+          duration: 30,
+          persistAcrossBattles: true,
+          bonusDef: 10,
+          bonusFlee: 10,
+        });
+        this.vfx.push({ type: 'buffAura', variant: 'angelus', x: a.x, y: a.y, color: '#bae6fd', elapsed: 0, duration: 0.7 });
+      }
+      roAudio.playBuff();
+      return;
+    }
+
     // ==================== 2ND-CLASS SELF & PARTY BUFF / HEAL SKILLS ====================
     const bsDurMult = (h.char.skills.bs_hiltbinding ?? 0) > 0 ? 1.1 : 1.0;
+
+    if (skillId === 'cr_spearquicken') {
+      const dur = 30 + lv * 27;
+      this.upsertHeroEffect(h, {
+        id: 'cr_spearquicken',
+        skillId,
+        name: `Spear Quicken Lv.${lv} (+30% ASPD, +10 CRIT)`,
+        icon: getSkillIconUrl(skillId),
+        duration: dur,
+        persistAcrossBattles: true,
+        aspdBonusPct: 30,
+        bonusCrit: 10,
+        bonusFlee: 10,
+      });
+      roAudio.playBuff();
+      this.vfx.push({ type: 'buffAura', variant: 'uproar', x: h.x, y: h.y, color: '#fef08a', elapsed: 0, duration: 0.72 });
+      return;
+    }
+
+    if (skillId === 'sa_landprotector') {
+      const dur = 120 + lv * 30;
+      const mdefB = 10 + lv * 4;
+      const hpPct = lv * 2;
+      for (const a of this.heroes) {
+        if (!a.alive) continue;
+        this.upsertHeroEffect(a, {
+          id: 'sa_landprotector',
+          skillId,
+          name: `Land Protector Lv.${lv} (+${mdefB} MDEF)`,
+          icon: getSkillIconUrl(skillId),
+          duration: dur,
+          persistAcrossBattles: true,
+          bonusMdef: mdefB,
+          bonusMaxHpPct: hpPct,
+        });
+        this.vfx.push({ type: 'buffAura', variant: 'angelus', x: a.x, y: a.y, color: '#67e8f9', elapsed: 0, duration: 0.72 });
+      }
+      roAudio.playBuff();
+      return;
+    }
+
+    if (skillId === 'ht_detecting') {
+      const dur = 45 + lv * 10;
+      this.upsertHeroEffect(h, {
+        id: 'ht_detecting',
+        skillId,
+        name: `Detect Lv.${lv} (+${8 + lv * 4} HIT, +${lv * 3} CRIT)`,
+        icon: getSkillIconUrl(skillId),
+        duration: dur,
+        persistAcrossBattles: true,
+        bonusHit: 8 + lv * 4,
+        bonusCrit: lv * 3,
+      });
+      roAudio.playBuff();
+      this.vfx.push({ type: 'buffAura', variant: 'focus', x: h.x, y: h.y, color: '#fde047', elapsed: 0, duration: 0.68 });
+      return;
+    }
+
+    if (skillId === 'as_cloaking') {
+      this.upsertHeroEffect(h, {
+        id: 'as_cloaking',
+        skillId,
+        name: `Cloaking Lv.${lv} (+${lv * 5} CRIT, +${lv * 4} FLEE)`,
+        icon: getSkillIconUrl(skillId),
+        duration: 35,
+        persistAcrossBattles: true,
+        bonusCrit: lv * 5,
+        bonusFlee: lv * 4,
+      });
+      roAudio.playBuff();
+      this.vfx.push({ type: 'buffAura', variant: 'focus', x: h.x, y: h.y, color: '#a855f7', elapsed: 0, duration: 0.68 });
+      return;
+    }
+
+    if (skillId === 'bs_repairweapon') {
+      const dur = Math.round(90 * bsDurMult);
+      for (const a of this.heroes) {
+        if (!a.alive) continue;
+        this.upsertHeroEffect(a, {
+          id: 'bs_repairweapon',
+          skillId,
+          name: 'Weapon Repair (+15 ATK Arma)',
+          icon: getSkillIconUrl(skillId),
+          duration: dur,
+          persistAcrossBattles: true,
+          bonusWeaponAtk: 15,
+        });
+        this.vfx.push({ type: 'buffAura', variant: 'uproar', x: a.x, y: a.y, color: '#fbbf24', elapsed: 0, duration: 0.68 });
+      }
+      roAudio.playBuff();
+      return;
+    }
+
+    if (skillId === 'am_cp_weapon' || skillId === 'am_cp_armor' || skillId === 'am_cp_shield') {
+      const dur = 120;
+      for (const a of this.heroes) {
+        if (!a.alive) continue;
+        this.upsertHeroEffect(a, {
+          id: skillId,
+          skillId,
+          name:
+            skillId === 'am_cp_weapon'
+              ? `CP Weapon Lv.${lv} (+${5 + lv * 3} ATK)`
+              : skillId === 'am_cp_armor'
+                ? `CP Armor Lv.${lv} (+${lv * 3} DEF)`
+                : `CP Shield Lv.${lv} (+${lv * 2}% HP)`,
+          icon: getSkillIconUrl(skillId),
+          duration: dur,
+          persistAcrossBattles: true,
+          ...(skillId === 'am_cp_weapon' ? { bonusWeaponAtk: 5 + lv * 3 } : {}),
+          ...(skillId === 'am_cp_armor' ? { bonusDef: lv * 3, bonusMdef: lv * 2 } : {}),
+          ...(skillId === 'am_cp_shield' ? { bonusDef: lv * 2, bonusMaxHpPct: lv * 2 } : {}),
+        });
+        this.vfx.push({ type: 'buffAura', variant: 'angelus', x: a.x, y: a.y, color: '#4ade80', elapsed: 0, duration: 0.68 });
+      }
+      roAudio.playBuff();
+      return;
+    }
+
+    if (skillId === 'pr_aspersio') {
+      const dur = 60 + lv * 30;
+      for (const a of this.heroes) {
+        if (!a.alive) continue;
+        this.upsertHeroEffect(a, {
+          id: 'pr_aspersio',
+          skillId,
+          name: `Aspersio Lv.${lv} (Sagrado +${6 + lv * 2}% ATK)`,
+          icon: getSkillIconUrl(skillId),
+          duration: dur,
+          persistAcrossBattles: true,
+          elementEndow: 'holy',
+          atkBonusPct: 6 + lv * 2,
+        });
+        this.vfx.push({ type: 'buffAura', variant: 'blessing', x: a.x, y: a.y, color: '#fef9c3', elapsed: 0, duration: 0.72 });
+      }
+      roAudio.playHolyLight();
+      return;
+    }
+
+    if (skillId === 'mo_explosion') {
+      this.upsertHeroEffect(h, {
+        id: 'mo_explosion',
+        skillId,
+        name: `Fury Lv.${lv} (+${10 + lv * 4} CRIT, +${lv * 4}% ATK)`,
+        icon: getSkillIconUrl(skillId),
+        duration: 60,
+        persistAcrossBattles: true,
+        bonusCrit: 10 + lv * 4,
+        atkBonusPct: lv * 4,
+      });
+      roAudio.playBuff();
+      this.vfx.push({ type: 'buffAura', variant: 'uproar', x: h.x, y: h.y, color: '#f97316', elapsed: 0, duration: 0.75 });
+      return;
+    }
 
     if (skillId === 'kn_twohandquicken') {
       const dur = 30 + lv * 27;
@@ -2385,7 +2886,7 @@ export class PveAutoBattleEngine {
           persistAcrossBattles: true,
           kyrieShieldPct: pct,
         });
-        this.vfx.push({ type: 'buffAura', variant: 'angelus', x: ally.x, y: ally.y, color: '#bae6fd', elapsed: 0, duration: 0.78 });
+        this.vfx.push({ type: 'buffAura', variant: 'angelus', strName: 'kyrie', x: ally.x, y: ally.y, color: '#bae6fd', elapsed: 0, duration: 0.78 });
       }
       roAudio.playAngelus();
       return;
@@ -2404,7 +2905,7 @@ export class PveAutoBattleEngine {
           persistAcrossBattles: true,
           magnificat: true,
         });
-        this.vfx.push({ type: 'buffAura', variant: 'blessing', x: ally.x, y: ally.y, color: '#e0f2fe', elapsed: 0, duration: 0.8 });
+        this.vfx.push({ type: 'buffAura', variant: 'blessing', strName: 'magnificat', x: ally.x, y: ally.y, color: '#e0f2fe', elapsed: 0, duration: 0.8 });
       }
       roAudio.playAngelus();
       return;
@@ -2423,7 +2924,7 @@ export class PveAutoBattleEngine {
           persistAcrossBattles: true,
           bonusLuk: 30,
         });
-        this.vfx.push({ type: 'buffAura', variant: 'blessing', x: ally.x, y: ally.y, color: '#fef9c3', elapsed: 0, duration: 0.78 });
+        this.vfx.push({ type: 'buffAura', variant: 'blessing', strName: 'gloria', x: ally.x, y: ally.y, color: '#fef9c3', elapsed: 0, duration: 0.78 });
       }
       roAudio.playBlessing();
       return;
@@ -2550,13 +3051,18 @@ export class PveAutoBattleEngine {
 
       const boltVisualCount = Math.max(1, Math.min(8, lv));
       for (let bi = 0; bi < boltVisualCount; bi++) {
+        const ox = (Math.random() - 0.5) * 0.65;
+        const oy = (Math.random() - 0.5) * 0.3;
         this.vfx.push({
           type: vfxType,
-          x: target.x + (Math.random() - 0.5) * 0.75,
-          y: target.y + (Math.random() - 0.5) * 0.35,
+          x: target.x + ox,
+          y: target.y + oy,
+          targetUid: target.uid,
+          offsetX: ox,
+          offsetY: oy,
           color,
           elapsed: 0,
-          duration: el === 'wind' ? 0.34 : 0.42,
+          duration: el === 'wind' ? 0.36 : 0.42,
           delay: bi * 0.055,
           seed: bi * 1.93 + Math.random() * 6,
         });
@@ -2564,7 +3070,9 @@ export class PveAutoBattleEngine {
 
       const perHit = calculatePlayerMagicDamage(h.derived, target.def, 1.0, el);
       const total = perHit * lv;
-      this.applyDamageToMonster(h, target, total, 'skill', 0.14);
+      // Impact matches bolt touchdown: fire/cold lands at 0.34*0.42=0.143s, lightning strikes at 0.06s
+      const boltImpactDelay = el === 'wind' ? 0.06 : 0.14;
+      this.applyDamageToMonster(h, target, total, 'skill', boltImpactDelay);
 
       // Professor Double Casting: chance to cast a second full Elemental Bolt immediately!
       if (
@@ -2574,19 +3082,24 @@ export class PveAutoBattleEngine {
       ) {
         this.spawnText('Double Cast !!', h.x, h.y, 'callout', 0.18);
         for (let bi = 0; bi < Math.min(5, boltVisualCount); bi++) {
+          const ox = (Math.random() - 0.5) * 0.75;
+          const oy = (Math.random() - 0.5) * 0.35;
           this.vfx.push({
             type: vfxType,
-            x: target.x + (Math.random() - 0.5) * 0.85,
-            y: target.y + (Math.random() - 0.5) * 0.4,
+            x: target.x + ox,
+            y: target.y + oy,
+            targetUid: target.uid,
+            offsetX: ox,
+            offsetY: oy,
             color,
             elapsed: 0,
-            duration: 0.36,
+            duration: el === 'wind' ? 0.34 : 0.38,
             delay: 0.24 + bi * 0.05,
             seed: bi * 2.71 + Math.random() * 6,
           });
         }
         const total2 = calculatePlayerMagicDamage(h.derived, target.def, 1.0, el) * lv;
-        this.applyDamageToMonster(h, target, total2, 'skill', 0.34);
+        this.applyDamageToMonster(h, target, total2, 'skill', 0.24 + boltImpactDelay);
       }
       return;
     }
@@ -2601,6 +3114,7 @@ export class PveAutoBattleEngine {
           startY: h.y,
           x: target.x,
           y: target.y,
+          targetUid: target.uid,
           color: '#e9d5ff',
           elapsed: 0,
           duration: 0.44,
@@ -2609,7 +3123,7 @@ export class PveAutoBattleEngine {
         });
       }
       const dmg = calculatePlayerMagicDamage(h.derived, target.def, 1.0, 'ghost') * hits;
-      this.applyDamageToMonster(h, target, dmg, 'skill', 0.22);
+      this.applyDamageToMonster(h, target, dmg, 'skill', 0.24);
       return;
     }
 
@@ -2620,6 +3134,7 @@ export class PveAutoBattleEngine {
         type: 'holyLight',
         x: target.x,
         y: target.y,
+        targetUid: target.uid,
         color: '#fef08a',
         elapsed: 0,
         duration: 0.58,
@@ -2640,6 +3155,7 @@ export class PveAutoBattleEngine {
           startY: h.y,
           x: target.x,
           y: target.y,
+          targetUid: target.uid,
           color: '#f97316',
           radius: 3.3,
           elapsed: 0,
@@ -2651,6 +3167,7 @@ export class PveAutoBattleEngine {
           type: 'napalmBeat',
           x: target.x,
           y: target.y,
+          targetUid: target.uid,
           color: '#c084fc',
           radius: 3.1,
           elapsed: 0,
@@ -2739,16 +3256,19 @@ export class PveAutoBattleEngine {
     // Physical Offensive Skills
     if (skillId === 'sm_bash') {
       roAudio.playSlash(true);
-      const mult = (100 + lv * 30) / 100;
+      const hasFatal = (h.char.skills.sm_fatalblow ?? 0) > 0;
+      const mult = (100 + lv * 30 + (hasFatal ? 10 : 0)) / 100;
       const el: RoElement = h.buffs.fireEndowTimer > 0 ? 'fire' : 'neutral';
       const res = calculatePlayerPhysicalDamage(h.derived, target.def, mult, el, lv * 5, 0, target.provokeDefCut, false);
       this.vfx.push({
         type: 'bashSlash',
+        strName: 'bowling',
         x: target.x,
         y: target.y,
+        targetUid: target.uid,
         color: el === 'fire' ? '#fb923c' : '#fde047',
         elapsed: 0,
-        duration: 0.38,
+        duration: 0.42,
         seed: h.facing,
       });
       if (res.isMiss) {
@@ -2757,8 +3277,83 @@ export class PveAutoBattleEngine {
       } else {
         this.shakeIntensity = Math.max(this.shakeIntensity, 2.5);
         this.applyDamageToMonster(h, target, res.damage, 'skill', 0);
-        if (lv >= 6 && Math.random() < (lv - 5) * 0.05) target.stunTimer = 2.5;
+        const stunChance = (lv >= 6 ? (lv - 5) * 0.05 : 0) + (hasFatal ? 0.15 : 0);
+        if (stunChance > 0 && !target.def.behavior.includes('MVP Boss') && Math.random() < stunChance) {
+          target.stunTimer = Math.max(target.stunTimer, 2.5);
+        }
       }
+      return;
+    }
+
+    if (skillId === 'ac_chargearrow') {
+      const arrowRes = this.tryConsumeArrow(h);
+      if (!arrowRes.ok) return;
+      const el = this.getHeroAtkElement(h, arrowRes.element);
+      roAudio.playArrow();
+      this.vfx.push({
+        type: 'arrow',
+        startX: h.x,
+        startY: h.y,
+        x: target.x,
+        y: target.y,
+        targetUid: target.uid,
+        color: '#fef08a',
+        elapsed: 0,
+        duration: 0.2,
+      });
+      const res = this.calcHeroPhys(h, target, 1.6, el, 20);
+      if (res.isMiss) {
+        h.misses += 1;
+        this.spawnText('Miss', target.x, target.y, 'miss');
+      } else {
+        this.applyDamageToMonster(h, target, res.damage, 'skill', 0.1);
+        target.attackTimer += 0.9;
+        if (!target.def.behavior.includes('MVP Boss')) {
+          target.stunTimer = Math.max(target.stunTimer, 0.8);
+        }
+      }
+      return;
+    }
+
+    if (skillId === 'mg_firewall') {
+      roAudio.playFireBall();
+      this.vfx.push({ type: 'firePillar', x: target.x, y: target.y, color: '#f97316', radius: 3.4, elapsed: 0, duration: 0.8 });
+      const hits = Math.min(6, 2 + Math.floor(lv / 2));
+      for (const m of this.monsters) {
+        if (m.alive && dist(m.x, m.y, target.x, target.y) <= 3.6) {
+          const perHit = calculatePlayerMagicDamage(h.derived, m.def, 0.55, 'fire');
+          for (let i = 0; i < hits; i++) {
+            this.applyDamageToMonster(h, m, perHit, 'skill', 0.08 + i * 0.1);
+          }
+          m.attackTimer += 0.65;
+        }
+      }
+      return;
+    }
+
+    if (skillId === 'tf_sprinklesand' || skillId === 'tf_throwstone') {
+      roAudio.playSlash(false);
+      const isSand = skillId === 'tf_sprinklesand';
+      const res = this.calcHeroPhys(h, target, isSand ? 1.3 : 1.15, isSand ? 'earth' : 'neutral', 15);
+      this.vfx.push({ type: 'hitRing', x: target.x, y: target.y, color: isSand ? '#d97706' : '#cbd5e1', elapsed: 0, duration: 0.36 });
+      if (res.isMiss) {
+        h.misses += 1;
+        this.spawnText('Miss', target.x, target.y, 'miss');
+      } else {
+        this.applyDamageToMonster(h, target, res.damage, 'skill', 0);
+        if (!target.def.behavior.includes('MVP Boss') && Math.random() < (isSand ? 0.25 : 0.15)) {
+          target.stunTimer = Math.max(target.stunTimer, 2.0);
+        }
+      }
+      return;
+    }
+
+    if (skillId === 'al_decagi') {
+      roAudio.playProvoke();
+      this.vfx.push({ type: 'provoke', x: target.x, y: target.y, color: '#a855f7', elapsed: 0, duration: 0.55 });
+      target.provokeDefCut = Math.max(target.provokeDefCut, (10 + lv) / 100);
+      target.attackTimer += 0.8 + lv * 0.12;
+      this.spawnText('AGI - / SLOW', target.x, target.y, 'poison');
       return;
     }
 
@@ -2817,11 +3412,12 @@ export class PveAutoBattleEngine {
         type: 'arrow',
         x: target.x,
         y: target.y,
+        targetUid: target.uid,
         startX: h.x,
         startY: h.y,
         color: arrowColor,
         elapsed: 0,
-        duration: 0.2,
+        duration: 0.18,
         delay: 0,
         seed: -1,
       });
@@ -2829,11 +3425,12 @@ export class PveAutoBattleEngine {
         type: 'arrow',
         x: target.x,
         y: target.y,
+        targetUid: target.uid,
         startX: h.x,
         startY: h.y,
         color: arrowColor,
         elapsed: 0,
-        duration: 0.2,
+        duration: 0.18,
         delay: 0.08,
         seed: 1,
       });
@@ -2842,8 +3439,8 @@ export class PveAutoBattleEngine {
         h.misses += 1;
         this.spawnText('Miss', target.x, target.y, 'miss');
       } else {
-        this.applyDamageToMonster(h, target, Math.max(1, Math.round(res.damage / 2)), 'skill', 0.1);
-        this.applyDamageToMonster(h, target, Math.max(1, Math.round(res.damage / 2)), 'skill', 0.18);
+        this.applyDamageToMonster(h, target, Math.max(1, Math.round(res.damage / 2)), 'skill', 0.16);
+        this.applyDamageToMonster(h, target, Math.max(1, Math.round(res.damage / 2)), 'skill', 0.24);
       }
       return;
     }
@@ -2967,7 +3564,7 @@ export class PveAutoBattleEngine {
       const hits = target.def.size === 'Large' ? 3 : target.def.size === 'Medium' ? 2 : 1;
       const mult = (100 + lv * 10) / 100;
       const res = this.calcHeroPhys(h, target, mult, atkEl, lv * 5);
-      this.vfx.push({ type: 'bashSlash', x: target.x, y: target.y, color: '#fde047', elapsed: 0, duration: 0.42, seed: h.facing });
+      this.vfx.push({ type: 'bashSlash', strName: 'pierce', x: target.x, y: target.y, targetUid: target.uid, color: '#fde047', elapsed: 0, duration: 0.45, seed: h.facing });
       if (res.isMiss) {
         h.misses += 1;
         this.spawnText('Miss', target.x, target.y, 'miss');
@@ -2983,7 +3580,7 @@ export class PveAutoBattleEngine {
     if (skillId === 'kn_brandishspear') {
       roAudio.playMagnumBreak();
       this.shakeIntensity = Math.max(this.shakeIntensity, 5.5);
-      this.vfx.push({ type: 'cartRevolution', x: target.x, y: target.y, color: '#fef08a', radius: 3.8, elapsed: 0, duration: 0.56, seed: h.facing });
+      this.vfx.push({ type: 'bashSlash', strName: 'brandish', x: target.x, y: target.y, targetUid: target.uid, color: '#fef08a', radius: 3.8, elapsed: 0, duration: 0.56, seed: h.facing });
       const mult = (160 + lv * 42) / 100;
       for (const m of this.monsters) {
         if (m.alive && dist(m.x, m.y, target.x, target.y) <= 3.9) {
@@ -2998,7 +3595,7 @@ export class PveAutoBattleEngine {
       roAudio.playCrit();
       const mult = (120 + lv * 20) / 100;
       const res = this.calcHeroPhys(h, target, mult, atkEl, 999, 0, true, true, true);
-      this.vfx.push({ type: 'bashSlash', x: target.x, y: target.y, color: '#ffffff', elapsed: 0, duration: 0.36, seed: -h.facing });
+      this.vfx.push({ type: 'bashSlash', strName: 'bowling', x: target.x, y: target.y, targetUid: target.uid, color: '#ffffff', elapsed: 0, duration: 0.36, seed: -h.facing });
       this.applyDamageToMonster(h, target, res.damage, 'crit', 0);
       return;
     }
@@ -3006,7 +3603,7 @@ export class PveAutoBattleEngine {
     if (skillId === 'kn_bowlingbash') {
       roAudio.playMagnumBreak();
       this.shakeIntensity = Math.max(this.shakeIntensity, 6.5);
-      this.vfx.push({ type: 'magnumBreak', x: target.x, y: target.y, color: '#fbbf24', radius: 3.5, elapsed: 0, duration: 0.65, seed: Math.random() * 6 });
+      this.vfx.push({ type: 'bashSlash', strName: 'bowling', x: target.x, y: target.y, targetUid: target.uid, color: '#fbbf24', radius: 3.5, elapsed: 0, duration: 0.62, seed: Math.random() * 6 });
       const mult = (100 + lv * 40) / 100;
       for (const m of this.monsters) {
         if (m.alive && dist(m.x, m.y, target.x, target.y) <= 3.6) {
@@ -3388,18 +3985,17 @@ export class PveAutoBattleEngine {
       this.shakeIntensity = Math.max(this.shakeIntensity, 5.5);
       const mult = (300 + lv * 50) / 100;
       const res = this.calcHeroPhys(h, target, mult, atkEl, 25);
-      for (let i = 0; i < 4; i++) {
-        this.vfx.push({
-          type: 'bashSlash',
-          x: target.x + (Math.random() - 0.5) * 0.4,
-          y: target.y + (Math.random() - 0.5) * 0.3,
-          color: '#e0f2fe',
-          elapsed: 0,
-          duration: 0.28,
-          delay: i * 0.06,
-          seed: i % 2 === 0 ? 1 : -1,
-        });
-      }
+      this.vfx.push({
+        type: 'bashSlash',
+        strName: 'sonicblow',
+        x: target.x,
+        y: target.y,
+        targetUid: target.uid,
+        color: '#e0f2fe',
+        elapsed: 0,
+        duration: 0.52,
+        seed: h.facing,
+      });
       if (res.isMiss) {
         h.misses += 1;
         this.spawnText('Miss', target.x, target.y, 'miss');
@@ -3689,6 +4285,137 @@ export class PveAutoBattleEngine {
       this.vfx.push({ type: 'asuraBlast', x: target.x, y: target.y, color: '#f97316', radius: 4.5, elapsed: 0, duration: 0.95 });
       this.spawnText('ASURA STRIKE !!', h.x, h.y, 'callout');
       this.applyDamageToMonster(h, target, asuraDmg, 'crit', 0.08);
+      return;
+    }
+
+    // Additional Classic 2nd-Class Offensive & Trap Skills
+    if (skillId === 'kn_spearboomerang') {
+      roAudio.playSlash(true);
+      const mult = (100 + lv * 50) / 100;
+      this.vfx.push({ type: 'arrow', startX: h.x, startY: h.y, x: target.x, y: target.y, color: '#e2e8f0', elapsed: 0, duration: 0.24 });
+      const res = this.calcHeroPhys(h, target, mult, atkEl, 20);
+      if (res.isMiss) {
+        h.misses += 1;
+        this.spawnText('Miss', target.x, target.y, 'miss');
+      } else {
+        this.applyDamageToMonster(h, target, res.damage, 'skill', 0.12);
+      }
+      return;
+    }
+
+    if (skillId === 'wz_quagmire') {
+      roAudio.playMagnumBreak();
+      this.vfx.push({ type: 'heavenDrive', x: target.x, y: target.y, color: '#4d7c0f', radius: 4.5, elapsed: 0, duration: 0.85 });
+      const cut = (10 + lv * 4) / 100;
+      for (const m of this.monsters) {
+        if (!m.alive) continue;
+        m.provokeDefCut = Math.max(m.provokeDefCut, cut);
+        m.attackTimer += 0.9 + lv * 0.15;
+        this.spawnText('Quagmire!', m.x, m.y, 'poison');
+      }
+      return;
+    }
+
+    if (skillId === 'ht_skidtrap') {
+      roAudio.playSteal();
+      const mult = (110 + lv * 25) / 100;
+      const res = this.calcHeroPhys(h, target, mult, 'neutral', 25);
+      this.vfx.push({ type: 'hitRing', x: target.x, y: target.y, color: '#fbbf24', elapsed: 0, duration: 0.4 });
+      if (!res.isMiss) this.applyDamageToMonster(h, target, res.damage, 'skill', 0.06);
+      target.attackTimer += 0.85 + lv * 0.12;
+      return;
+    }
+
+    if (skillId === 'ht_freezingtrap') {
+      roAudio.playIce();
+      const dex = h.char.baseStats.dex + h.derived.jobBonuses.dex;
+      const intStat = h.char.baseStats.int + h.derived.jobBonuses.int;
+      const baseTrap = lv * (55 + Math.floor(dex / 2)) * (1 + intStat / 100);
+      this.vfx.push({ type: 'stormGust', x: target.x, y: target.y, color: '#7dd3fc', radius: 3.6, elapsed: 0, duration: 0.72 });
+      for (const m of this.monsters) {
+        if (m.alive && dist(m.x, m.y, target.x, target.y) <= 3.8) {
+          const elMult = getPreRenewalElementMult('water', m.def.element, m.def.elementLevel);
+          const dmg = Math.max(1, Math.round(baseTrap * Math.max(0.25, elMult)));
+          this.applyDamageToMonster(h, m, dmg, 'skill', 0.08);
+          if (!m.def.behavior.includes('MVP Boss') && Math.random() * 100 < 35 + lv * 10) {
+            m.stunTimer = Math.max(m.stunTimer, 2.6);
+            this.spawnText('Frozen!', m.x, m.y, 'callout');
+          }
+        }
+      }
+      return;
+    }
+
+    if (skillId === 'ht_shockwave') {
+      roAudio.playThunder();
+      const dex = h.char.baseStats.dex + h.derived.jobBonuses.dex;
+      const intStat = h.char.baseStats.int + h.derived.jobBonuses.int;
+      const dmg = Math.max(40, Math.round(lv * (65 + dex * 0.8) * (1 + intStat / 100)));
+      this.vfx.push({ type: 'napalmBeat', x: target.x, y: target.y, color: '#38bdf8', radius: 2.2, elapsed: 0, duration: 0.5 });
+      this.applyDamageToMonster(h, target, dmg, 'skill', 0.08);
+      h.sp = Math.min(h.maxSp, h.sp + 10 + lv * 6);
+      this.spawnText(`+${10 + lv * 6} SP`, h.x, h.y, 'heal');
+      return;
+    }
+
+    if (skillId === 'ht_sandman') {
+      roAudio.playSteal();
+      this.vfx.push({ type: 'magnumBreak', x: target.x, y: target.y, color: '#d97706', radius: 3.8, elapsed: 0, duration: 0.65 });
+      const chance = 40 + lv * 10;
+      const dur = 2.0 + lv * 0.4;
+      for (const m of this.monsters) {
+        if (!m.alive || m.def.behavior.includes('MVP Boss')) continue;
+        if (dist(m.x, m.y, target.x, target.y) <= 4.0 && Math.random() * 100 < chance) {
+          m.stunTimer = Math.max(m.stunTimer, dur);
+          this.spawnText('Sleep!', m.x, m.y, 'callout');
+        }
+      }
+      return;
+    }
+
+    if (skillId === 'rg_stripshield') {
+      roAudio.playSteal();
+      const mult = (130 + lv * 20) / 100;
+      const res = this.calcHeroPhys(h, target, mult, atkEl, 20);
+      this.vfx.push({ type: 'provoke', x: target.x, y: target.y, color: '#fbbf24', elapsed: 0, duration: 0.5 });
+      if (!res.isMiss) this.applyDamageToMonster(h, target, res.damage, 'skill', 0);
+      target.provokeDefCut = Math.max(target.provokeDefCut, 0.25);
+      this.spawnText('DEF -25%', target.x, target.y, 'poison', 0.1);
+      return;
+    }
+
+    if (skillId === 'mo_chaincombo') {
+      roAudio.playSlash(true);
+      const mult = (150 + lv * 50) / 100;
+      const res = this.calcHeroPhys(h, target, mult, atkEl, 20);
+      if (res.isMiss) {
+        h.misses += 1;
+        this.spawnText('Miss', target.x, target.y, 'miss');
+      } else {
+        const hitDmg = Math.max(1, Math.round(res.damage / 4));
+        for (let i = 0; i < 4; i++) {
+          this.vfx.push({ type: 'bashSlash', x: target.x, y: target.y, color: '#38bdf8', elapsed: 0, duration: 0.26, delay: i * 0.06, seed: i % 2 === 0 ? 1 : -1 });
+          this.applyDamageToMonster(h, target, hitDmg, 'skill', i * 0.06);
+        }
+      }
+      return;
+    }
+
+    if (skillId === 'mo_combofinish') {
+      roAudio.playCrit();
+      this.shakeIntensity = Math.max(this.shakeIntensity, 5.2);
+      const mult = (240 + lv * 60) / 100;
+      const res = this.calcHeroPhys(h, target, mult, atkEl, 30);
+      this.vfx.push({ type: 'asuraBlast', x: target.x, y: target.y, color: '#fb923c', radius: 2.2, elapsed: 0, duration: 0.5 });
+      if (res.isMiss) {
+        h.misses += 1;
+        this.spawnText('Miss', target.x, target.y, 'miss');
+      } else {
+        this.applyDamageToMonster(h, target, res.damage, 'skill', 0.05);
+        if (!target.def.behavior.includes('MVP Boss') && Math.random() < 0.35) {
+          target.stunTimer = Math.max(target.stunTimer, 2.2);
+        }
+      }
       return;
     }
 
@@ -4624,7 +5351,7 @@ export class PveAutoBattleEngine {
     }
 
     h.attackTimer = h.derived.attackInterval;
-    const dur = Math.min(0.32, Math.max(0.2, h.derived.attackInterval * 0.72));
+    const dur = Math.min(0.38, Math.max(0.22, h.derived.attackInterval * 0.74));
     h.pose = 'attack';
     h.poseTimer = dur;
     h.poseDuration = dur;
@@ -4632,22 +5359,44 @@ export class PveAutoBattleEngine {
     const el: RoElement = this.getHeroAtkElement(h, arrowElement);
     const res = this.calcHeroPhys(h, target, 1.0, el, 0, 0, false, true);
 
+    // Sync exact hit VFX, damage pop, target flinch & SFX to the real Gravity RO .ACT strike frame!
+    const strikeFrac = getRoHeroAttackHitFraction(h.char.job, h.char.gender, h.derived.weaponType);
+    const meleeStrikeDelay = dur * Math.min(0.78, strikeFrac + 0.015);
+    const arrowLaunchDelay = dur * Math.min(0.46, strikeFrac);
+    const basicHitDelay = h.derived.weaponType === 'bow' ? arrowLaunchDelay + 0.14 : meleeStrikeDelay;
+    const hitSfx: 'crit' | 'sword' | 'slash' | undefined =
+      h.derived.weaponType === 'bow'
+        ? undefined
+        : res.isCrit
+          ? 'crit'
+          : h.derived.weaponType === 'sword' || h.derived.weaponType === 'axe'
+            ? 'sword'
+            : 'slash';
+
     if (h.derived.weaponType === 'bow') {
-      roAudio.playArrow();
       const arrowColor =
         el === 'fire' ? '#f97316' : el === 'holy' ? '#fef08a' : '#f8fafc';
-      this.vfx.push({ type: 'arrow', x: target.x, y: target.y, startX: h.x, startY: h.y, color: arrowColor, elapsed: 0, duration: 0.18 });
-    } else if (res.isCrit) {
-      roAudio.playCrit();
-    } else if (h.derived.weaponType === 'sword' || h.derived.weaponType === 'axe') {
-      roAudio.playSwordSlash();
-    } else {
-      roAudio.playSlash(false);
+      this.vfx.push({
+        type: 'arrow',
+        x: target.x,
+        y: target.y,
+        targetUid: target.uid,
+        startX: h.x,
+        startY: h.y,
+        color: arrowColor,
+        elapsed: 0,
+        duration: 0.15,
+        delay: arrowLaunchDelay,
+      });
+      this.pendingHitFlashes.push({ delay: arrowLaunchDelay, isCrit: false, visualDmg: 0, sfx: 'arrow' });
     }
 
     if (res.isMiss) {
       h.misses += 1;
-      this.spawnText('Miss', target.x, target.y, 'miss');
+      if (hitSfx) {
+        this.pendingHitFlashes.push({ delay: basicHitDelay, isCrit: false, visualDmg: 0, sfx: hitSfx });
+      }
+      this.spawnText('Miss', target.x, target.y, 'miss', basicHitDelay, target.uid);
       return;
     }
 
@@ -4668,14 +5417,14 @@ export class PveAutoBattleEngine {
       const tripleTotal = Math.round(res.damage * ((100 + tripleLv * 20) / 100));
       const per = Math.max(1, Math.round(tripleTotal / 3));
       this.spawnText('Trifecta!', h.x, h.y, 'callout');
-      this.applyDamageToMonster(h, target, per, 'skill', 0);
-      this.applyDamageToMonster(h, target, per, 'skill', 0.08);
-      this.applyDamageToMonster(h, target, per, 'skill', 0.16);
+      this.applyDamageToMonster(h, target, per, 'skill', basicHitDelay, hitSfx);
+      this.applyDamageToMonster(h, target, per, 'skill', basicHitDelay + 0.08);
+      this.applyDamageToMonster(h, target, per, 'skill', basicHitDelay + 0.16);
     } else if (isDouble) {
-      this.applyDamageToMonster(h, target, res.damage, 'skill', 0);
-      this.applyDamageToMonster(h, target, res.damage, 'skill', 0.09);
+      this.applyDamageToMonster(h, target, res.damage, 'skill', basicHitDelay, hitSfx);
+      this.applyDamageToMonster(h, target, res.damage, 'skill', basicHitDelay + 0.09);
     } else {
-      this.applyDamageToMonster(h, target, res.damage, res.isCrit ? 'crit' : 'normal', 0);
+      this.applyDamageToMonster(h, target, res.damage, res.isCrit ? 'crit' : 'normal', basicHitDelay, hitSfx);
     }
 
     // Assassin Enchant Poison proc
@@ -4757,7 +5506,8 @@ export class PveAutoBattleEngine {
     mob: BattleMonster,
     dmg: number,
     style: 'normal' | 'skill' | 'crit' | 'poison',
-    delay: number
+    delay: number,
+    sfx?: 'crit' | 'sword' | 'slash'
   ): void {
     if (!mob.alive) return;
 
@@ -4790,9 +5540,36 @@ export class PveAutoBattleEngine {
 
     const actual = Math.min(mob.hp, Math.max(1, finalDmg));
     mob.hp -= actual;
-    mob.hitFlash = 0.16;
-    mob.pose = 'hurt';
-    mob.poseTimer = 0.22;
+    if (delay > 0.02) {
+      mob.pendingVisualDmg += actual;
+      this.pendingHitFlashes.push({
+        mobUid: mob.uid,
+        delay,
+        isCrit: style === 'crit',
+        visualDmg: actual,
+        sfx,
+      });
+    } else {
+      if (sfx === 'crit') roAudio.playCrit();
+      else if (sfx === 'sword') roAudio.playSwordSlash();
+      else if (sfx === 'slash') roAudio.playSlash(false);
+      mob.hitFlash = 0.16;
+      mob.pose = 'hurt';
+      mob.poseTimer = 0.22;
+      mob.poseDuration = 0.22;
+      if (this.dustPuffs.length < 56) {
+        this.dustPuffs.push({
+          x: mob.x + (Math.random() - 0.5) * 0.2,
+          y: mob.y,
+          vx: -mob.facing * (0.6 + Math.random() * 0.5),
+          vy: -(0.2 + Math.random() * 0.25),
+          elapsed: 0,
+          duration: 0.3,
+          size: style === 'crit' ? 9.5 : 6.2,
+          color: style === 'crit' ? 'rgba(254, 226, 140, 0.58)' : 'rgba(241, 245, 249, 0.42)',
+        });
+      }
+    }
 
     if (attacker) {
       attacker.damageDealt += actual;
@@ -4847,11 +5624,11 @@ export class PveAutoBattleEngine {
         }
       }
     }
-    if (style === 'crit') {
+    if (style === 'crit' && delay <= 0.02) {
       this.shakeIntensity = Math.max(this.shakeIntensity, 4);
     }
 
-    this.spawnText(`${finalDmg}`, mob.x, mob.y, style, delay);
+    this.spawnText(`${finalDmg}`, mob.x, mob.y, style, delay, mob.uid);
 
     // Classic RO expanding white impact aura ring + glowing light orbs!
     if (style !== 'poison') {
@@ -4859,6 +5636,7 @@ export class PveAutoBattleEngine {
         type: 'hitRing',
         x: mob.x,
         y: mob.y,
+        targetUid: mob.uid,
         color: style === 'crit' ? '#fef08a' : '#fffef0',
         elapsed: 0,
         duration: style === 'crit' ? 0.42 : 0.36,
@@ -4871,8 +5649,12 @@ export class PveAutoBattleEngine {
     if (mob.hp <= 0 && mob.alive) {
       mob.alive = false;
       mob.deathElapsed = 0;
-      mob.pose = 'dead';
-      roAudio.playKO();
+      if (delay > 0.02) {
+        mob.deathDelay = Math.max(mob.deathDelay, delay);
+      } else {
+        mob.pose = 'dead';
+        roAudio.playKO();
+      }
       // High Wizard Soul Drain: restores SP whenever defeating a monster!
       if (attacker && attacker.alive) {
         const soulDrainLv = attacker.char.skills.hw_souldrain ?? 0;
@@ -4983,7 +5765,17 @@ export class PveAutoBattleEngine {
         if (m.poseTimer <= 0 && m.alive) m.pose = 'idle';
       }
       if (!m.alive) {
-        m.deathElapsed += dt;
+        if (m.deathDelay > 0) {
+          m.deathDelay -= dt;
+          if (m.deathDelay <= 0) {
+            m.deathDelay = 0;
+            m.pose = 'dead';
+            m.deathElapsed = 0;
+            roAudio.playKO();
+          }
+        } else {
+          m.deathElapsed += dt;
+        }
         m.targetHeroId = null;
         continue;
       }
@@ -5039,6 +5831,7 @@ export class PveAutoBattleEngine {
           m.attackTimer = m.def.attackDelayMs / 1000;
           m.pose = 'attack';
           m.poseTimer = 0.28;
+          m.poseDuration = 0.28;
 
           let mult = 1.0;
           let usedSkillName: string | null = null;
@@ -5174,8 +5967,14 @@ export class PveAutoBattleEngine {
               } else {
                 h.hp = Math.max(0, h.hp - incomingDmg);
                 h.damageTaken += incomingDmg;
-                h.hitFlash = 0.16;
-                roAudio.playHitTaken();
+                const mobImpactDelay = 0.13;
+                this.pendingHitFlashes.push({
+                  heroId: h.char.id,
+                  delay: mobImpactDelay,
+                  isCrit: false,
+                  visualDmg: 0,
+                  sfx: 'hitTaken',
+                });
                 if (usedSkillElement === 'poison' && Math.random() < 0.35 && h.hp > 0) {
                   this.upsertHeroEffect(h, {
                     id: 'debuff_poison',
@@ -5196,7 +5995,7 @@ export class PveAutoBattleEngine {
                   h.poseTimer = 0.25;
                   h.poseDuration = 0.25;
                   h.globalDelay = Math.max(h.globalDelay, 0.35);
-                  this.spawnText('Cast Interrompido!', h.x, h.y, 'callout');
+                  this.spawnText('Cast Interrompido!', h.x, h.y, 'callout', mobImpactDelay);
                 } else if (h.buffs.endureTimer <= 0 && !h.casting) {
                   if (h.poseTimer <= 0 || h.pose === 'hurt') {
                     h.pose = 'hurt';
@@ -5208,7 +6007,7 @@ export class PveAutoBattleEngine {
                     h.globalDelay = Math.max(h.globalDelay, swarmPen.hitLockSec);
                   }
                 }
-                this.spawnText(`${incomingDmg}`, h.x, h.y, 'enemyHit');
+                this.spawnText(`${incomingDmg}`, h.x, h.y, 'enemyHit', mobImpactDelay);
                 this.vfx.push({
                   type: 'hitRing',
                   x: h.x,
@@ -5216,6 +6015,7 @@ export class PveAutoBattleEngine {
                   color: '#fffef0',
                   elapsed: 0,
                   duration: 0.34,
+                  delay: mobImpactDelay,
                   seed: Math.random() * Math.PI * 2,
                   radius: 0.9,
                 });
@@ -5264,7 +6064,8 @@ export class PveAutoBattleEngine {
     x: number,
     y: number,
     style: RoDamageNumber['style'],
-    delay = 0
+    delay = 0,
+    targetUid?: string
   ): void {
     const baseOffsetY =
       style === 'callout' ? -136 : style === 'loot' ? -124 : -98 - delay * 160;
@@ -5283,6 +6084,7 @@ export class PveAutoBattleEngine {
       elapsed: 0,
       duration: style === 'callout' ? 1.0 : style === 'loot' ? 1.25 : 0.88,
       delay,
+      targetUid,
       style,
     });
   }
@@ -5530,34 +6332,91 @@ export class PveAutoBattleEngine {
       );
     }
 
-    // 1. Official Ragnarok Online Map Background (with subtle atmospheric vignette on dungeons)
-    if (this.bgLoaded && this.bgImg && this.bgImg.complete && this.bgImg.naturalWidth > 0) {
-      ctx.drawImage(this.bgImg, this.imgX, this.imgY, this.imgW, this.imgH);
-    } else {
-      ctx.fillStyle = MAPS_DB[this.mapId]?.isDungeon ? '#232830' : '#5e8b43';
-      ctx.fillRect(0, 0, w, h);
+    // 1. Official 3D Ragnarok Online Map Stage (.GND + .RSW + .RSM WebGL2 + biome lightmap / atmosphere)
+    const isDungeonMap = Boolean(MAPS_DB[this.mapId]?.isDungeon);
+    drawRoBattleStageBackground(
+      ctx,
+      this.bgImg,
+      this.bgLoaded,
+      this.mapId,
+      isDungeonMap,
+      w,
+      h,
+      this.stageRect,
+      this.visualTime,
+      this.camTrackX,
+      this.camTrackY
+    );
+
+    // 1.5 Authentic RO Isometric Ground Cell Highlights (casting hero aura tiles + targeted monster cursor)
+    const targetMobIds = new Set<string>();
+    for (const hero of this.heroes) {
+      if (!hero.alive) continue;
+      if (hero.casting) {
+        const hp = this.cellToScreen(hero.x, hero.y);
+        const pulse = 0.24 + Math.sin(this.visualTime * 8) * 0.08;
+        drawRoIsometricCellHighlight(ctx, hp.x, hp.y, hp.scale, 'rgba(125, 211, 252, 0.85)', pulse);
+        if (hero.casting.targetId) targetMobIds.add(hero.casting.targetId);
+      }
     }
-    if (MAPS_DB[this.mapId]?.isDungeon) {
-      const vig = ctx.createRadialGradient(w * 0.5, h * 0.55, w * 0.18, w * 0.5, h * 0.55, w * 0.72);
-      vig.addColorStop(0, 'rgba(10, 14, 24, 0.04)');
-      vig.addColorStop(1, 'rgba(6, 9, 16, 0.45)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, w, h);
+    for (const mob of this.monsters) {
+      if (!mob.alive) continue;
+      if (targetMobIds.has(mob.uid)) {
+        const mp = this.cellToScreen(mob.x, mob.y);
+        const pulse = 0.22 + Math.sin(this.visualTime * 7 + 1) * 0.08;
+        drawRoIsometricCellHighlight(ctx, mp.x, mp.y, mp.scale, 'rgba(248, 113, 113, 0.85)', pulse);
+      }
     }
 
-    // 2. Dropped Item Icons sitting on the grass with gentle pop bounce!
+    // 1.75 Grounded Footstep & Impact Dust Puffs
+    for (const puff of this.dustPuffs) {
+      const pos = this.cellToScreen(puff.x, puff.y);
+      const pt = puff.elapsed / puff.duration;
+      const r = puff.size * (0.65 + pt * 0.9) * pos.scale;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - pt);
+      ctx.fillStyle = puff.color;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y + 1 * pos.scale, r, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Dropped Item Icons sitting on the grass with pop bounce & rare/card loot pillar glints!
     for (const gd of this.groundDrops) {
       const pos = this.cellToScreen(gd.x, gd.y);
       const bounce = gd.elapsed < 0.35 ? -Math.sin((gd.elapsed / 0.35) * Math.PI) * 26 * pos.scale : 0;
+      const itemDef = ITEMS_DB[gd.itemId];
+      const isCard = itemDef?.category === 'card';
+      const isEquip = itemDef?.category === 'equip';
+
       ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      // Classic RO rare/card vertical loot beam shimmer!
+      if (isCard || isEquip) {
+        const pulse = 0.65 + Math.sin(this.visualTime * 5.2 + gd.x) * 0.35;
+        const beamH = (isCard ? 78 : 48) * pos.scale;
+        const beamW = (isCard ? 18 : 11) * pos.scale;
+        const beamGrad = ctx.createLinearGradient(pos.x, pos.y + 2, pos.x, pos.y - beamH);
+        beamGrad.addColorStop(0, isCard ? 'rgba(216, 180, 254, 0.72)' : 'rgba(253, 224, 71, 0.55)');
+        beamGrad.addColorStop(0.55, isCard ? 'rgba(168, 85, 247, 0.24)' : 'rgba(251, 191, 36, 0.18)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(pos.x - beamW / 2, pos.y - beamH, beamW, beamH + 2);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.beginPath();
       ctx.ellipse(pos.x, pos.y + 3 * pos.scale, 10 * pos.scale, 4 * pos.scale, 0, 0, Math.PI * 2);
       ctx.fill();
       if (gd.img.complete && gd.img.naturalWidth > 0) {
         const s = 26 * pos.scale;
+        const idleFloat = (isCard || isEquip) && gd.elapsed >= 0.35 ? Math.sin(this.visualTime * 4 + gd.x) * 2 * pos.scale : 0;
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(gd.img, pos.x - s / 2, pos.y - s + bounce, s, s);
+        ctx.drawImage(gd.img, Math.round(pos.x - s / 2), Math.round(pos.y - s + bounce + idleFloat), Math.round(s), Math.round(s));
       }
       ctx.restore();
     }
@@ -5567,12 +6426,17 @@ export class PveAutoBattleEngine {
 
     for (const hero of this.heroes) {
       const hp = this.cellToScreen(hero.x, hero.y);
+      const activeEndow: RoElement | undefined =
+        hero.buffs.elementEndow ?? (hero.buffs.fireEndowTimer > 0 ? 'fire' : undefined);
+      const highSpeedAfterimage =
+        hero.buffs.frenzy || hero.buffs.aspdBonusPct >= 20 || hero.derived.aspd >= 175 ? 0.34 : 0.2;
       entities.push({
         y: hp.y,
         draw: () =>
           drawRpgHeroSprite(ctx, {
             job: hero.char.job,
             gender: hero.char.gender,
+            hairStyle: hero.char.hairStyle,
             hairColor: hero.char.hairColor,
             weaponType: hero.derived.weaponType,
             hasShield: Boolean(hero.char.equipment.shield),
@@ -5590,10 +6454,14 @@ export class PveAutoBattleEngine {
             scale: hp.scale,
             hp: hero.hp,
             maxHp: hero.maxHp,
+            trailHp: hero.trailHp,
             sp: hero.sp,
             maxSp: hero.maxSp,
             name: hero.char.name,
             casting: hero.casting,
+            elementEndow: activeEndow,
+            afterimageAlpha: highSpeedAfterimage,
+            baseLevel: hero.char.baseLevel,
             buffGlow:
               hero.buffs.fireEndowTimer > 0
                 ? 'rgba(249, 115, 22, 0.8)'
@@ -5608,17 +6476,22 @@ export class PveAutoBattleEngine {
       const mp = this.cellToScreen(m.x, m.y);
       const eliteOrMvp = isEliteOrMvpMonster(m.def);
       const isMvp = m.def.behavior.includes('MVP Boss');
+      const visualMobHp = Math.min(m.maxHp, m.hp + m.pendingVisualDmg);
+      const visualMobAlive = m.alive || m.deathDelay > 0;
       entities.push({
         y: mp.y,
         draw: () =>
           drawRpgMonsterSprite(ctx, {
             mobId: m.def.id,
             name: m.def.name,
-            hp: m.hp,
+            hp: visualMobHp,
             maxHp: m.maxHp,
-            alive: m.alive,
+            trailHp: m.trailHp,
+            alive: visualMobAlive,
             deathElapsed: m.deathElapsed,
             pose: m.pose,
+            poseTimer: m.poseTimer,
+            poseDuration: m.poseDuration,
             animTime: m.animTime,
             hitFlash: m.hitFlash,
             facing: m.facing,
@@ -5636,7 +6509,8 @@ export class PveAutoBattleEngine {
     entities.sort((a, b) => a.y - b.y);
     entities.forEach((e) => e.draw());
 
-    // 4. Skill & Hit Impact VFX
+    // 4. Authentic RO .STR & Sprite-Sheet Skill / Hit Impact VFX
+    let activeSpellFlash: RoSpellFlash | null = null;
     for (const v of this.vfx) {
       if (v.delay && v.delay > 0) continue;
       const t = v.elapsed / v.duration;
@@ -5645,329 +6519,147 @@ export class PveAutoBattleEngine {
       ctx.save();
       ctx.globalAlpha = alpha;
       if (v.type === 'hitRing') {
-        // Authentic Classic RO Melee Impact Effect: soft glowing white/ivory aura ring + radial light orbs!
-        const cx = pos.x;
-        const cy = pos.y - 28 * pos.scale;
-        const sizeMult = v.radius ?? 1.0;
-        const ease = 1 - (1 - t) * (1 - t);
-        const outerR = (14 + 44 * ease) * pos.scale * sizeMult;
-        const ringAlpha = t < 0.15 ? (t / 0.15) * 0.9 : Math.max(0, (1 - (t - 0.15) / 0.85) * 0.9);
-
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = ringAlpha;
-
-        // Soft feathered translucent aura ring
-        const innerStop = Math.max(0.15, 0.56 + ease * 0.12);
-        const ringGrad = ctx.createRadialGradient(cx, cy, outerR * innerStop * 0.7, cx, cy, outerR);
-        ringGrad.addColorStop(0, 'rgba(255, 255, 240, 0)');
-        ringGrad.addColorStop(0.55, 'rgba(255, 254, 232, 0.16)');
-        ringGrad.addColorStop(0.76, 'rgba(255, 255, 244, 0.72)');
-        ringGrad.addColorStop(0.88, 'rgba(248, 250, 224, 0.36)');
-        ringGrad.addColorStop(1, 'rgba(255, 255, 240, 0)');
-        ctx.fillStyle = ringGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Crisp secondary halo rim
-        ctx.strokeStyle = 'rgba(255, 255, 240, 0.42)';
-        ctx.lineWidth = Math.max(1.5, (5.5 - t * 3.5) * pos.scale);
-        ctx.beginPath();
-        ctx.arc(cx, cy, outerR * 0.78, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 5 soft glowing warm-white light orbs bursting around the ring perimeter (matching RO reference!)
-        const seed = v.seed ?? 0.4;
-        const orbCount = 5;
-        for (let oi = 0; oi < orbCount; oi++) {
-          const ang = seed + (oi / orbCount) * Math.PI * 2 + (oi % 2 === 0 ? 0.18 : -0.14);
-          const orbDist = outerR * (0.86 + (oi % 3) * 0.12);
-          const ox = cx + Math.cos(ang) * orbDist;
-          const oy = cy + Math.sin(ang) * orbDist * 0.92;
-          const orbR = (7.5 + (oi % 2) * 3) * pos.scale * sizeMult * (1 - t * 0.35);
-          const oGrad = ctx.createRadialGradient(ox, oy, 0, ox, oy, orbR);
-          oGrad.addColorStop(0, 'rgba(255, 255, 245, 0.95)');
-          oGrad.addColorStop(0.45, 'rgba(255, 250, 215, 0.48)');
-          oGrad.addColorStop(1, 'rgba(255, 250, 210, 0)');
-          ctx.fillStyle = oGrad;
-          ctx.beginPath();
-          ctx.arc(ox, oy, orbR, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawRoMeleeHitStr(ctx, pos.x, pos.y, t, pos.scale, v.radius ?? 1.0, v.seed ?? 0.4);
       } else if (v.type === 'doubleStrafeBurst') {
-        // Authentic Classic RO Archer Double Strafe Starburst Effect (matching RO reference!)
-        const cx = pos.x;
-        const cy = pos.y - 34 * pos.scale;
-        const sizeMult = v.radius ?? 1.0;
-        const burst = t < 0.22 ? t / 0.22 : Math.max(0, 1 - (t - 0.22) / 0.78);
-        const expand = 0.45 + 0.72 * (1 - (1 - t) * (1 - t));
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = burst * 0.95;
-
-        // Soft glowing cream-white core mist
-        const coreR = 28 * pos.scale * sizeMult * expand;
-        const cGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
-        cGrad.addColorStop(0, 'rgba(255, 255, 245, 0.92)');
-        cGrad.addColorStop(0.5, 'rgba(254, 249, 215, 0.46)');
-        cGrad.addColorStop(1, 'rgba(254, 249, 215, 0)');
-        ctx.fillStyle = cGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 10 crisp tapered white-gold starburst spikes shooting radially 360 deg
-        const spikeCount = 10;
-        const baseSeed = v.seed ?? 0.3;
-        for (let si = 0; si < spikeCount; si++) {
-          const ang = baseSeed + (si / spikeCount) * Math.PI * 2 + (si % 2 === 0 ? 0.08 : -0.06);
-          const len = (32 + (si % 3) * 12) * pos.scale * sizeMult * expand;
-          const halfW = (3.4 + (si % 2) * 1.4) * pos.scale * sizeMult * (1 - t * 0.45);
-          const ex = cx + Math.cos(ang) * len;
-          const ey = cy + Math.sin(ang) * len;
-          const px = -Math.sin(ang) * halfW;
-          const py = Math.cos(ang) * halfW;
-
-          const sGrad = ctx.createLinearGradient(cx, cy, ex, ey);
-          sGrad.addColorStop(0, 'rgba(255, 255, 250, 0.95)');
-          sGrad.addColorStop(0.55, 'rgba(255, 252, 224, 0.78)');
-          sGrad.addColorStop(1, 'rgba(255, 252, 224, 0)');
-          ctx.fillStyle = sGrad;
-          ctx.beginPath();
-          ctx.moveTo(cx + px, cy + py);
-          ctx.lineTo(ex, ey);
-          ctx.lineTo(cx - px, cy - py);
-          ctx.closePath();
-          ctx.fill();
-        }
+        drawRoDoubleStrafeStr(ctx, pos.x, pos.y, t, pos.scale, v.radius ?? 1.0, v.seed ?? 0.3);
       } else if (v.type === 'fireBolt') {
-        const drawn = drawRoVfxSprite(ctx, 'fireBolt', pos.x, pos.y + 4 * pos.scale, t, pos.scale, 1.05, 0.98);
-        if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          const impR = (16 + 32 * t) * pos.scale;
-          ctx.fillStyle = 'rgba(249, 115, 22, 0.65)';
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y - 18 * pos.scale, impR, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawRoFireBoltStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 0);
       } else if (v.type === 'coldBolt') {
-        const drawn = drawRoVfxSprite(ctx, 'coldBolt', pos.x, pos.y + 4 * pos.scale, t, pos.scale, 1.05, 0.98);
-        if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y - 18 * pos.scale, (14 + 26 * t) * pos.scale, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawRoColdBoltStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 0);
       } else if (v.type === 'lightningBolt') {
-        const drawn = drawRoVfxSprite(ctx, 'lightningBolt', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 1.15, 1);
-        if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 4 * pos.scale;
-          ctx.beginPath();
-          ctx.moveTo(pos.x, pos.y - 210 * pos.scale);
-          ctx.lineTo(pos.x, pos.y - 10 * pos.scale);
-          ctx.stroke();
-        }
+        drawRoLightningBoltStr(ctx, pos.x, pos.y, t, pos.scale);
       } else if (v.type === 'soulStrike' && v.startX !== undefined && v.startY !== undefined) {
         const st = this.cellToScreen(v.startX, v.startY);
         const arc = (v.seed ?? 0) * 34 * pos.scale;
         const flyT = Math.min(1, t / 0.62);
         const curX = st.x + (pos.x - st.x) * flyT;
-        const curY = st.y - 22 * st.scale + (pos.y - 14 * pos.scale - (st.y - 22 * st.scale)) * flyT + Math.sin(flyT * Math.PI) * arc;
-        const drawn = drawRoVfxSprite(ctx, 'soulStrike', curX, curY, t, pos.scale, 0.9, 0.96);
+        const curY =
+          st.y -
+          22 * st.scale +
+          (pos.y - 14 * pos.scale - (st.y - 22 * st.scale)) * flyT +
+          Math.sin(flyT * Math.PI) * arc;
+        drawRoStrSpark(ctx, curX, curY - 10 * pos.scale, 18 * pos.scale, t * 7, '#e9d5ff', (1 - t) * 0.72);
+        const drawn = drawRoVfxSprite(ctx, 'soulStrike', curX, curY, t, pos.scale, 0.95, 0.98);
         if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(216, 180, 254, 0.8)';
-          ctx.beginPath();
-          ctx.arc(curX, curY - 12 * pos.scale, 10 * pos.scale, 0, Math.PI * 2);
-          ctx.fill();
+          drawRoStrRing(ctx, curX, curY - 12 * pos.scale, 14 * pos.scale, 14 * pos.scale, t * 4, '#c084fc', 0.85);
         }
       } else if (v.type === 'napalmBeat') {
-        const drawn = drawRoVfxSprite(ctx, 'napalmBeat', pos.x, pos.y + 4 * pos.scale, t, pos.scale, 1.2, 0.98);
+        drawRoStrRing(ctx, pos.x, pos.y + 2 * pos.scale, (18 + t * 38) * pos.scale, (8 + t * 17) * pos.scale, t * 3, '#c084fc', (1 - t) * 0.78);
+        const drawn = drawRoVfxSprite(ctx, 'napalmBeat', pos.x, pos.y + 4 * pos.scale, t, pos.scale, 1.24, 0.98);
         if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = '#e9d5ff';
-          ctx.lineWidth = 3 * pos.scale;
-          ctx.beginPath();
-          ctx.ellipse(pos.x, pos.y, 44 * pos.scale * (0.3 + t), 22 * pos.scale * (0.3 + t), 0, 0, Math.PI * 2);
-          ctx.stroke();
+          drawRoStrSpark(ctx, pos.x, pos.y - 20 * pos.scale, 36 * pos.scale, t * 3, '#e9d5ff', (1 - t) * 0.88);
         }
       } else if (v.type === 'fireBall' && v.startX !== undefined && v.startY !== undefined) {
         const st = this.cellToScreen(v.startX, v.startY);
-        if (t < 0.34) {
-          const fT = t / 0.34;
-          const cx = st.x + (pos.x - st.x) * fT;
-          const cy = st.y - 28 * st.scale + (pos.y - 18 * pos.scale - (st.y - 28 * st.scale)) * fT - Math.sin(fT * Math.PI) * 24 * pos.scale;
-          drawRoVfxSprite(ctx, 'fireBall', cx, cy + 16 * pos.scale, fT * 0.35, pos.scale, 0.55, 0.98);
-        } else {
-          const expT = (t - 0.34) / 0.66;
-          const drawn = drawRoVfxSprite(ctx, 'fireBall', pos.x, pos.y + 8 * pos.scale, expT, pos.scale, 1.15, 0.98);
-          if (!drawn) {
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = 'rgba(251, 146, 60, 0.75)';
-            ctx.beginPath();
-            ctx.arc(pos.x, pos.y - 20 * pos.scale, 56 * pos.scale * (0.3 + expT * 0.7), 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
+        drawRoFireBallStr(ctx, st.x, st.y, pos.x, pos.y, t, st.scale, pos.scale);
       } else if (v.type === 'frostDiver') {
-        drawRoVfxSprite(ctx, 'frostDiver', pos.x, pos.y + 4 * pos.scale, t, pos.scale, 1.15, 0.98);
+        const queued = queueRoBinaryStrEffect({
+          strName: 'freeze',
+          x: pos.x,
+          y: pos.y + 4 * pos.scale,
+          progress: t,
+          scale: pos.scale * 0.86,
+          alpha: 0.98,
+        });
+        drawRoStrRing(ctx, pos.x, pos.y + 2 * pos.scale, (16 + t * 30) * pos.scale, (7 + t * 13) * pos.scale, -t * 2, '#38bdf8', (1 - t) * 0.65);
+        if (!queued) {
+          drawRoVfxSprite(ctx, 'frostDiver', pos.x, pos.y + 4 * pos.scale, t, pos.scale, 1.2, 0.98);
+        }
       } else if (v.type === 'thunderstorm') {
-        drawRoVfxSprite(ctx, 'thunderstorm', pos.x, pos.y + 8 * pos.scale, t, pos.scale, 1.15, 0.98);
+        const queued = queueRoBinaryStrEffect({
+          strName: 'thunderstorm',
+          x: pos.x,
+          y: pos.y + 6 * pos.scale,
+          progress: t,
+          scale: pos.scale * 0.85,
+          alpha: 0.98,
+        });
+        drawRoStrRing(ctx, pos.x, pos.y + 4 * pos.scale, (26 + t * 46) * pos.scale, (11 + t * 20) * pos.scale, t * 3, '#fde047', (1 - t) * 0.62);
+        if (!queued) {
+          drawRoVfxSprite(ctx, 'thunderstorm', pos.x, pos.y + 8 * pos.scale, t, pos.scale, 1.2, 0.98);
+        }
       } else if (v.type === 'stoneCurse') {
-        drawRoVfxSprite(ctx, 'stoneCurse', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 1.0, 0.95);
+        const queued = queueRoBinaryStrEffect({
+          strName: 'stonecurse',
+          x: pos.x,
+          y: pos.y + 4 * pos.scale,
+          progress: t,
+          scale: pos.scale * 0.85,
+          alpha: 0.96,
+        });
+        if (!queued) {
+          drawRoVfxSprite(ctx, 'stoneCurse', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 1.05, 0.95);
+        }
       } else if (v.type === 'jupitel' && v.startX !== undefined && v.startY !== undefined) {
         const st = this.cellToScreen(v.startX, v.startY);
         const flyT = Math.min(1, t / 0.58);
         const curX = st.x + (pos.x - st.x) * flyT;
-        const curY = st.y - 20 * st.scale + (pos.y - 12 * pos.scale - (st.y - 20 * st.scale)) * flyT + (v.seed ?? 0) * 14 * pos.scale * Math.sin(flyT * Math.PI);
-        drawRoVfxSprite(ctx, 'jupitel', curX, curY + 14 * pos.scale, t, pos.scale, 0.92, 0.98);
+        const curY =
+          st.y -
+          20 * st.scale +
+          (pos.y - 12 * pos.scale - (st.y - 20 * st.scale)) * flyT +
+          (v.seed ?? 0) * 14 * pos.scale * Math.sin(flyT * Math.PI);
+        drawRoStrSpark(ctx, curX, curY - 4 * pos.scale, 26 * pos.scale, t * 14, '#7dd3fc', (1 - t) * 0.85);
+        drawRoVfxSprite(ctx, 'jupitel', curX, curY + 14 * pos.scale, t, pos.scale, 0.98, 0.98);
       } else if (v.type === 'waterBall') {
-        drawRoVfxSprite(ctx, 'waterBall', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 0.95, 0.98);
+        drawRoStrRing(ctx, pos.x, pos.y + 2 * pos.scale, (14 + t * 26) * pos.scale, (6 + t * 12) * pos.scale, t * 4, '#38bdf8', (1 - t) * 0.72);
+        drawRoVfxSprite(ctx, 'waterBall', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 1.0, 0.98);
       } else if (v.type === 'earthSpike') {
-        drawRoVfxSprite(ctx, 'earthSpike', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 1.05, 0.98);
+        drawRoVfxSprite(ctx, 'earthSpike', pos.x, pos.y + 6 * pos.scale, t, pos.scale, 1.12, 0.98);
       } else if (v.type === 'heavenDrive') {
-        drawRoVfxSprite(ctx, 'heavenDrive', pos.x, pos.y + 8 * pos.scale, t, pos.scale, 1.12, 0.98);
+        drawRoStrRing(ctx, pos.x, pos.y + 4 * pos.scale, (36 + t * 48) * pos.scale, (16 + t * 21) * pos.scale, t * 1.4, '#d97706', (1 - t) * 0.65);
+        drawRoVfxSprite(ctx, 'heavenDrive', pos.x, pos.y + 8 * pos.scale, t, pos.scale, 1.18, 0.98);
       } else if (v.type === 'firePillar') {
-        drawRoVfxSprite(ctx, 'firePillar', pos.x, pos.y + 8 * pos.scale, t, pos.scale, 1.15, 0.98);
+        const queued = queueRoBinaryStrEffect({
+          strName: 'firepillarbomb',
+          x: pos.x,
+          y: pos.y + 6 * pos.scale,
+          progress: t,
+          scale: pos.scale * 0.85,
+          alpha: 0.98,
+        });
+        drawRoStrRing(ctx, pos.x, pos.y + 4 * pos.scale, (22 + t * 32) * pos.scale, (9 + t * 14) * pos.scale, t * 2, '#f97316', (1 - t) * 0.7);
+        if (!queued) {
+          drawRoVfxSprite(ctx, 'firePillar', pos.x, pos.y + 8 * pos.scale, t, pos.scale, 1.2, 0.98);
+        }
       } else if (v.type === 'magnumBreak') {
-        // Upgraded Swordsman Magnum Break: RO iconic fiery eruption pillar + roaring flame shockwave ring + radial flame tongues!
-        ctx.globalCompositeOperation = 'lighter';
-        const ease = 1 - (1 - t) * (1 - t);
-        const fade = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.8);
-        const maxR = (v.radius ?? 3.4) * 36 * pos.scale;
-        const ringR = maxR * (0.2 + ease * 0.92);
-        const seed = v.seed ?? 0.4;
-
-        ctx.globalAlpha = fade * 0.95;
-
-        // 1. Intense ground fire shockwave disc
-        const gGrad = ctx.createRadialGradient(pos.x, pos.y, ringR * 0.12, pos.x, pos.y, ringR);
-        gGrad.addColorStop(0, 'rgba(255, 255, 235, 0.85)');
-        gGrad.addColorStop(0.45, 'rgba(251, 146, 60, 0.72)');
-        gGrad.addColorStop(0.8, 'rgba(239, 68, 68, 0.45)');
-        gGrad.addColorStop(1, 'rgba(153, 27, 27, 0)');
-        ctx.fillStyle = gGrad;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 2. Central roaring flame pillar erupting around the Swordsman
-        const colW = (44 + 26 * ease) * pos.scale;
-        const colH = (120 + 60 * ease) * pos.scale;
-        const cGrad = ctx.createLinearGradient(pos.x, pos.y + 8 * pos.scale, pos.x, pos.y - colH);
-        cGrad.addColorStop(0, 'rgba(255, 250, 220, 0.92)');
-        cGrad.addColorStop(0.35, 'rgba(249, 115, 22, 0.78)');
-        cGrad.addColorStop(0.75, 'rgba(220, 38, 38, 0.35)');
-        cGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
-        ctx.fillStyle = cGrad;
-        ctx.beginPath();
-        ctx.moveTo(pos.x - colW * 0.55, pos.y + 4 * pos.scale);
-        ctx.quadraticCurveTo(pos.x - colW * 0.35, pos.y - colH * 0.65, pos.x, pos.y - colH);
-        ctx.quadraticCurveTo(pos.x + colW * 0.35, pos.y - colH * 0.65, pos.x + colW * 0.55, pos.y + 4 * pos.scale);
-        ctx.closePath();
-        ctx.fill();
-
-        // 3. Double expanding fiery shockwave rims
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = Math.max(2, (8 - t * 6) * pos.scale);
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, ringR, ringR * 0.46, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#fb923c';
-        ctx.lineWidth = Math.max(1.5, (5 - t * 3.5) * pos.scale);
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, ringR * 0.74, ringR * 0.34, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 4. 10 radial billowing flame plumes & flying embers bursting outward
-        for (let fi = 0; fi < 10; fi++) {
-          const a = seed + (fi / 10) * Math.PI * 2;
-          const fx = pos.x + Math.cos(a) * ringR * 0.82;
-          const fy = pos.y + Math.sin(a) * ringR * 0.38;
-          const plumeH = (26 + (fi % 3) * 12) * pos.scale * (1 - t * 0.35);
-          const plumeW = (11 + (fi % 2) * 4) * pos.scale * (1 - t * 0.3);
-          const pGrad = ctx.createRadialGradient(fx, fy - plumeH * 0.45, 0, fx, fy - plumeH * 0.45, plumeH * 0.85);
-          pGrad.addColorStop(0, 'rgba(255, 251, 235, 0.92)');
-          pGrad.addColorStop(0.45, 'rgba(249, 115, 22, 0.75)');
-          pGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
-          ctx.fillStyle = pGrad;
-          ctx.beginPath();
-          ctx.ellipse(fx, fy - plumeH * 0.4, plumeW, plumeH * 0.65, 0, 0, Math.PI * 2);
-          ctx.fill();
+        drawRoMagnumBreakStr(ctx, pos.x, pos.y, t, pos.scale, v.radius ?? 3.4, v.seed ?? 0.4);
+        if (t < 0.32) {
+          activeSpellFlash = { color: '#fb923c', alpha: (1 - t / 0.32) * 0.16 };
         }
       } else if (v.type === 'bashSlash') {
-        // Heavy Swordsman Bash sweeping golden-white broadsword arc + cross-star flash!
-        ctx.globalCompositeOperation = 'lighter';
-        const dir = (v.seed ?? 1) >= 0 ? 1 : -1;
-        const cx = pos.x;
-        const cy = pos.y - 30 * pos.scale;
-        ctx.globalAlpha = Math.max(0, 1 - t);
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(dir, 1);
-
-        // Sweeping heavy crescent slash
-        ctx.strokeStyle = v.color;
-        ctx.lineWidth = (11 - t * 7) * pos.scale;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(-8 * pos.scale, 4 * pos.scale, 34 * pos.scale, -1.25, 0.75);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = (4.5 - t * 3) * pos.scale;
-        ctx.beginPath();
-        ctx.arc(-8 * pos.scale, 4 * pos.scale, 34 * pos.scale, -1.1, 0.6);
-        ctx.stroke();
-
-        // Crisp 4-point impact star flare
-        const sLen = (26 + 18 * t) * pos.scale;
-        ctx.fillStyle = '#fffbeb';
-        for (let k = 0; k < 2; k++) {
-          ctx.save();
-          ctx.rotate(k * Math.PI * 0.5 + 0.35);
-          ctx.beginPath();
-          ctx.moveTo(-sLen, 0);
-          ctx.lineTo(0, -3.5 * pos.scale);
-          ctx.lineTo(sLen, 0);
-          ctx.lineTo(0, 3.5 * pos.scale);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
-        ctx.restore();
+        drawRoBashSlashStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 1, v.color, v.strName ?? 'bowling');
       } else if (v.type === 'provoke') {
-        // Classic RO Provoke: crimson pulse rings + iconic red anger cross mark!
-        const cx = pos.x;
-        const cy = pos.y - 44 * pos.scale - t * 14 * pos.scale;
-        ctx.globalAlpha = Math.max(0, 1 - t) * 0.92;
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3.5 * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, (16 + 34 * t) * pos.scale, (8 + 16 * t) * pos.scale, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Classic RO popping crimson anger pulse
-        ctx.strokeStyle = '#f87171';
-        ctx.lineWidth = 3 * pos.scale;
-        const m = 8 * pos.scale;
-        for (let q = 0; q < 4; q++) {
-          const ang = q * Math.PI * 0.5 + Math.PI * 0.25;
-          ctx.beginPath();
-          ctx.arc(
-            cx + Math.cos(ang) * m * 1.15,
-            cy + Math.sin(ang) * m * 1.15,
-            m * 0.6,
-            ang + Math.PI * 0.65,
-            ang + Math.PI * 1.35
-          );
-          ctx.stroke();
+        const queued = queueRoBinaryStrEffect({
+          strName: 'provoke',
+          x: pos.x,
+          y: pos.y + 4 * pos.scale,
+          progress: t,
+          scale: pos.scale * 0.85,
+          alpha: 0.96,
+        });
+        drawRoStrRing(ctx, pos.x, pos.y + 2 * pos.scale, (18 + 36 * t) * pos.scale, (8 + 16 * t) * pos.scale, t * 2, '#ef4444', (1 - t) * 0.72);
+        if (!queued) {
+          const cx = pos.x;
+          const cy = pos.y - 44 * pos.scale - t * 14 * pos.scale;
+          ctx.globalAlpha = Math.max(0, 1 - t) * 0.95;
+          ctx.strokeStyle = '#f87171';
+          ctx.lineWidth = 3 * pos.scale;
+          const m = 8 * pos.scale;
+          for (let q = 0; q < 4; q++) {
+            const ang = q * Math.PI * 0.5 + Math.PI * 0.25;
+            ctx.beginPath();
+            ctx.arc(
+              cx + Math.cos(ang) * m * 1.15,
+              cy + Math.sin(ang) * m * 1.15,
+              m * 0.6,
+              ang + Math.PI * 0.65,
+              ang + Math.PI * 1.35
+            );
+            ctx.stroke();
+          }
         }
       } else if (v.type === 'arrow' && v.startX !== undefined && v.startY !== undefined) {
-        // Upgraded sleek glowing arrow with fletching & wind streak!
         const st = this.cellToScreen(v.startX, v.startY);
         const sideOffset = (v.seed ?? 0) * 5 * pos.scale;
         const cx = st.x + (pos.x - st.x) * t;
@@ -5976,17 +6668,15 @@ export class PveAutoBattleEngine {
         ctx.globalAlpha = Math.min(1, (1 - t) * 2.2);
         ctx.translate(cx, cy);
         ctx.rotate(ang);
-        // Wind streak trail
-        const trailGrad = ctx.createLinearGradient(-46 * pos.scale, 0, 10 * pos.scale, 0);
+        const trailGrad = ctx.createLinearGradient(-48 * pos.scale, 0, 10 * pos.scale, 0);
         trailGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
         trailGrad.addColorStop(1, v.color);
         ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 4 * pos.scale;
+        ctx.lineWidth = 3.8 * pos.scale;
         ctx.beginPath();
-        ctx.moveTo(-46 * pos.scale, 0);
+        ctx.moveTo(-48 * pos.scale, 0);
         ctx.lineTo(12 * pos.scale, 0);
         ctx.stroke();
-        // Arrow shaft + bright tip
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2 * pos.scale;
         ctx.beginPath();
@@ -5996,22 +6686,14 @@ export class PveAutoBattleEngine {
         ctx.fillStyle = v.color;
         ctx.beginPath();
         ctx.moveTo(19 * pos.scale, 0);
-        ctx.lineTo(10 * pos.scale, -3.8 * pos.scale);
-        ctx.lineTo(10 * pos.scale, 3.8 * pos.scale);
+        ctx.lineTo(10 * pos.scale, -3.6 * pos.scale);
+        ctx.lineTo(10 * pos.scale, 3.6 * pos.scale);
         ctx.closePath();
         ctx.fill();
       } else if (v.type === 'arrowShower') {
-        // Classic RO Arrow Shower: volley of 12 slanted arrows raining across AoE!
         const r = (v.radius ?? 3.4) * 32 * pos.scale;
         const seed = v.seed ?? 0.5;
-        ctx.globalAlpha = Math.max(0, 1 - t * 0.85);
-        // Ground wind ring
-        ctx.strokeStyle = v.color;
-        ctx.lineWidth = 3 * pos.scale * (1 - t);
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, r * (0.4 + t * 0.65), r * 0.45 * (0.4 + t * 0.65), 0, 0, Math.PI * 2);
-        ctx.stroke();
-
+        drawRoStrRing(ctx, pos.x, pos.y + 2 * pos.scale, r * (0.45 + t * 0.6), r * 0.44 * (0.45 + t * 0.6), t * 2, v.color || '#fef08a', (1 - t) * 0.72);
         for (let ai = 0; ai < 12; ai++) {
           const localT = clamp((t - (ai % 4) * 0.08) / 0.52, 0, 1);
           if (localT <= 0) continue;
@@ -6021,7 +6703,7 @@ export class PveAutoBattleEngine {
           const gy = pos.y + Math.sin(a) * rad * 0.46;
           const ax = gx - (1 - localT) * 42 * pos.scale;
           const ay = gy - (1 - localT) * 165 * pos.scale;
-          ctx.globalAlpha = localT < 0.82 ? 0.92 : Math.max(0, (1 - localT) / 0.18);
+          ctx.globalAlpha = localT < 0.82 ? 0.94 : Math.max(0, (1 - localT) / 0.18);
           ctx.strokeStyle = v.color;
           ctx.lineWidth = 2.4 * pos.scale;
           ctx.beginPath();
@@ -6029,357 +6711,87 @@ export class PveAutoBattleEngine {
           ctx.lineTo(ax, ay);
           ctx.stroke();
           if (localT > 0.72) {
-            ctx.fillStyle = 'rgba(255, 250, 220, 0.75)';
-            ctx.beginPath();
-            ctx.ellipse(gx, gy, 7 * pos.scale, 3 * pos.scale, 0, 0, Math.PI * 2);
-            ctx.fill();
+            drawRoStrSpark(ctx, gx, gy, 11 * pos.scale, ai, '#fffbeb', (1 - localT) / 0.28 * 0.8);
           }
         }
       } else if (v.type === 'holyLight') {
-        // Classic RO Acolyte Holy Light: radiant golden-white celestial cross & sky lance!
-        ctx.globalCompositeOperation = 'lighter';
-        const cx = pos.x;
-        const cy = pos.y - 26 * pos.scale;
-        const fade = t < 0.25 ? t / 0.25 : Math.max(0, 1 - (t - 0.25) / 0.75);
-        ctx.globalAlpha = fade;
-
-        // Vertical celestial beam
-        const bW = 28 * pos.scale * (1.1 - t * 0.4);
-        const bGrad = ctx.createLinearGradient(cx, pos.y - 240 * pos.scale, cx, pos.y + 8 * pos.scale);
-        bGrad.addColorStop(0, 'rgba(254, 240, 138, 0)');
-        bGrad.addColorStop(0.55, 'rgba(254, 240, 138, 0.75)');
-        bGrad.addColorStop(1, 'rgba(255, 255, 255, 0.98)');
-        ctx.fillStyle = bGrad;
-        ctx.fillRect(cx - bW / 2, pos.y - 240 * pos.scale, bW, 248 * pos.scale);
-
-        // Iconic golden cross flare at impact
-        ctx.fillStyle = '#ffffff';
-        const armV = (42 + 16 * t) * pos.scale;
-        const armH = (32 + 14 * t) * pos.scale;
-        ctx.fillRect(cx - 3.5 * pos.scale, cy - armV, 7 * pos.scale, armV * 1.8);
-        ctx.fillRect(cx - armH, cy - 14 * pos.scale, armH * 2, 6 * pos.scale);
-
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 3 * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(cx, pos.y, (18 + 30 * t) * pos.scale, (8 + 14 * t) * pos.scale, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        drawRoHolyLightStr(ctx, pos.x, pos.y, t, pos.scale);
       } else if (v.type === 'envenomSlash') {
-        // Thief Envenom: twin venomous purple-green jagged slashes + toxic splash bubbles!
-        ctx.globalCompositeOperation = 'lighter';
-        const cx = pos.x;
-        const cy = pos.y - 28 * pos.scale;
-        ctx.globalAlpha = Math.max(0, 1 - t);
-        const r = 28 * pos.scale;
-
-        ctx.strokeStyle = '#a855f7';
-        ctx.lineWidth = 6 * pos.scale * (1 - t * 0.5);
-        ctx.beginPath();
-        ctx.moveTo(cx - r, cy - r * 0.7);
-        ctx.lineTo(cx + r, cy + r * 0.65);
-        ctx.moveTo(cx + r * 0.85, cy - r * 0.6);
-        ctx.lineTo(cx - r * 0.85, cy + r * 0.7);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#4ade80';
-        ctx.lineWidth = 2.5 * pos.scale;
-        ctx.stroke();
-
-        for (let b = 0; b < 7; b++) {
-          const ang = (v.seed ?? 0) + (b / 7) * Math.PI * 2;
-          const d = (10 + 30 * t) * pos.scale;
-          ctx.fillStyle = b % 2 === 0 ? '#c084fc' : '#4ade80';
-          ctx.beginPath();
-          ctx.arc(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d - t * 14 * pos.scale, (3.5 + (b % 3)) * pos.scale, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawRoEnvenomSlashStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 0, v.strName ?? 'venomdust');
       } else if (v.type === 'stealSwirl') {
-        // Thief Steal: nimble golden snatch arc + sparkling glints!
-        ctx.globalCompositeOperation = 'lighter';
         const cx = pos.x;
         const cy = pos.y - 28 * pos.scale;
-        ctx.globalAlpha = Math.max(0, 1 - t);
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 3.2 * pos.scale;
-        ctx.beginPath();
-        ctx.arc(cx, cy, (14 + 20 * t) * pos.scale, (v.seed ?? 0) + t * 5, (v.seed ?? 0) + t * 5 + Math.PI * 1.25);
-        ctx.stroke();
-        for (let g = 0; g < 4; g++) {
-          const a = (v.seed ?? 0) + g * 1.6 + t * 4;
-          const gx = cx + Math.cos(a) * (16 + 18 * t) * pos.scale;
-          const gy = cy + Math.sin(a) * (14 + 14 * t) * pos.scale;
-          ctx.fillStyle = '#fffbeb';
-          ctx.beginPath();
-          ctx.arc(gx, gy, 3 * pos.scale, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawRoStrRing(ctx, cx, cy, (14 + 22 * t) * pos.scale, (14 + 22 * t) * pos.scale, t * 6, '#fde047', (1 - t) * 0.85);
+        drawRoStrSpark(ctx, cx, cy, 22 * pos.scale, t * 5, '#fffbeb', (1 - t) * 0.9);
       } else if (v.type === 'mammonite') {
-        // Merchant Mammonite: massive golden impact smash + shower of gleaming Zeny coins!
-        const cx = pos.x;
-        const cy = pos.y - 28 * pos.scale;
-        const fade = Math.max(0, 1 - t);
-        ctx.globalAlpha = fade;
-
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const burstR = (18 + 38 * t) * pos.scale;
-        const mGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, burstR);
-        mGrad.addColorStop(0, 'rgba(255, 251, 235, 0.98)');
-        mGrad.addColorStop(0.5, 'rgba(251, 191, 36, 0.78)');
-        mGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
-        ctx.fillStyle = mGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, burstR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // Flying gold Zeny coins!
-        const seed = v.seed ?? 0.5;
-        for (let ci = 0; ci < 9; ci++) {
-          const ang = -Math.PI * 0.9 + (ci / 8) * Math.PI * 0.8 + Math.sin(seed + ci) * 0.15;
-          const speed = (38 + (ci % 3) * 18) * pos.scale;
-          const coinX = cx + Math.cos(ang) * speed * t;
-          const coinY = cy + Math.sin(ang) * speed * t + 58 * pos.scale * t * t;
-          const spinW = Math.max(1.5, Math.abs(Math.cos(t * 14 + ci)) * 5.2) * pos.scale;
-          ctx.fillStyle = '#fde047';
-          ctx.strokeStyle = '#b45309';
-          ctx.lineWidth = 1.2 * pos.scale;
-          ctx.beginPath();
-          ctx.ellipse(coinX, coinY, spinW, 5.2 * pos.scale, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
+        drawRoMammoniteStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 0.5);
       } else if (v.type === 'cartRevolution') {
-        // Merchant Cart Revolution: heavy wide amber-white kinetic sweeping shockwave!
-        const r = (v.radius ?? 3.1) * 32 * pos.scale * (0.28 + t * 0.8);
-        ctx.globalAlpha = Math.max(0, 1 - t) * 0.92;
-        ctx.strokeStyle = '#fb923c';
-        ctx.lineWidth = (9 - t * 6) * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y - 6 * pos.scale, r, r * 0.44, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = '#fef3c7';
-        ctx.lineWidth = (3.5 - t * 2) * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y - 12 * pos.scale, r * 0.78, r * 0.34, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        const queued = queueRoBinaryStrEffect({
+          strName: 'cartrevolution',
+          x: pos.x,
+          y: pos.y + 4 * pos.scale,
+          progress: t,
+          scale: pos.scale * 0.88,
+          alpha: 0.98,
+        });
+        const r = (v.radius ?? 3.1) * 32 * pos.scale * (0.28 + t * 0.82);
+        drawRoStrRing(ctx, pos.x, pos.y - 4 * pos.scale, r, r * 0.44, t * 2.5, '#fb923c', (1 - t) * (queued ? 0.62 : 0.92));
+        if (!queued) {
+          drawRoStrRing(ctx, pos.x, pos.y - 10 * pos.scale, r * 0.75, r * 0.34, -t * 3, '#fef3c7', (1 - t) * 0.78);
+        }
       } else if (v.type === 'healPillar') {
-        // Classic RO Heal / First Aid: luminous emerald-white column + rising glowing "+" crosses!
-        ctx.globalCompositeOperation = 'lighter';
-        const fade = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
-        ctx.globalAlpha = fade;
-        const wP = 42 * pos.scale;
-        const hP = 118 * pos.scale;
-        const grad = ctx.createLinearGradient(pos.x, pos.y - hP, pos.x, pos.y);
-        grad.addColorStop(0, 'rgba(74, 222, 128, 0)');
-        grad.addColorStop(0.55, 'rgba(74, 222, 128, 0.52)');
-        grad.addColorStop(1, 'rgba(220, 252, 231, 0.75)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(pos.x - wP / 2, pos.y - hP, wP, hP);
-
-        ctx.strokeStyle = '#86efac';
-        ctx.lineWidth = 2.4 * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, (18 + 16 * t) * pos.scale, (8 + 7 * t) * pos.scale, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Rising luminous healing "+" crosses
-        for (let hi = 0; hi < 5; hi++) {
-          const hx = pos.x + Math.sin(hi * 1.9 + t * 3) * 18 * pos.scale;
-          const hy = pos.y - (16 + hi * 14 + t * 56) * pos.scale;
-          const arm = 4.8 * pos.scale;
-          ctx.fillStyle = '#f0fdf4';
-          ctx.fillRect(hx - arm, hy - 1.5 * pos.scale, arm * 2, 3 * pos.scale);
-          ctx.fillRect(hx - 1.5 * pos.scale, hy - arm, 3 * pos.scale, arm * 2);
-        }
+        drawRoHealStr(ctx, pos.x, pos.y, t, pos.scale);
       } else if (v.type === 'buffAura') {
-        // Tailored Classic RO Buff Animations (Blessing, IncAGI, Angelus, Concentration, Endure, Crazy Uproar!)
-        ctx.globalCompositeOperation = 'lighter';
-        const fade = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.82);
-        ctx.globalAlpha = fade;
-        const variant = v.variant ?? 'blessing';
-
-        if (variant === 'blessing') {
-          // Golden angelic halo descending & glowing light column
-          const haloY = pos.y - (92 - t * 24) * pos.scale;
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 3.5 * pos.scale;
-          ctx.beginPath();
-          ctx.ellipse(pos.x, haloY, 22 * pos.scale, 8 * pos.scale, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          const bGrad = ctx.createLinearGradient(pos.x, pos.y - 125 * pos.scale, pos.x, pos.y);
-          bGrad.addColorStop(0, 'rgba(254, 240, 138, 0)');
-          bGrad.addColorStop(0.6, 'rgba(254, 240, 138, 0.45)');
-          bGrad.addColorStop(1, 'rgba(255, 255, 255, 0.65)');
-          ctx.fillStyle = bGrad;
-          ctx.fillRect(pos.x - 22 * pos.scale, pos.y - 125 * pos.scale, 44 * pos.scale, 125 * pos.scale);
-        } else if (variant === 'agi') {
-          // Cyan spiraling wind vortex rising around the ally
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 3 * pos.scale;
-          for (let w = 0; w < 3; w++) {
-            const wy = pos.y - (10 + w * 22 + t * 55) * pos.scale;
-            ctx.beginPath();
-            ctx.ellipse(pos.x, wy, (28 - w * 4) * pos.scale, 9 * pos.scale, 0, t * 8 + w, t * 8 + w + Math.PI * 1.35);
-            ctx.stroke();
-          }
-        } else if (variant === 'angelus') {
-          // Translucent golden protective sanctuary dome
-          const dR = (30 + 10 * Math.sin(t * Math.PI)) * pos.scale;
-          const dGrad = ctx.createRadialGradient(pos.x, pos.y - 28 * pos.scale, dR * 0.2, pos.x, pos.y - 28 * pos.scale, dR);
-          dGrad.addColorStop(0, 'rgba(255, 254, 235, 0.15)');
-          dGrad.addColorStop(0.75, 'rgba(254, 240, 138, 0.55)');
-          dGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
-          ctx.fillStyle = dGrad;
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y - 28 * pos.scale, dR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2.4 * pos.scale;
-          ctx.stroke();
-        } else if (variant === 'focus') {
-          // Archer Improve Concentration converging precision rings
-          const r1 = (44 * (1 - t * 0.65)) * pos.scale;
-          ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = 2.6 * pos.scale;
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y - 32 * pos.scale, r1, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = '#fef9c3';
-          ctx.beginPath();
-          ctx.moveTo(pos.x - r1 * 1.2, pos.y - 32 * pos.scale);
-          ctx.lineTo(pos.x + r1 * 1.2, pos.y - 32 * pos.scale);
-          ctx.moveTo(pos.x, pos.y - 32 * pos.scale - r1 * 1.2);
-          ctx.lineTo(pos.x, pos.y - 32 * pos.scale + r1 * 1.2);
-          ctx.stroke();
-        } else if (variant === 'uproar') {
-          // Merchant Crazy Uproar expanding orange-gold battle cry shockwaves
-          for (let s = 0; s < 2; s++) {
-            const sr = (14 + (t + s * 0.25) * 48) * pos.scale;
-            ctx.strokeStyle = s === 0 ? '#fb923c' : '#fde047';
-            ctx.lineWidth = 3.2 * pos.scale;
-            ctx.beginPath();
-            ctx.arc(pos.x, pos.y - 36 * pos.scale, sr, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-        } else {
-          // Swordsman Endure rising iron-gold barrier rings
-          for (let e = 0; e < 3; e++) {
-            const ey = pos.y - (8 + e * 24 + t * 38) * pos.scale;
-            ctx.strokeStyle = '#f59e0b';
-            ctx.lineWidth = 3 * pos.scale;
-            ctx.beginPath();
-            ctx.ellipse(pos.x, ey, 26 * pos.scale, 10 * pos.scale, 0, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-        }
+        drawRoBuffAuraStr(ctx, pos.x, pos.y, t, pos.scale, v.variant ?? 'blessing', v.strName);
       } else if (v.type === 'waterSplash') {
-        ctx.strokeStyle = v.color || '#38bdf8';
-        ctx.lineWidth = 3.2 * pos.scale;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y - 26 * pos.scale, (10 + 26 * t) * pos.scale, 0, Math.PI * 2);
-        ctx.stroke();
+        drawRoStrRing(ctx, pos.x, pos.y - 22 * pos.scale, (12 + 28 * t) * pos.scale, (10 + 24 * t) * pos.scale, t * 3, v.color || '#38bdf8', (1 - t) * 0.88);
+        drawRoStrSpark(ctx, pos.x, pos.y - 24 * pos.scale, 18 * pos.scale, t * 4, '#bae6fd', (1 - t) * 0.8);
       } else if (v.type === 'stormGust') {
-        const drawn = drawRoVfxSprite(ctx, 'stormGust', pos.x, pos.y + 10 * pos.scale, t, pos.scale, 1.05, 0.96);
-        if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          const rad = (v.radius ?? 5.5) * 30 * pos.scale;
-          ctx.fillStyle = 'rgba(125, 211, 252, 0.35)';
-          ctx.beginPath();
-          ctx.ellipse(pos.x, pos.y - 12 * pos.scale, rad, rad * 0.45, 0, 0, Math.PI * 2);
-          ctx.fill();
+        drawRoStormGustStr(ctx, pos.x, pos.y, t, pos.scale, v.radius ?? 5.5);
+        if (t < 0.45) {
+          activeSpellFlash = { color: '#7dd3fc', alpha: Math.sin((t / 0.45) * Math.PI) * 0.14 };
         }
       } else if (v.type === 'meteorStorm') {
-        // Compact official RO Meteor Storm aligned to the tighter 3.3 cell radius
-        const rad = (v.radius ?? 3.3) * 22 * pos.scale;
-        let drewAny = false;
-        const offsets = [
-          { dx: 0, dy: 0, delay: 0 },
-          { dx: -rad * 0.65, dy: -rad * 0.16, delay: 0.16 },
-          { dx: rad * 0.62, dy: rad * 0.14, delay: 0.32 },
-        ];
-        for (const o of offsets) {
-          const lt = (t - o.delay) / 0.68;
-          if (lt >= 0 && lt <= 1) {
-            if (drawRoVfxSprite(ctx, 'meteorStorm', pos.x + o.dx, pos.y + o.dy + 8 * pos.scale, lt, pos.scale, 0.82, 0.98)) {
-              drewAny = true;
-            }
-          }
-        }
-        if (!drewAny) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(249, 115, 22, 0.5)';
-          ctx.beginPath();
-          ctx.ellipse(pos.x, pos.y, rad, rad * 0.45, 0, 0, Math.PI * 2);
-          ctx.fill();
+        drawRoMeteorStormStr(ctx, pos.x, pos.y, t, pos.scale, v.radius ?? 3.3);
+        if (t < 0.55) {
+          activeSpellFlash = { color: '#f97316', alpha: (1 - t / 0.55) * 0.17 };
         }
       } else if (v.type === 'vermilion') {
-        const drawn = drawRoVfxSprite(ctx, 'vermilion', pos.x, pos.y + 10 * pos.scale, t, pos.scale, 1.05, 0.98);
-        if (!drawn) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 3 * pos.scale;
-          ctx.beginPath();
-          ctx.ellipse(pos.x, pos.y, 120 * pos.scale, 52 * pos.scale, 0, 0, Math.PI * 2);
-          ctx.stroke();
+        drawRoVermilionStr(ctx, pos.x, pos.y, t, pos.scale);
+        if (t < 0.4) {
+          activeSpellFlash = { color: '#fef08a', alpha: (1 - t / 0.4) * 0.18 };
         }
       } else if (v.type === 'grandCross') {
-        // Crusader Grand Cross & Priest Magnus Exorcismus radiant sacred cross + rune ring
-        ctx.globalCompositeOperation = 'lighter';
-        const rad = (v.radius ?? 4.8) * 30 * pos.scale;
-        const fade = t < 0.18 ? t / 0.18 : 1 - (t - 0.18) / 0.82;
-        ctx.globalAlpha = clamp(fade, 0, 0.92);
-        ctx.strokeStyle = v.color || '#fef08a';
-        ctx.lineWidth = 3.2 * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y - 6 * pos.scale, rad, rad * 0.44, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        // Glowing golden Cross arms
-        ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
-        ctx.fillRect(pos.x - rad * 0.85, pos.y - 16 * pos.scale, rad * 1.7, 20 * pos.scale);
-        ctx.fillRect(pos.x - 14 * pos.scale, pos.y - rad * 0.48, 28 * pos.scale, rad * 0.92);
-        // Rising golden light pillar
-        const pGrad = ctx.createLinearGradient(pos.x, pos.y, pos.x, pos.y - 190 * pos.scale);
-        pGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
-        pGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
-        ctx.fillStyle = pGrad;
-        ctx.fillRect(pos.x - 28 * pos.scale, pos.y - 190 * pos.scale, 56 * pos.scale, 190 * pos.scale);
-      } else if (v.type === 'songWave') {
-        // Bard & Dancer musical / ensemble expanding melodic wave rings
-        ctx.globalCompositeOperation = 'lighter';
-        const maxR = (v.radius ?? 2.4) * 28 * pos.scale;
-        ctx.globalAlpha = (1 - t) * 0.88;
-        for (let r = 0; r < 2; r++) {
-          const prog = clamp(t + r * 0.22, 0, 1);
-          ctx.strokeStyle = v.color || '#fde047';
-          ctx.lineWidth = 3 * pos.scale;
-          ctx.beginPath();
-          ctx.ellipse(pos.x, pos.y - 12 * pos.scale, maxR * prog, maxR * 0.42 * prog, 0, 0, Math.PI * 2);
-          ctx.stroke();
+        drawRoGrandCrossStr(ctx, pos.x, pos.y, t, pos.scale, v.radius ?? 4.8, v.color || '#fef08a');
+        if (t < 0.36) {
+          activeSpellFlash = { color: '#fef08a', alpha: (1 - t / 0.36) * 0.18 };
         }
+      } else if (v.type === 'songWave') {
+        const maxR = (v.radius ?? 2.4) * 30 * pos.scale;
+        drawRoStrRing(ctx, pos.x, pos.y - 8 * pos.scale, maxR * t, maxR * 0.42 * t, t * 2, v.color || '#fde047', (1 - t) * 0.88);
+        drawRoStrRing(ctx, pos.x, pos.y - 8 * pos.scale, maxR * clamp(t + 0.2, 0, 1), maxR * 0.42 * clamp(t + 0.2, 0, 1), -t * 2, '#fffbeb', (1 - t) * 0.65);
       } else if (v.type === 'asuraBlast') {
-        // Monk Guillotine Fist (Asura Strike!) cataclysmic crimson-gold chi pillar + shockwave
-        ctx.globalCompositeOperation = 'lighter';
-        const fade = t < 0.14 ? t / 0.14 : 1 - (t - 0.14) / 0.86;
-        ctx.globalAlpha = clamp(fade, 0, 0.98);
-        const blastR = (36 + t * 125) * pos.scale;
-        const aGrad = ctx.createRadialGradient(pos.x, pos.y - 30 * pos.scale, 0, pos.x, pos.y - 30 * pos.scale, blastR);
-        aGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-        aGrad.addColorStop(0.35, 'rgba(254, 240, 138, 0.82)');
-        aGrad.addColorStop(0.7, 'rgba(239, 68, 68, 0.48)');
-        aGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
-        ctx.fillStyle = aGrad;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y - 30 * pos.scale, blastR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 4.5 * pos.scale;
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y, blastR * 1.15, blastR * 0.42, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        drawRoAsuraBlastStr(ctx, pos.x, pos.y, t, pos.scale);
+        if (t < 0.36) {
+          activeSpellFlash = { color: '#ef4444', alpha: (1 - t / 0.36) * 0.22 };
+        }
       }
       ctx.restore();
     }
+
+    // 4.25 Composite all queued official Gravity RO binary .STR WebGL2 skill effects!
+    flushRoBinaryStrEffects(ctx, w, h);
+
+    // 4.5 Biome-Matched Foreground Atmosphere Particles & Screen-Space Spell Flash
+    drawRoBattleStageAtmosphere(
+      ctx,
+      this.mapId,
+      isDungeonMap,
+      w,
+      h,
+      this.visualTime,
+      activeSpellFlash
+    );
 
     // 5. Authentic Classic RO Pixel-Art Bitmap Floating Damage Numbers & Skill Callouts
     for (const f of this.dmgNumbers) {
@@ -6398,24 +6810,8 @@ export class PveAutoBattleEngine {
       const pop = f.elapsed < 0.08 ? 1.38 - (f.elapsed / 0.08) * 0.38 : 1.0;
 
       if (f.style === 'crit') {
-        const rO = 19 * pos.scale * pop;
-        const rI = 11 * pos.scale * pop;
-        ctx.fillStyle = '#dc2626';
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        for (let s = 0; s < 20; s++) {
-          const rad = s % 2 === 0 ? rO : rI;
-          const ang = (s * Math.PI) / 10;
-          const px = sx + Math.cos(ang) * rad * 1.25;
-          const py = sy + Math.sin(ang) * rad * 0.85;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        drawRoBitmapNumber(ctx, f.text, sx, sy, Math.max(1.45, 1.85 * pos.scale * pop), 'yellow');
+        drawRoCritStarburst(ctx, sx, sy, 21, pos.scale * pop);
+        drawRoBitmapNumber(ctx, f.text, sx, sy, Math.max(1.45, 1.88 * pos.scale * pop), 'yellow');
       } else if (f.style === 'callout') {
         ctx.font = `700 ${Math.round(12.5 * pos.scale)}px "Plus Jakarta Sans", sans-serif`;
         ctx.lineWidth = 3.5;

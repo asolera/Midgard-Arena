@@ -43,31 +43,31 @@ export const BG_IZLUDE_URL = './src/assets/images/ro_bg_izlude.jpg';
 export const BG_PRT_FILD01_URL = './src/assets/images/ro_bg_prt_fild01.jpg';
 export const BG_PRT_FILD05_URL = './src/assets/images/ro_bg_prt_fild05.jpg';
 export const BG_PRT_FILD07_URL = './src/assets/images/ro_bg_prt_fild07.jpg';
-export const BG_PRT_FILD09_URL = './src/assets/images/ro_prt_fild08_field_1796509003976.jpg';
+export const BG_PRT_FILD09_URL = './src/assets/images/ro_bg_prt_fild05.jpg';
 export const BG_MOC_FILD01_URL = './src/assets/images/ro_bg_sograt_desert.jpg';
 export const BG_MJOLNIR_10_URL = './src/assets/images/ro_bg_mt_mjolnir.jpg';
-export const BG_GEF_FILD_URL = './src/assets/images/ro_bg_gef_fild.jpg';
-export const BG_GEF_FILD07_URL = './src/assets/images/ro_bg_gef_fild07.jpg';
+export const BG_GEF_FILD_URL = './src/assets/images/ro_bg_prt_fild01.jpg';
+export const BG_GEF_FILD07_URL = './src/assets/images/ro_bg_gef_pond.jpg';
 export const BG_GEF_POND_URL = './src/assets/images/ro_bg_gef_pond.jpg';
 export const BG_GEF_WOODS_URL = './src/assets/images/ro_bg_gef_woods.jpg';
 export const BG_GEF_LAKE_URL = './src/assets/images/ro_bg_gef_lake.jpg';
-export const BG_GEF_KOBOLD_URL = './src/assets/images/ro_bg_gef_kobold.jpg';
-export const BG_GEF_GOBLIN_URL = './src/assets/images/ro_bg_gef_goblin.jpg';
-export const BG_GEF_ORC_VILLAGE_URL = './src/assets/images/ro_bg_gef_orc_village.jpg';
-export const BG_GEF_ORC_ENTRANCE_URL = './src/assets/images/ro_bg_gef_orc_entrance.jpg';
+export const BG_GEF_KOBOLD_URL = './src/assets/images/ro_bg_gef_woods.jpg';
+export const BG_GEF_GOBLIN_URL = './src/assets/images/ro_bg_prt_fild07.jpg';
+export const BG_GEF_ORC_VILLAGE_URL = './src/assets/images/ro_bg_gef_woods.jpg';
+export const BG_GEF_ORC_ENTRANCE_URL = './src/assets/images/ro_bg_prt_fild05.jpg';
 export const BG_ORCSDUN01_URL = './src/assets/images/ro_bg_orcsdun01.jpg';
 export const BG_ORCSDUN02_URL = './src/assets/images/ro_bg_orcsdun02.jpg';
 export const BG_PAY_FILD_URL = './src/assets/images/ro_bg_pay_fild.jpg';
-export const BG_PRT_SEWB1_URL = './src/assets/images/ro_bg_prt_sewb1_iso.jpg';
+export const BG_PRT_SEWB1_URL = './src/assets/images/ro_bg_prt_sewb2_iso.jpg';
 export const BG_PRT_SEWB2_URL = './src/assets/images/ro_bg_prt_sewb2_iso.jpg';
 export const BG_PRT_SEWB3_URL = './src/assets/images/ro_bg_prt_sewb3_iso.jpg';
-export const BG_PRT_SEWB4_URL = './src/assets/images/ro_bg_prt_sewb4_iso.jpg';
+export const BG_PRT_SEWB4_URL = './src/assets/images/ro_bg_prt_sewb3_iso.jpg';
 export const BG_IZLU2DUN_URL = './src/assets/images/ro_bg_izlu2dun.jpg';
-export const BG_IZ_DUN00_URL = './src/assets/images/byalan_floor1_1796779459034.jpg';
-export const BG_IZ_DUN01_URL = './src/assets/images/byalan_floor2_1796779459995.jpg';
-export const BG_IZ_DUN02_URL = './src/assets/images/byalan_floor3_1796779460721.jpg';
-export const BG_IZ_DUN03_URL = './src/assets/images/byalan_floor4_1796779461972.jpg';
-export const BG_IZ_DUN04_URL = './src/assets/images/byalan_floor5_1796779462159.jpg';
+export const BG_IZ_DUN00_URL = './src/assets/images/ro_bg_iz_dun04.jpg';
+export const BG_IZ_DUN01_URL = './src/assets/images/ro_bg_iz_dun04.jpg';
+export const BG_IZ_DUN02_URL = './src/assets/images/ro_bg_iz_dun04.jpg';
+export const BG_IZ_DUN03_URL = './src/assets/images/ro_bg_iz_dun04.jpg';
+export const BG_IZ_DUN04_URL = './src/assets/images/ro_bg_iz_dun04.jpg';
 export const PRT_FILD00_MINIMAP_URL = './src/assets/maps/minimap_prt_fild00.png';
 export const PRT_FILD08_MINIMAP_URL = './src/assets/maps/minimap_prt_fild08.png';
 export const PRT_FILD05_MINIMAP_URL = './src/assets/maps/minimap_prt_fild05.png';
@@ -8084,6 +8084,25 @@ export const SKILLS_DB: Record<string, SkillNodeDef> = {
     description: 'Prevents flinching from enemy hits and boosts MDEF.',
     effectSummary: (lv) => `No flinch & MDEF +${lv} for ${10 + lv * 3}s`,
   },
+  sm_fatalblow: {
+    id: 'sm_fatalblow',
+    job: 'swordman',
+    name: 'Fatal Blow',
+    type: 'passive',
+    maxLevel: 1,
+    prereqs: [{ skillId: 'sm_bash', level: 6 }],
+    description: 'Aprimora Bash (Quest Skill), adicionando +15% de chance extra de Atordoar e +10% dano.',
+    effectSummary: () => 'Bash: +15% Stun e +10% dano',
+  },
+  sm_autoberserk: {
+    id: 'sm_autoberserk',
+    job: 'swordman',
+    name: 'Auto Berserk',
+    type: 'passive',
+    maxLevel: 1,
+    description: 'Fúria passiva (Quest Skill): concede +10 ATK e +5% MaxHP permanentes.',
+    effectSummary: () => '+10 ATK, +5% MaxHP permanentes',
+  },
 
   // === ARCHER ===
   ac_owl: {
@@ -8151,6 +8170,30 @@ export const SKILLS_DB: Record<string, SkillNodeDef> = {
     targetType: 'aoeEnemy',
     description: 'Rains arrows across an area, striking all nearby monsters.',
     effectSummary: (lv) => `${75 + lv * 5}% ATK AoE`,
+  },
+  ac_makingarrow: {
+    id: 'ac_makingarrow',
+    job: 'archer',
+    name: 'Arrow Crafting',
+    type: 'passive',
+    maxLevel: 1,
+    description: 'Domínio artesanal de flechas (Quest Skill): concede +8 ATK permanente com Arcos.',
+    effectSummary: () => '+8 ATK com Arcos',
+  },
+  ac_chargearrow: {
+    id: 'ac_chargearrow',
+    job: 'archer',
+    name: 'Charge Arrow',
+    type: 'active',
+    maxLevel: 1,
+    spCost: () => 15,
+    castTime: () => 0.4,
+    cooldown: 2.4,
+    range: 8.5,
+    element: 'neutral',
+    targetType: 'enemy',
+    description: 'Dispara uma flecha carregada (Quest Skill) causando 160% ATK e empurrando/atrasando o inimigo.',
+    effectSummary: () => '160% ATK + empurrão e atraso',
   },
 
   // === MAGE ===
@@ -8302,6 +8345,37 @@ export const SKILLS_DB: Record<string, SkillNodeDef> = {
     description: 'Amaldiçoa o inimigo com petrificação, atordoando-o e causando dano de Terra.',
     effectSummary: (lv) => `${110 + lv * 15}% MATK Terra + ${25 + lv * 4}% Petrificar`,
   },
+  mg_sight: {
+    id: 'mg_sight',
+    job: 'mage',
+    name: 'Sight',
+    type: 'active',
+    maxLevel: 1,
+    spCost: () => 10,
+    castTime: () => 0,
+    cooldown: 16,
+    range: 1,
+    element: 'fire',
+    targetType: 'self',
+    description: 'Invoca uma chama espiritual reveladora que aumenta HIT (+10) e MATK (+6%) por 40s.',
+    effectSummary: () => '+10 HIT, +6% MATK (40s)',
+  },
+  mg_firewall: {
+    id: 'mg_firewall',
+    job: 'mage',
+    name: 'Fire Wall',
+    type: 'active',
+    maxLevel: 10,
+    prereqs: [{ skillId: 'mg_fireball', level: 5 }],
+    spCost: () => 40,
+    castTime: (lv) => Math.max(0.45, 1.3 - lv * 0.08),
+    cooldown: 3.0,
+    range: 7.5,
+    element: 'fire',
+    targetType: 'aoeEnemy',
+    description: 'Ergue uma muralha flamejante que queima inimigos próximos em múltiplos golpes e atrasa seu avanço.',
+    effectSummary: (lv) => `${Math.min(6, 2 + Math.floor(lv / 2))}× 55% MATK Fogo AoE + atraso`,
+  },
 
   // === THIEF ===
   tf_double: {
@@ -8351,6 +8425,77 @@ export const SKILLS_DB: Record<string, SkillNodeDef> = {
     targetType: 'enemy',
     description: 'Poison-element strike that adds bonus flat damage and may Poison the foe.',
     effectSummary: (lv) => `100% Poison ATK + ${lv * 15} bonus dmg`,
+  },
+  tf_hiding: {
+    id: 'tf_hiding',
+    job: 'thief',
+    name: 'Hiding',
+    type: 'active',
+    maxLevel: 10,
+    prereqs: [{ skillId: 'tf_steal', level: 5 }],
+    spCost: () => 10,
+    castTime: () => 0,
+    cooldown: 18,
+    range: 1,
+    element: 'neutral',
+    targetType: 'self',
+    description: 'Esconde-se nas sombras elevando drasticamente FLEE e Esquiva Perfeita.',
+    effectSummary: (lv) => `+${10 + lv * 3} FLEE, +${Math.ceil(lv / 2)} Esquiva Perf. (${25 + lv * 5}s)`,
+  },
+  tf_detoxify: {
+    id: 'tf_detoxify',
+    job: 'thief',
+    name: 'Detoxify',
+    type: 'active',
+    maxLevel: 1,
+    prereqs: [{ skillId: 'tf_envenom', level: 3 }],
+    spCost: () => 10,
+    castTime: () => 0,
+    cooldown: 10,
+    range: 7.0,
+    element: 'neutral',
+    targetType: 'self',
+    description: 'Purifica venenos e restaura 12% do HP máximo imediatamente.',
+    effectSummary: () => 'Purifica veneno e cura 12% MaxHP',
+  },
+  tf_sprinklesand: {
+    id: 'tf_sprinklesand',
+    job: 'thief',
+    name: 'Sand Attack',
+    type: 'active',
+    maxLevel: 1,
+    spCost: () => 9,
+    castTime: () => 0,
+    cooldown: 2.4,
+    range: 2.0,
+    element: 'earth',
+    targetType: 'enemy',
+    description: 'Arremessa areia nos olhos do inimigo (Quest Skill): 130% ATK Terra + 25% chance de Cegar/Atordoar.',
+    effectSummary: () => '130% ATK Terra + 25% Cegar/Stun',
+  },
+  tf_throwstone: {
+    id: 'tf_throwstone',
+    job: 'thief',
+    name: 'Throw Stone',
+    type: 'active',
+    maxLevel: 1,
+    spCost: () => 2,
+    castTime: () => 0,
+    cooldown: 1.8,
+    range: 7.0,
+    element: 'neutral',
+    targetType: 'enemy',
+    description: 'Arremessa uma pedra à distância (Quest Skill) com chance de atordoar o alvo.',
+    effectSummary: () => '115% ATK à distância + 15% Stun',
+  },
+  tf_backsliding: {
+    id: 'tf_backsliding',
+    job: 'thief',
+    name: 'Back Slide',
+    type: 'passive',
+    maxLevel: 1,
+    description: 'Esquiva acrobática (Quest Skill) que concede +6 FLEE e +2 Esquiva Perfeita permanentes.',
+    effectSummary: () => '+6 FLEE, +2 Esquiva Perfeita',
   },
 
   // === MERCHANT ===
@@ -8567,6 +8712,38 @@ export const SKILLS_DB: Record<string, SkillNodeDef> = {
     description: 'Calls down a radiant spear of Holy Light dealing 125% MATK.',
     effectSummary: () => '125% Holy MATK strike',
   },
+  al_decagi: {
+    id: 'al_decagi',
+    job: 'acolyte',
+    name: 'Decrease AGI',
+    type: 'active',
+    maxLevel: 10,
+    prereqs: [{ skillId: 'al_incagi', level: 1 }],
+    spCost: (lv) => 13 + lv * 2,
+    castTime: () => 0.45,
+    cooldown: 4.5,
+    range: 7.5,
+    element: 'holy',
+    targetType: 'enemy',
+    description: 'Reduz a agilidade do monstro, atrasando seus ataques e reduzindo sua DEF em 15%.',
+    effectSummary: (lv) => `Lentidão (${(0.8 + lv * 0.12).toFixed(1)}s) + DEF -${10 + lv}%`,
+  },
+  al_pneuma: {
+    id: 'al_pneuma',
+    job: 'acolyte',
+    name: 'Pneuma',
+    type: 'active',
+    maxLevel: 1,
+    prereqs: [{ skillId: 'al_dp', level: 4 }],
+    spCost: () => 10,
+    castTime: () => 0.25,
+    cooldown: 16,
+    range: 1,
+    element: 'holy',
+    targetType: 'ally',
+    description: 'Barreira sagrada que protege a equipe com +10 DEF e +10 FLEE por 30s.',
+    effectSummary: () => 'Equipe: +10 DEF, +10 FLEE (30s)',
+  },
   ...SECOND_CLASS_SKILLS_DB,
   ...TRANS_CLASS_SKILLS_DB,
 };
@@ -8611,8 +8788,56 @@ export function getSkillsForJob(job: RpgJobClass): SkillNodeDef[] {
   return list;
 }
 
+const SKILL_ICON_ALIASES: Record<string, string> = {
+  sm_fatalblow: 'sm_bash',
+  sm_autoberserk: 'lk_berserk',
+  ac_makingarrow: 'ac_double',
+  ac_chargearrow: 'ac_double',
+  mg_sight: 'mg_fireball',
+  mg_firewall: 'wz_firepillar',
+  tf_hiding: 'st_chasewalk',
+  tf_detoxify: 'tf_envenom',
+  tf_sprinklesand: 'tf_miss',
+  tf_throwstone: 'tf_double',
+  tf_backsliding: 'tf_miss',
+  al_decagi: 'al_incagi',
+  al_pneuma: 'al_angelus',
+  kn_spearboomerang: 'kn_pierce',
+  kn_cavaliermastery: 'kn_riding',
+  cr_spearquicken: 'kn_twohandquicken',
+  wz_quagmire: 'wz_heavendrive',
+  sa_landprotector: 'sa_deluge',
+  ht_detecting: 'ht_falcon',
+  ht_skidtrap: 'ht_anklesnare',
+  ht_freezingtrap: 'mg_frostdiver',
+  ht_shockwave: 'ht_blastmine',
+  ht_sandman: 'ht_landmine',
+  as_left: 'as_right',
+  as_cloaking: 'st_chasewalk',
+  rg_swordmastery: 'sm_sword',
+  rg_tunneldrive: 'tf_miss',
+  rg_stripshield: 'rg_striparmor',
+  bs_iron: 'bs_hiltbinding',
+  bs_steel: 'bs_skin',
+  bs_oridecon: 'bs_weaponresearch',
+  bs_find_ore: 'mc_identify',
+  bs_repairweapon: 'bs_weaponperfect',
+  bs_greed: 'mc_vending',
+  bs_unfairlytrick: 'mc_mammonite',
+  am_axemastery: 'sm_sword',
+  am_cp_weapon: 'cr_fullprotection',
+  am_cp_armor: 'cr_fullprotection',
+  am_cp_shield: 'cr_fullprotection',
+  pr_aspersio: 'al_holylight',
+  pr_mace: 'mo_ironhand',
+  mo_explosion: 'ch_soulcollect',
+  mo_chaincombo: 'mo_tripleattack',
+  mo_combofinish: 'ch_palmstrike',
+};
+
 export function getSkillIconUrl(skillId: string): string {
-  return `./src/assets/skills/${skillId}.png`;
+  const iconId = SKILL_ICON_ALIASES[skillId] ?? skillId;
+  return `./src/assets/skills/${iconId}.png`;
 }
 
 export function getSkillsByTierForJob(job: RpgJobClass): Record<JobTier, SkillNodeDef[]> {

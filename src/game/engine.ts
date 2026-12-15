@@ -7,6 +7,21 @@ import {
   getElementalMultiplier,
   getStatPointBudget,
 } from './roData';
+import { drawRoBitmapNumber, drawRoCritStarburst } from '../rpg/roDamageFont';
+import {
+  drawRoBashSlashStr,
+  drawRoBuffAuraStr,
+  drawRoGrandCrossStr,
+  drawRoHealStr,
+  drawRoMagnumBreakStr,
+  drawRoStormGustStr,
+  drawRoStrRing,
+  drawRoStrSpark,
+  drawRoVermilionStr,
+  preloadRoStrTextures,
+} from '../rpg/roStrEffects';
+import { flushRoBinaryStrEffects } from '../rpg/roFormats/roStrRenderer';
+import { drawRoVfxSprite, preloadRoVfxSprites } from '../rpg/roVfxSprites';
 import { drawROUnit, getFalconSprite, preloadOfficialSprites } from './spriteRenderer';
 import {
   BaseStats,
@@ -90,6 +105,8 @@ export class ROArenaEngine {
   constructor() {
     this.loadBackground();
     preloadOfficialSprites();
+    preloadRoVfxSprites();
+    preloadRoStrTextures();
     this.reset('TITLE');
   }
 
@@ -2396,8 +2413,9 @@ export class ROArenaEngine {
     // 6. Render Projectiles
     this.renderProjectiles(ctx);
 
-    // 7. Render Slash / Burst Skill VFX
+    // 7. Render Slash / Burst Skill VFX + Official Gravity RO Binary .STR WebGL2 Layer
     this.renderSlashes(ctx);
+    flushRoBinaryStrEffects(ctx, w, h);
 
     // 8. Render Particles
     this.renderParticles(ctx);
@@ -2421,101 +2439,30 @@ export class ROArenaEngine {
       ctx.translate(center.x, center.y);
       ctx.globalAlpha = fade;
 
+      const cycleT = (this.visualTime * 0.72 + z.x * 0.17 + z.y * 0.13) % 1;
       if (z.type === 'stormGust') {
-        const grad = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
-        grad.addColorStop(0, 'rgba(186, 230, 253, 0.36)');
-        grad.addColorStop(0.7, 'rgba(56, 189, 248, 0.25)');
-        grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Spinning RO blue rune ring
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        for (let s = 0; s < 6; s++) {
-          const a = this.visualTime * 1.8 + (s * Math.PI) / 3;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(a) * rx * 0.3, Math.sin(a) * ry * 0.3);
-          ctx.lineTo(Math.cos(a) * rx * 0.88, Math.sin(a) * ry * 0.88);
-          ctx.stroke();
-        }
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = fade;
+        drawRoStormGustStr(ctx, center.x, center.y, cycleT, center.scale * 1.0, Math.max(3.2, z.radius * 0.95));
       } else if (z.type === 'lordOfVermilion') {
-        const grad = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
-        grad.addColorStop(0, 'rgba(250, 204, 21, 0.32)');
-        grad.addColorStop(0.65, 'rgba(168, 85, 247, 0.28)');
-        grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = fade;
+        drawRoVermilionStr(ctx, center.x, center.y, cycleT, center.scale * 1.0);
       } else if (z.type === 'grandCross') {
-        // Radiant isometric golden Holy Cross!
-        const pulse = 0.75 + Math.sin(this.visualTime * 22) * 0.25;
-        ctx.fillStyle = `rgba(254, 240, 138, ${0.58 * pulse})`;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-
-        // Cross arm 1
-        ctx.beginPath();
-        ctx.moveTo(-rx, -ry * 0.28);
-        ctx.lineTo(rx, ry * 0.28);
-        ctx.lineTo(rx * 0.85, ry * 0.55);
-        ctx.lineTo(-rx * 0.85, -ry * 0.55);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Cross arm 2
-        ctx.beginPath();
-        ctx.moveTo(-rx * 0.85, ry * 0.55);
-        ctx.lineTo(rx * 0.85, -ry * 0.55);
-        ctx.lineTo(rx, -ry * 0.28);
-        ctx.lineTo(-rx, ry * 0.28);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        const gcT = Math.max(0.08, Math.min(0.92, 1 - z.remaining / 1.4));
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = fade;
+        drawRoGrandCrossStr(ctx, center.x, center.y, gcT, center.scale * 0.92, Math.max(3.2, z.radius * 0.95), '#fef08a');
       } else if (z.type === 'sanctuary') {
-        const grad = ctx.createRadialGradient(0, 0, 5, 0, 0, rx);
-        grad.addColorStop(0, 'rgba(134, 239, 172, 0.42)');
-        grad.addColorStop(0.75, 'rgba(34, 197, 94, 0.22)');
-        grad.addColorStop(1, 'rgba(34, 197, 94, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(187, 247, 208, 0.85)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        drawRoStrRing(ctx, 0, 0, rx * 0.92, ry * 0.92, this.visualTime * 1.1, '#4ade80', 0.85 * fade);
+        drawRoStrRing(ctx, 0, 0, rx * 0.56, ry * 0.56, -this.visualTime * 1.8, '#bbf7d0', 0.66 * fade);
+        drawRoStrSpark(ctx, 0, -10 * center.scale, rx * 0.42, this.visualTime * 1.2, '#86efac', 0.45 * fade, 0.48);
       } else if (z.type === 'pneuma') {
-        // Pale green protective mist
-        const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, rx);
-        grad.addColorStop(0, 'rgba(167, 243, 208, 0.34)');
-        grad.addColorStop(0.8, 'rgba(52, 211, 153, 0.22)');
-        grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.setLineDash([6, 4]);
-        ctx.strokeStyle = 'rgba(167, 243, 208, 0.85)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        drawRoStrRing(ctx, 0, 0, rx * 0.92, ry * 0.92, this.visualTime * 1.6, '#6ee7b7', 0.82 * fade);
+        drawRoStrRing(ctx, 0, -14 * center.scale, rx * 0.78, ry * 0.78, -this.visualTime * 1.9, '#a7f3d0', 0.52 * fade);
       } else if (z.type === 'ankleSnare') {
         // Metallic bear trap on the sandstone floor
         ctx.fillStyle = '#334155';
@@ -2621,18 +2568,10 @@ export class ROArenaEngine {
           drawOneArrow(0);
         }
       } else if (p.type === 'jupitelThunder') {
-        // Crackling electric sphere!
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = '#e0f2fe';
-        ctx.beginPath();
-        ctx.arc(0, 0, 10 * pos.scale, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 15 * pos.scale, 0, Math.PI * 2);
-        ctx.stroke();
+        // Authentic RO Jupitel Thunder crackling lightning orb sprite + additive star glow
+        const jtT = (this.visualTime * 2.4) % 1;
+        drawRoVfxSprite(ctx, 'jupitel', 0, 20 * pos.scale, jtT, pos.scale * 0.72, 1.0, 0.96);
+        drawRoStrSpark(ctx, 0, 0, 22 * pos.scale, this.visualTime * 10, '#7dd3fc', 0.88);
       } else if (p.type === 'shieldBoomerang') {
         ctx.rotate(this.visualTime * 18);
         ctx.fillStyle = '#f59e0b';
@@ -2670,69 +2609,23 @@ export class ROArenaEngine {
       const alpha = 1 - t;
 
       ctx.save();
-      ctx.translate(pos.x, pos.y - 28 * pos.scale);
       ctx.globalAlpha = alpha;
 
       if (s.type === 'sonicBlow') {
-        // Rapid iconic crimson X-slashes!
-        ctx.strokeStyle = '#fda4af';
-        ctx.lineWidth = 4 * pos.scale;
-        const r = 34 * pos.scale * (0.7 + t * 0.5);
-        for (let i = 0; i < 4; i++) {
-          const a = i * 0.78 + t * 4;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(a) * -r, Math.sin(a) * -r);
-          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-          ctx.stroke();
-        }
+        drawRoBashSlashStr(ctx, pos.x, pos.y, t, pos.scale * 1.05, 1, '#fb7185', 'sonicblow');
       } else if (s.type === 'bowlingBash') {
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 7 * pos.scale;
-        const r = 56 * pos.scale * (0.65 + t * 0.55);
-        ctx.beginPath();
-        ctx.arc(0, 0, r, -0.9, 1.3);
-        ctx.stroke();
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 3 * pos.scale;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.82, -0.7, 1.1);
-        ctx.stroke();
+        drawRoBashSlashStr(ctx, pos.x, pos.y, t, pos.scale * 1.18, 1, '#f97316', 'bowling');
+        drawRoStrRing(ctx, pos.x, pos.y - 4 * pos.scale, (36 + t * 44) * pos.scale, (16 + t * 20) * pos.scale, t * 2, '#fde047', alpha * 0.72);
       } else if (s.type === 'magnumBreak') {
-        ctx.translate(0, 24 * pos.scale);
-        const r = 75 * pos.scale * (0.3 + t * 0.9);
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 6 * pos.scale * alpha;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r, r * 0.48, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        drawRoMagnumBreakStr(ctx, pos.x, pos.y, t, pos.scale * 0.92);
       } else if (s.type === 'bash') {
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 5 * pos.scale;
-        const r = 28 * pos.scale;
-        ctx.beginPath();
-        ctx.moveTo(-r, -r);
-        ctx.lineTo(r, r);
-        ctx.stroke();
-      } else if (s.type === 'healPillar' || s.type === 'buffAura') {
-        ctx.translate(0, 28 * pos.scale);
-        const w = 36 * pos.scale * (0.8 + t * 0.35);
-        const h = 95 * pos.scale;
-        const grad = ctx.createLinearGradient(0, -h, 0, 0);
-        grad.addColorStop(0, 'rgba(255,255,255,0)');
-        grad.addColorStop(0.5, s.color);
-        grad.addColorStop(1, 'rgba(255,255,255,0.1)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(-w * 0.5, -h, w, h);
+        drawRoBashSlashStr(ctx, pos.x, pos.y, t, pos.scale * 0.92, 1, '#fde047', 'bowling');
+      } else if (s.type === 'healPillar') {
+        drawRoHealStr(ctx, pos.x, pos.y, t, pos.scale * 0.92);
+      } else if (s.type === 'buffAura') {
+        drawRoBuffAuraStr(ctx, pos.x, pos.y, t, pos.scale * 0.92, 'blessing');
       } else if (s.type === 'lexAeterna') {
-        const r = 34 * pos.scale * (1.2 - t * 0.3);
-        ctx.strokeStyle = '#e879f9';
-        ctx.lineWidth = 4 * pos.scale;
-        ctx.beginPath();
-        ctx.moveTo(0, -r);
-        ctx.lineTo(0, r);
-        ctx.moveTo(-r * 0.7, -r * 0.25);
-        ctx.lineTo(r * 0.7, -r * 0.25);
-        ctx.stroke();
+        drawRoBuffAuraStr(ctx, pos.x, pos.y, t, pos.scale * 0.92, 'blessing', 'lexaeterna');
       }
 
       ctx.restore();
@@ -2797,39 +2690,29 @@ export class ROArenaEngine {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      // Pop-in elastic scale
-      const pop = f.elapsed < 0.08 ? 0.75 + (f.elapsed / 0.08) * 0.42 : 1.0;
+      // Classic RO punchy scale pop-in: bursts large then settles crisply
+      const pop = f.elapsed < 0.08 ? 1.34 - (f.elapsed / 0.08) * 0.34 : 1.0;
 
       if (f.style === 'crit') {
-        // Iconic Classic Ragnarok Online Red Starburst CRITICAL Badge!
-        const rOuter = 26 * pos.scale * f.scale * pop;
-        const rInner = 15 * pos.scale * f.scale * pop;
-        ctx.fillStyle = '#dc2626';
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        const spikes = 10;
-        for (let s = 0; s < spikes * 2; s++) {
-          const rad = s % 2 === 0 ? rOuter : rInner;
-          const ang = (s * Math.PI) / spikes;
-          const x = sx + Math.cos(ang) * rad * 1.25;
-          const y = sy + Math.sin(ang) * rad * 0.85;
-          if (s === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+        drawRoCritStarburst(ctx, sx, sy, 23, pos.scale * f.scale * pop);
+        const drewCrit = drawRoBitmapNumber(
+          ctx,
+          f.text,
+          sx,
+          sy,
+          Math.max(1.45, 1.88 * pos.scale * f.scale * pop),
+          'yellow'
+        );
+        if (!drewCrit) {
+          const fontSize = Math.round(20 * pos.scale * f.scale * pop);
+          ctx.font = `800 ${fontSize}px "JetBrains Mono", monospace`;
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#450a0a';
+          ctx.strokeText(f.text, sx, sy);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(f.text, sx, sy);
         }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        const fontSize = Math.round(21 * pos.scale * f.scale * pop);
-        ctx.font = `800 ${fontSize}px "JetBrains Mono", monospace`;
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = '#450a0a';
-        ctx.strokeText(f.text, sx, sy);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillText(f.text, sx, sy);
       } else if (f.style === 'callout') {
-        // Classic RO White-on-Black-Outline Skill Name Callout!
         const fontSize = Math.round(13.5 * pos.scale * f.scale);
         ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
         ctx.lineWidth = 4;
@@ -2838,23 +2721,47 @@ export class ROArenaEngine {
         ctx.fillStyle = '#f8fafc';
         ctx.fillText(f.text, sx, sy);
       } else {
-        const isNum = f.style !== 'miss' && f.style !== 'guard' && f.style !== 'lex';
-        const baseFont = isNum ? 18 : 13;
-        const fontSize = Math.round(baseFont * pos.scale * f.scale * pop);
-        ctx.font = `800 ${fontSize}px ${isNum ? '"JetBrains Mono", monospace' : '"Plus Jakarta Sans", sans-serif'}`;
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = '#0f172a';
-        ctx.strokeText(f.text, sx, sy);
+        const palette =
+          f.style === 'skill'
+            ? 'yellow'
+            : f.style === 'heal'
+              ? 'green'
+              : f.style === 'poison'
+                ? 'purple'
+                : 'white';
+        const basePxScale = f.style === 'skill' ? 1.86 : f.style === 'normal' ? 1.72 : 1.56;
+        const drewBitmap =
+          f.style !== 'miss' &&
+          f.style !== 'guard' &&
+          f.style !== 'lex' &&
+          drawRoBitmapNumber(
+            ctx,
+            f.text,
+            sx,
+            sy,
+            Math.max(1.25, basePxScale * pos.scale * f.scale * pop),
+            palette
+          );
 
-        if (f.style === 'skill') ctx.fillStyle = '#fde047'; // Classic RO Yellow skill damage
-        else if (f.style === 'heal') ctx.fillStyle = '#4ade80'; // Classic RO Emerald Heal
-        else if (f.style === 'poison') ctx.fillStyle = '#c084fc'; // RO Purple Poison
-        else if (f.style === 'lex') ctx.fillStyle = '#f0abfc';
-        else if (f.style === 'guard') ctx.fillStyle = '#93c5fd';
-        else if (f.style === 'miss') ctx.fillStyle = '#e2e8f0';
-        else ctx.fillStyle = '#ffffff'; // Classic RO White normal hit
+        if (!drewBitmap) {
+          const isNum = f.style !== 'miss' && f.style !== 'guard' && f.style !== 'lex';
+          const baseFont = isNum ? 17 : 13;
+          const fontSize = Math.round(baseFont * pos.scale * f.scale * pop);
+          ctx.font = `800 ${fontSize}px ${isNum ? '"JetBrains Mono", monospace' : '"Plus Jakarta Sans", sans-serif'}`;
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#0f172a';
+          ctx.strokeText(f.text, sx, sy);
 
-        ctx.fillText(f.text, sx, sy);
+          if (f.style === 'skill') ctx.fillStyle = '#fde047';
+          else if (f.style === 'heal') ctx.fillStyle = '#4ade80';
+          else if (f.style === 'poison') ctx.fillStyle = '#c084fc';
+          else if (f.style === 'lex') ctx.fillStyle = '#f0abfc';
+          else if (f.style === 'guard') ctx.fillStyle = '#93c5fd';
+          else if (f.style === 'miss') ctx.fillStyle = '#e2e8f0';
+          else ctx.fillStyle = '#ffffff';
+
+          ctx.fillText(f.text, sx, sy);
+        }
       }
 
       ctx.restore();

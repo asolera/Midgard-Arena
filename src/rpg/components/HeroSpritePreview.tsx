@@ -98,10 +98,17 @@ export function HeroSpritePreview({
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
 
+    let isVisible = true;
+    let observer: IntersectionObserver | null = null;
+
     const tick = (now: number) => {
       if (cancelled) return;
-      // Throttle preview canvas to ~30fps for buttery smoothness with minimal CPU overhead
-      if (now - lastDraw >= 32) {
+      if (!isVisible || (typeof document !== 'undefined' && document.hidden)) {
+        rafId = 0;
+        return;
+      }
+      // Throttle preview canvas to ~24-30fps for smooth motion with minimal mobile CPU overhead
+      if (now - lastDraw >= 40) {
         lastDraw = now;
         const elapsed = (now - startTime) / 1000 + phaseSeed;
         drawFrame(elapsed);
@@ -109,11 +116,35 @@ export function HeroSpritePreview({
       rafId = requestAnimationFrame(tick);
     };
 
+    const startLoop = () => {
+      if (cancelled || rafId !== 0) return;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          isVisible = Boolean(entry?.isIntersecting);
+          if (isVisible) {
+            lastDraw = 0;
+            startLoop();
+          } else if (rafId !== 0) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { threshold: 0.01 }
+      );
+      observer.observe(canvas);
+    }
+
     drawFrame(phaseSeed);
-    rafId = requestAnimationFrame(tick);
+    startLoop();
     return () => {
       cancelled = true;
-      cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      if (rafId !== 0) cancelAnimationFrame(rafId);
     };
   }, [
     job,

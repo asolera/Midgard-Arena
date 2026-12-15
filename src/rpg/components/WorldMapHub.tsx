@@ -17,6 +17,7 @@ import {
   Eye,
   Flame,
   Gift,
+  Heart,
   HeartPulse,
   HelpCircle,
   LocateFixed,
@@ -25,6 +26,7 @@ import {
   Music,
   Plus,
   RotateCcw,
+  Search,
   Settings,
   Shield,
   ShoppingBag,
@@ -61,6 +63,7 @@ import {
   getDifficultySpawnWeights,
   getMapDifficultyGoal,
   getMapMasteryReward,
+  getMapUnlockCost,
   getPreRenewalElementMult,
   getSkillIconUrl,
   getTownNpcs,
@@ -76,6 +79,7 @@ import {
   canSpendStatPoints,
   computeRpgDerivedStats,
   computeTotalAccountWeight,
+  evaluateMapLevelMatch,
   formatBuffRemaining,
   getActiveAspdPotion,
   getActiveSkillBuffs,
@@ -85,6 +89,11 @@ import {
 } from '../formulas';
 import { AccountState, MapDifficulty, PlayerCharacter, PronteraNpcId, RoElement } from '../types';
 import { HeroSpritePreview } from './HeroSpritePreview';
+import {
+  getItemCategoryNameClass,
+  getItemCategoryStaticSurfaceClass,
+} from './itemCategoryStyles';
+import { MapSearchModal } from './MapSearchModal';
 import { MonsterSpritePreview } from './MonsterSpritePreview';
 import { ActiveRpgWindow } from './RpgWindows';
 import { TutorialTargetId } from './WorldMapTutorial';
@@ -110,6 +119,7 @@ interface WorldMapHubProps {
   onUnlockPartySlot: () => void;
   onUnlockMap: (mapId: string, cost: number) => void;
   onTravelToMap: (mapId: string) => void;
+  onToggleFavoriteMap: (mapId: string) => void;
   onOpenNpc: (npcId: PronteraNpcId) => void;
   onToggleSit: (charId: string) => void;
   onStandAllParty: () => void;
@@ -173,6 +183,7 @@ export function WorldMapHub({
   onUnlockPartySlot,
   onUnlockMap,
   onTravelToMap,
+  onToggleFavoriteMap,
   onOpenNpc,
   onToggleSit,
   onStandAllParty,
@@ -198,6 +209,9 @@ export function WorldMapHub({
     difficulty: MapDifficulty;
   } | null>(null);
   const [audioSnap, setAudioSnap] = useState(() => roAudio.getSettings());
+  const [showMapSearch, setShowMapSearch] = useState(false);
+  const [mapSearchInitialId, setMapSearchInitialId] = useState<string | null>(null);
+  const [showFavoritesPopover, setShowFavoritesPopover] = useState(false);
   const [mobileTab, setMobileTab] = useState<'map' | 'info' | 'shop'>('map');
   const [showMonsters, setShowMonsters] = useState(true);
   const [showNpcs, setShowNpcs] = useState(true);
@@ -766,11 +780,14 @@ export function WorldMapHub({
           {/* Manage Team Quick Button */}
           <button
             onClick={() => onOpenWindow('party')}
+            aria-label={`Gerenciar Equipe (${partyMembers.length}/${account.unlockedPartySlots})`}
+            title={`Gerenciar Equipe (${partyMembers.length}/${account.unlockedPartySlots})`}
             className="flex h-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed border-[#c8a15a]/50 bg-[#19130e] px-2.5 text-[10.5px] font-bold text-[#f0c774] transition hover:border-[#fef08a] hover:bg-[#261d14] cursor-pointer sm:h-[68px] sm:gap-1 sm:px-3 sm:text-[11px]"
           >
             <Users className="h-4 w-4" />
-            <span>
-              Equipe ({partyMembers.length}/{account.unlockedPartySlots})
+            <span className="font-mono-num">
+              <span className="hidden sm:inline">Equipe </span>
+              ({partyMembers.length}/{account.unlockedPartySlots})
             </span>
           </button>
 
@@ -790,6 +807,7 @@ export function WorldMapHub({
                   roAudio.playUiOpen();
                   setShowAspdPotionsModal(true);
                 }}
+                aria-label="Poções ASPD"
                 title="Ativar Poções de Velocidade de Ataque (Concentration, Awakening, Berserk)"
                 className={`relative flex h-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border px-2.5 text-[10.5px] font-bold transition cursor-pointer sm:h-[68px] sm:gap-1 sm:px-3 sm:text-[11px] ${
                   activeBuffCount > 0
@@ -800,15 +818,25 @@ export function WorldMapHub({
                 }`}
               >
                 <Zap
-                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                  className={`h-4 w-4 ${
                     activeBuffCount > 0 ? 'text-amber-300' : 'text-[#f0c774]'
                   }`}
                 />
-                <span>Poções ASPD</span>
-                <span className="font-mono-num text-[9px] font-extrabold text-[#d6c29f] sm:text-[9.5px]">
-                  {activeBuffCount > 0
-                    ? `${activeBuffCount}/${partyMembers.length} ativo${activeBuffCount > 1 ? 's' : ''}`
-                    : `${totalAspdPots} na bolsa`}
+                <span className="hidden sm:inline">Poções ASPD</span>
+                <span className="font-mono-num text-[9.5px] font-extrabold text-[#d6c29f]">
+                  {activeBuffCount > 0 ? (
+                    <>
+                      {activeBuffCount}/{partyMembers.length}
+                      <span className="hidden sm:inline">
+                        {' '}ativo{activeBuffCount > 1 ? 's' : ''}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      ×{totalAspdPots}
+                      <span className="hidden sm:inline"> na bolsa</span>
+                    </>
+                  )}
                 </span>
               </button>
             );
@@ -823,18 +851,202 @@ export function WorldMapHub({
                 onSwitchChar(jobChangeReadyChar.id);
                 onOpenWindow('jobChange');
               }}
-              className={`flex shrink-0 animate-pulse items-center gap-1 rounded border-2 px-2.5 py-1 text-[11px] font-extrabold text-white whitespace-nowrap cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
+              aria-label={
+                canRebirth(jobChangeReadyChar)
+                  ? `Transcender (${jobChangeReadyChar.name})`
+                  : `Mudar Classe (${jobChangeReadyChar.name})`
+              }
+              title={
+                canRebirth(jobChangeReadyChar)
+                  ? `Transcender (${jobChangeReadyChar.name})`
+                  : `Mudar Classe (${jobChangeReadyChar.name})`
+              }
+              className={`flex shrink-0 animate-pulse items-center gap-1 rounded border-2 px-2 py-1 text-[11px] font-extrabold text-white whitespace-nowrap cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                 canRebirth(jobChangeReadyChar)
                   ? 'border-fuchsia-200 bg-gradient-to-b from-violet-600 to-purple-900 shadow-[0_0_18px_rgba(217,70,239,0.55)]'
                   : 'border-[#fef08a] bg-gradient-to-b from-[#ca8a04] to-[#854d0e] shadow-[0_0_16px_rgba(254,240,138,0.45)]'
               }`}
             >
-              <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              {canRebirth(jobChangeReadyChar)
-                ? `Transcender (${jobChangeReadyChar.name})`
-                : `Mudar Classe (${jobChangeReadyChar.name})`}
+              <Crown className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">
+                {canRebirth(jobChangeReadyChar)
+                  ? `Transcender (${jobChangeReadyChar.name})`
+                  : `Mudar Classe (${jobChangeReadyChar.name})`}
+              </span>
             </button>
           )}
+
+          {/* Quick Map Search (Lupa) & Quick Favorites Popover — accessible from any mobile tab or desktop */}
+          <div className="relative flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                roAudio.playUiOpen();
+                setShowFavoritesPopover(false);
+                setMapSearchInitialId(null);
+                setShowMapSearch(true);
+              }}
+              aria-label="Pesquisar mapas, monstros e drops"
+              title="Pesquisar mapas, monstros ou itens dropados"
+              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#f0c774]/65 bg-[#261d13] px-2 text-[11px] font-extrabold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#342718] cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">Mapas</span>
+            </button>
+
+            {(() => {
+              const favIds = (account.favoriteMaps ?? []).filter((id) => Boolean(MAPS_DB[id]));
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      roAudio.playUiClick();
+                      setShowFavoritesPopover((v) => !v);
+                    }}
+                    aria-label={`Mapas favoritos (${favIds.length})`}
+                    title="Acesso rápido aos mapas favoritos"
+                    className={`flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-extrabold transition cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5 ${
+                      showFavoritesPopover || favIds.length > 0
+                        ? 'border-rose-400/60 bg-[#2a151c] text-rose-200 hover:border-rose-300 hover:bg-[#381b25]'
+                        : 'border-[#c8a15a]/40 bg-[#1a140f] text-[#b9a78a] hover:border-rose-300/60 hover:text-rose-200'
+                    }`}
+                  >
+                    <Heart
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        favIds.length > 0 ? 'fill-rose-400 text-rose-300' : ''
+                      }`}
+                    />
+                    {favIds.length > 0 && (
+                      <span className="font-mono-num text-[10.5px]">{favIds.length}</span>
+                    )}
+                  </button>
+
+                  {showFavoritesPopover && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setShowFavoritesPopover(false)}
+                      />
+                      <div className="absolute top-[calc(100%+6px)] right-0 z-50 w-72 overflow-hidden rounded-lg border-2 border-[#d4b06b] bg-[#18120e] shadow-2xl sm:w-80">
+                        <div className="flex items-center justify-between border-b border-[#c8a15a]/30 bg-[#221a12] px-3 py-2">
+                          <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-200">
+                            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-300" />
+                            <span>Mapas Favoritos ({favIds.length})</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowFavoritesPopover(false)}
+                            aria-label="Fechar favoritos"
+                            className="rounded p-1 text-[#cbb89a] hover:text-white cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {favIds.length === 0 ? (
+                          <div className="p-4 text-center text-xs text-[#a8967a]">
+                            <p className="font-bold text-[#e6d5b8]">Nenhum favorito salvo</p>
+                            <p className="mt-1 text-[11px]">
+                              Toque no coração no painel do mapa ou na busca de mapas para acesso rápido.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowFavoritesPopover(false);
+                                setMapSearchInitialId(null);
+                                setShowMapSearch(true);
+                              }}
+                              className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-[#f0c774]/60 bg-[#2c2115] px-3 py-1.5 text-[11px] font-bold text-[#fef08a] hover:bg-[#3a2b1b] cursor-pointer"
+                            >
+                              <Search className="h-3.5 w-3.5" />
+                              Explorar Mapas
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="max-h-72 divide-y divide-[#c8a15a]/15 overflow-y-auto">
+                            {favIds.map((favId) => {
+                              const fMap = MAPS_DB[favId];
+                              if (!fMap) return null;
+                              const isHere = account.currentMapId === favId;
+                              const isUnlocked = account.unlockedMaps.includes(favId);
+                              const fEval = !fMap.isTown
+                                ? evaluateMapLevelMatch(favId, selectedChar.baseLevel)
+                                : null;
+                              const cost = adminMode ? 0 : getMapUnlockCost(favId);
+                              return (
+                                <div
+                                  key={`fav_pop_${favId}`}
+                                  className="flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-[#221a12]"
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={isHere || (isUnlocked && isTraveling)}
+                                    onClick={() => {
+                                      setShowFavoritesPopover(false);
+                                      if (isUnlocked) {
+                                        onTravelToMap(favId);
+                                      } else {
+                                        setMapSearchInitialId(favId);
+                                        setShowMapSearch(true);
+                                      }
+                                    }}
+                                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default cursor-pointer"
+                                  >
+                                    <img
+                                      src={fMap.minimapUrl}
+                                      alt=""
+                                      referrerPolicy="no-referrer"
+                                      className="h-9 w-9 shrink-0 rounded border border-[#c8a15a]/40 object-cover"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1 truncate text-xs font-extrabold text-[#fff4de]">
+                                        {!isUnlocked && <Lock className="h-3 w-3 shrink-0 text-[#c8a15a]" />}
+                                        <span className="truncate">{fMap.name}</span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-[10px] text-[#a8967a]">
+                                        <span className="font-mono-num text-[#d6be93]">{fMap.id}</span>
+                                        {isHere ? (
+                                          <span className="font-bold text-emerald-300">· Atual</span>
+                                        ) : !isUnlocked ? (
+                                          <span className="font-mono-num text-amber-300">
+                                            · {adminMode ? 'Grátis' : `${cost} pts`}
+                                          </span>
+                                        ) : fEval ? (
+                                          <span
+                                            className={`font-mono-num font-semibold ${
+                                              fEval.hasPenalty ? 'text-amber-300' : 'text-emerald-300'
+                                            }`}
+                                          >
+                                            · {fEval.hasPenalty ? `~${fEval.weightedExpPct}% EXP` : '100% EXP'}
+                                          </span>
+                                        ) : (
+                                          <span className="text-sky-300">· Cidade</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onToggleFavoriteMap(favId)}
+                                    aria-label={`Remover ${fMap.name} dos favoritos`}
+                                    title="Remover dos favoritos"
+                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-rose-300 hover:bg-rose-950/60 hover:text-rose-200 cursor-pointer"
+                                  >
+                                    <Heart className="h-3.5 w-3.5 fill-rose-400" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </>
+              );
+            })()}
+          </div>
 
           <div className="font-mono-num shrink-0 rounded border border-[#c8a15a]/40 bg-[#14100c] px-2.5 py-1 text-[11px] font-bold text-[#fde68a] sm:px-3 sm:py-1.5 sm:text-xs">
             {account.zeny.toLocaleString()} z
@@ -1110,6 +1322,7 @@ export function WorldMapHub({
         <button
           type="button"
           onClick={() => setMobileTab('info')}
+          aria-label={isTown ? 'Cidade e NPCs' : 'Local e Monstros'}
           className={`relative flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
             mobileTab === 'info'
               ? 'border-[#f5d999] bg-[#241b13] text-[#fef08a]'
@@ -1121,7 +1334,7 @@ export function WorldMapHub({
           ) : (
             <MapPin className="h-3.5 w-3.5 shrink-0" />
           )}
-          <span className="truncate">{isTown ? 'Cidade & NPCs' : 'Local & Mobs'}</span>
+          <span className="truncate">{isTown ? 'Cidade' : 'Local'}</span>
           {!isTown && unclaimedCurrentMapDiffs.length > 0 && (
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[#1a1208]">
               <Gift className="h-2.5 w-2.5" />
@@ -1131,6 +1344,7 @@ export function WorldMapHub({
         <button
           type="button"
           onClick={() => setMobileTab('shop')}
+          aria-label="Loja e Rotas"
           className={`flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
             mobileTab === 'shop'
               ? 'border-[#f5d999] bg-[#241b13] text-[#fef08a]'
@@ -1138,7 +1352,7 @@ export function WorldMapHub({
           }`}
         >
           <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">Loja & Rotas</span>
+          <span className="truncate">Loja</span>
           <span className="font-mono-num rounded bg-[#261d14] px-1 py-0.2 text-[9px] font-bold text-[#86efac]">
             {account.explorationPoints}
           </span>
@@ -1380,27 +1594,35 @@ export function WorldMapHub({
 
                     // Tone A: Unvisited / Locked Playable Map (Blue accent for Towns!)
                     if (!isUnlocked && !isHere) {
+                      const lockedCost = adminMode ? 0 : getMapUnlockCost(m.id);
                       return (
-                        <div
+                        <button
                           key={m.id}
-                          title={`${isTileTown ? 'Cidade: ' : ''}${m.name} (${m.id}) — Não visitado (libere na Loja de Exploração)`}
+                          type="button"
+                          onClick={() => {
+                            if (dragRef.current.moved) return;
+                            roAudio.playUiOpen();
+                            setMapSearchInitialId(m.id);
+                            setShowMapSearch(true);
+                          }}
+                          title={`${isTileTown ? 'Cidade: ' : ''}${m.name} (${m.id}) — Clique para ver detalhes e liberar (${adminMode ? 'Grátis' : `${lockedCost} pts`})`}
                           style={{
                             left: `${r.xPct}%`,
                             top: `${r.yPct}%`,
                             width: `${r.wPct}%`,
                             height: `${r.hPct}%`,
                           }}
-                          className={`group absolute z-10 border transition hover:z-20 ${
+                          className={`group absolute z-10 cursor-pointer border transition hover:z-20 ${
                             isTileTown
                               ? 'border-sky-400/80 bg-sky-950/55 hover:border-sky-300'
-                              : 'border-[#9b896e]/55 bg-[#090807]/50 hover:border-[#f0c774]/80'
+                              : 'border-[#9b896e]/55 bg-[#090807]/50 hover:border-[#f0c774]/85 hover:bg-[#1a140d]/60'
                           }`}
                         >
                           <div className="pointer-events-none flex h-full w-full items-center justify-center">
                             {isTileTown ? (
                               <Building2 className="h-3 w-3 text-sky-300/90 drop-shadow" />
                             ) : (
-                              <Lock className="h-3 w-3 text-[#b9a78a]/75 drop-shadow" />
+                              <Lock className="h-3 w-3 text-[#b9a78a]/75 drop-shadow group-hover:text-[#fef08a]" />
                             )}
                           </div>
                           <div
@@ -1415,15 +1637,18 @@ export function WorldMapHub({
                                 isTileTown ? 'text-sky-300' : 'text-[#f0c774]'
                               }`}
                             />
-                            Não visitado • {isTileTown ? 'Cidade: ' : ''}
-                            {m.name} ({m.id})
+                            {isTileTown ? 'Cidade: ' : ''}
+                            {m.name} ({m.id}) • {adminMode ? 'Liberar Grátis' : `${lockedCost} pts`}
                           </div>
-                        </div>
+                        </button>
                       );
                     }
 
                     // Tone B: Visited / Unlocked but Inactive Map (Blue for Towns, Emerald for Fields!)
                     if (!isHere) {
+                      const tileEval = !isTileTown
+                        ? evaluateMapLevelMatch(m.id, selectedChar.baseLevel)
+                        : null;
                       return (
                         <button
                           key={m.id}
@@ -1433,8 +1658,14 @@ export function WorldMapHub({
                             onTravelToMap(m.id);
                           }}
                           title={`Viajar para ${isTileTown ? 'Cidade: ' : ''}${m.name} (${m.id})${
-                            tileStars > 0 ? ` — ${tileStars}/${MAP_DIFFICULTY_ORDER.length} ★` : ''
-                          }`}
+                            tileEval
+                              ? ` • Lv ${tileEval.minMobLevel}-${tileEval.maxMobLevel} • ${
+                                  tileEval.hasPenalty
+                                    ? `Penalidade ~${tileEval.weightedExpPct}% EXP`
+                                    : '100% EXP (sem penalidade)'
+                                }`
+                              : ''
+                          }${tileStars > 0 ? ` — ${tileStars}/${MAP_DIFFICULTY_ORDER.length} ★` : ''}`}
                           style={{
                             left: `${r.xPct}%`,
                             top: `${r.yPct}%`,
@@ -1489,6 +1720,15 @@ export function WorldMapHub({
                           >
                             Viajar • {isTileTown ? 'Cidade: ' : ''}
                             {m.name} ({m.id})
+                            {tileEval && (
+                              <span
+                                className={`ml-1 font-mono-num ${
+                                  tileEval.hasPenalty ? 'text-amber-300' : 'text-emerald-300'
+                                }`}
+                              >
+                                • {tileEval.hasPenalty ? `~${tileEval.weightedExpPct}% EXP` : '100% EXP'}
+                              </span>
+                            )}
                             {tileStars > 0 && ` • ${'★'.repeat(tileStars)}`}
                           </div>
                         </button>
@@ -1606,8 +1846,23 @@ export function WorldMapHub({
                 </div>
               </div>
 
-              {/* Fixed World Map Zoom & Focus Controls (top-right) */}
+              {/* Fixed World Map Search, Zoom & Focus Controls (top-right) */}
               <div className="absolute top-2 right-2 z-30 flex items-center gap-1 rounded border border-[#c8a15a]/45 bg-[#14100c]/92 p-1 shadow-lg sm:top-3 sm:right-3">
+                <button
+                  type="button"
+                  data-map-control="true"
+                  onClick={() => {
+                    roAudio.playUiOpen();
+                    setMapSearchInitialId(null);
+                    setShowMapSearch(true);
+                  }}
+                  aria-label="Pesquisar mapas, monstros ou itens"
+                  title="Pesquisar mapas, monstros ou itens"
+                  className="flex h-7 items-center justify-center gap-1 rounded border border-[#f5d999]/75 bg-[#312415] px-2 text-[10px] font-extrabold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#42301b] cursor-pointer"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Buscar</span>
+                </button>
                 <button
                   type="button"
                   data-map-control="true"
@@ -1697,6 +1952,58 @@ export function WorldMapHub({
             data-tutorial-id="explore-action"
             className="w-full max-w-4xl shrink-0 space-y-2 rounded-lg border border-[#c8a15a]/40 bg-[#17120e] px-3.5 py-2.5 shadow-lg"
           >
+            {/* Quick-Access Favorite Maps Strip (1-tap jump!) */}
+            {(() => {
+              const favMaps = (account.favoriteMaps ?? [])
+                .map((id) => MAPS_DB[id])
+                .filter((m): m is NonNullable<typeof m> => Boolean(m));
+              if (favMaps.length === 0) return null;
+              return (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <span className="flex shrink-0 items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-rose-300">
+                    <Heart className="h-3 w-3 fill-rose-400 text-rose-300" />
+                    <span className="hidden sm:inline">Favoritos:</span>
+                  </span>
+                  {favMaps.map((fm) => {
+                    const isHere = account.currentMapId === fm.id;
+                    const isUnlocked = account.unlockedMaps.includes(fm.id);
+                    return (
+                      <button
+                        key={`fav_chip_${fm.id}`}
+                        type="button"
+                        disabled={isHere || (isUnlocked && isTraveling)}
+                        onClick={() => {
+                          if (isUnlocked) {
+                            onTravelToMap(fm.id);
+                          } else {
+                            roAudio.playUiOpen();
+                            setMapSearchInitialId(fm.id);
+                            setShowMapSearch(true);
+                          }
+                        }}
+                        title={
+                          isHere
+                            ? `Você já está em ${fm.name}`
+                            : isUnlocked
+                              ? `Viajar rapidamente para ${fm.name} (${fm.id})`
+                              : `Abrir detalhes e liberar ${fm.name} (${fm.id})`
+                        }
+                        className={`flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                          isHere
+                            ? 'border-[#fde047]/65 bg-[#2a2112] text-[#fef08a] cursor-default'
+                            : isUnlocked
+                              ? 'border-[#c8a15a]/40 bg-[#120e0b] text-[#f3e1be] hover:border-rose-300/70 hover:bg-[#241819] hover:text-white cursor-pointer'
+                              : 'border-[#8f7e65]/40 bg-[#120e0b] text-[#a8967a] hover:border-[#f0c774] hover:text-[#fef08a] cursor-pointer'
+                        }`}
+                      >
+                        {!isUnlocked && <Lock className="h-2.5 w-2.5 shrink-0 text-[#c8a15a]" />}
+                        <span>{fm.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
             {archersMissingArrows.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/75 bg-gradient-to-r from-[#3a1f0b] via-[#4a260d] to-[#3a1f0b] px-3 py-2 text-xs text-amber-100 shadow">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1722,34 +2029,44 @@ export function WorldMapHub({
                 </button>
               </div>
             )}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2">
               {isTown ? (
                 <>
                   {anyRecovering && (
                     <button
                       onClick={() => onOpenNpc('kafra')}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-md border border-rose-400/75 bg-gradient-to-b from-rose-900/90 to-rose-950/95 px-3 py-3 text-xs font-extrabold text-rose-100 shadow-lg transition hover:brightness-110 cursor-pointer"
+                      title={`Em Recuperação (${formatCountdown(minDeathRemainingMs)}) — Kafra (5.000z)`}
+                      className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md border border-rose-400/75 bg-gradient-to-b from-rose-900/90 to-rose-950/95 px-2.5 py-2 text-xs font-extrabold text-rose-100 shadow-lg transition hover:brightness-110 cursor-pointer sm:gap-2 sm:px-3 sm:py-3"
                     >
-                      <HeartPulse className="h-4 w-4 animate-pulse text-rose-300" />
-                      Em Recuperação ({formatCountdown(minDeathRemainingMs)}) — Kafra (5.000z)
+                      <HeartPulse className="h-4 w-4 shrink-0 animate-pulse text-rose-300" />
+                      <span className="font-mono-num sm:hidden">
+                        {formatCountdown(minDeathRemainingMs)}
+                      </span>
+                      <span className="hidden sm:inline">
+                        Em Recuperação ({formatCountdown(minDeathRemainingMs)}) — Kafra (5.000z)
+                      </span>
                     </button>
                   )}
                   <button
                     disabled={isTraveling}
                     onClick={() => onTravelToMap(defaultTownExit.id)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-md border border-emerald-400/70 bg-gradient-to-b from-[#166534] to-[#14532d] px-3 py-3 text-emerald-50 shadow-lg transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+                    title={`Sair para ${defaultTownExit.name} (${defaultTownExit.id})`}
+                    className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-md border border-emerald-400/70 bg-gradient-to-b from-[#166534] to-[#14532d] px-3 py-2 text-emerald-50 shadow-lg transition hover:brightness-110 disabled:opacity-50 cursor-pointer sm:py-3"
                   >
-                    <Compass className="h-4 w-4 shrink-0" />
+                    <Compass className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
                     {isTraveling ? (
                       <span className="text-xs font-extrabold uppercase tracking-widest">
                         Viajando...
                       </span>
                     ) : (
                       <span className="flex flex-wrap items-baseline justify-center gap-1.5">
-                        <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm">
+                        <span className="text-xs font-extrabold uppercase tracking-wider sm:hidden">
+                          {defaultTownExit.name}
+                        </span>
+                        <span className="hidden text-xs font-extrabold uppercase tracking-wider sm:inline sm:text-sm">
                           Sair para {defaultTownExit.name}
                         </span>
-                        <span className="font-mono-num text-[10px] font-semibold tracking-normal text-emerald-200/70">
+                        <span className="hidden font-mono-num text-[10px] font-semibold tracking-normal text-emerald-200/70 sm:inline">
                           ({defaultTownExit.id})
                         </span>
                       </span>
@@ -1757,38 +2074,47 @@ export function WorldMapHub({
                   </button>
                 </>
               ) : allDead ? (
-                <div className="flex flex-1 flex-wrap items-center justify-between gap-2 rounded-md border border-red-500/50 bg-red-950/55 px-4 py-2">
+                <div className="flex flex-1 items-center justify-between gap-2 rounded-md border border-red-500/50 bg-red-950/55 px-3 py-2 sm:px-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-red-200">
                     <Skull className="h-4 w-4 shrink-0 text-red-400" />
-                    <span>Equipe Incapacitada — aguarde 1 herói se recuperar para explorar</span>
+                    <span className="sm:hidden">Recuperando...</span>
+                    <span className="hidden sm:inline">
+                      Equipe Incapacitada — aguarde 1 herói se recuperar para explorar
+                    </span>
                   </div>
-                  <div className="font-mono-num text-lg font-extrabold text-red-100">
+                  <div className="font-mono-num text-base font-extrabold text-red-100 sm:text-lg">
                     {formatCountdown(minDeathRemainingMs)}
                   </div>
                 </div>
               ) : anySitting ? (
-                <div className="flex flex-1 flex-col gap-2 sm:flex-row">
+                <div className="flex flex-1 items-center gap-2">
                   <button
                     disabled
-                    className="flex flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-md border border-[#c8a15a]/30 bg-[#231c16] py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#8f7e65]"
+                    title="Sentado — Levante para Explorar"
+                    className="flex min-h-[44px] flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-md border border-[#c8a15a]/30 bg-[#231c16] px-2.5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#8f7e65] sm:py-2.5"
                   >
-                    <Armchair className="h-4 w-4" />
-                    Sentado — Levante para Explorar
+                    <Armchair className="h-4 w-4 shrink-0" />
+                    <span className="sm:hidden">Sentado</span>
+                    <span className="hidden sm:inline">Sentado — Levante para Explorar</span>
                   </button>
                   <button
                     onClick={onStandAllParty}
-                    className="flex items-center justify-center gap-1.5 rounded-md border border-emerald-400/60 bg-emerald-950/75 px-4 py-2.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/80 cursor-pointer"
+                    title={`Levantar Equipe (${sittingMembers.map((m) => m.name).join(', ')})`}
+                    className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-emerald-400/60 bg-emerald-950/75 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/80 cursor-pointer sm:px-4 sm:py-2.5"
                   >
-                    Levantar Equipe ({sittingMembers.map((m) => m.name).join(', ')})
+                    <span className="sm:hidden">Levantar</span>
+                    <span className="hidden sm:inline">
+                      Levantar Equipe ({sittingMembers.map((m) => m.name).join(', ')})
+                    </span>
                   </button>
                 </div>
               ) : isActiveInfernoLockedDone ? (
-                <div className="flex flex-1 flex-wrap items-center justify-between gap-2 rounded-md border-2 border-red-500/55 bg-gradient-to-r from-[#280d0f] via-[#1c0c0e] to-[#280d0f] px-4 py-2.5">
+                <div className="flex flex-1 flex-wrap items-center justify-between gap-2 rounded-md border-2 border-red-500/55 bg-gradient-to-r from-[#280d0f] via-[#1c0c0e] to-[#280d0f] px-3 py-2 sm:px-4 sm:py-2.5">
                   <div className="flex items-center gap-2 text-xs font-extrabold text-red-100">
                     <Flame className="h-4 w-4 shrink-0 text-orange-400" />
                     <span>
-                      {MAP_DIFFICULTY_META[activeDifficulty].label} Concluído ✓{' '}
-                      <span className="font-normal text-red-200/80">
+                      {MAP_DIFFICULTY_META[activeDifficulty].label} ✓{' '}
+                      <span className="hidden font-normal text-red-200/80 sm:inline">
                         (Desafio Único — não pode ser repetido)
                       </span>
                     </span>
@@ -1799,7 +2125,7 @@ export function WorldMapHub({
                       onClick={() => onSelectMapDifficulty(currentMap.id, 'inferno2')}
                       className="rounded border border-orange-400/85 bg-gradient-to-r from-red-800 to-orange-800 px-3 py-1.5 text-[11px] font-extrabold text-orange-50 transition hover:brightness-110 cursor-pointer"
                     >
-                      Ir para Fase 2
+                      Fase 2
                     </button>
                   ) : (
                     <button
@@ -1807,7 +2133,7 @@ export function WorldMapHub({
                       onClick={() => onSelectMapDifficulty(currentMap.id, 'insane')}
                       className="rounded border border-rose-400/75 bg-rose-950/90 px-3 py-1.5 text-[11px] font-extrabold text-rose-100 transition hover:bg-rose-900 cursor-pointer"
                     >
-                      Voltar ao Insano
+                      Insano
                     </button>
                   )}
                 </div>
@@ -1815,7 +2141,12 @@ export function WorldMapHub({
                 <button
                   onClick={onExplore}
                   disabled={isSearching || isTraveling}
-                  className={`flex flex-1 items-center justify-center gap-2.5 rounded-md border-2 px-3 py-3 text-[#fff9eb] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-75 cursor-pointer ${
+                  title={
+                    isActiveInferno
+                      ? `Desafiar ${currentMap.name} (${MAP_DIFFICULTY_META[activeDifficulty].label})`
+                      : `Explorar ${currentMap.name} (${currentMap.id})`
+                  }
+                  className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-md border-2 px-3 py-2 text-[#fff9eb] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-75 cursor-pointer sm:gap-2.5 sm:py-3 ${
                     isActiveInferno
                       ? 'border-red-400 bg-gradient-to-b from-red-700 via-red-800 to-[#4a0808] shadow-[0_8px_28px_rgba(220,38,38,0.5)]'
                       : 'border-[#f7dfa4] bg-gradient-to-b from-[#c48b2d] to-[#875816] shadow-[0_8px_24px_rgba(180,120,30,0.35)]'
@@ -1827,40 +2158,52 @@ export function WorldMapHub({
                     <Compass className={`h-5 w-5 shrink-0 ${isSearching ? 'animate-spin' : ''}`} />
                   )}
                   {isSearching ? (
-                    <span className="text-sm font-extrabold uppercase tracking-widest">
-                      {isActiveInferno ? 'Invocando Horda 360°...' : 'Procurando monstros...'}
+                    <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm sm:tracking-widest">
+                      {isActiveInferno ? 'Invocando...' : 'Procurando...'}
                     </span>
                   ) : isTraveling ? (
-                    <span className="text-sm font-extrabold uppercase tracking-widest">
+                    <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm sm:tracking-widest">
                       Viajando...
                     </span>
                   ) : isActiveInferno ? (
                     <span className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">
-                      <span className="text-sm font-extrabold uppercase tracking-wider">
+                      <span className="text-xs font-extrabold uppercase tracking-wider sm:hidden">
+                        Desafiar
+                      </span>
+                      <span className="hidden text-sm font-extrabold uppercase tracking-wider sm:inline">
                         Desafiar {currentMap.name}
                       </span>
-                      <span className="rounded bg-black/35 px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-normal text-orange-200">
-                        {MAP_DIFFICULTY_META[activeDifficulty].label} •{' '}
-                        {MAP_DIFFICULTY_META[activeDifficulty].mobRangeLabel} • {aliveParty.length}{' '}
-                        {aliveParty.length === 1 ? 'Herói' : 'Heróis'}
+                      <span className="rounded bg-black/35 px-1.5 py-0.5 text-[10px] font-extrabold tracking-normal text-orange-200 sm:text-[10.5px]">
+                        {MAP_DIFFICULTY_META[activeDifficulty].label}
+                        <span className="hidden sm:inline">
+                          {' '}• {MAP_DIFFICULTY_META[activeDifficulty].mobRangeLabel} • {aliveParty.length}{' '}
+                          {aliveParty.length === 1 ? 'Herói' : 'Heróis'}
+                        </span>
                       </span>
                     </span>
                   ) : account.firstBattleCompleted ? (
                     <span className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">
-                      <span className="text-sm font-extrabold uppercase tracking-wider">
+                      <span className="text-xs font-extrabold uppercase tracking-wider sm:hidden">
+                        Explorar
+                      </span>
+                      <span className="hidden text-sm font-extrabold uppercase tracking-wider sm:inline">
                         Explorar {currentMap.name}
                       </span>
-                      <span className="font-mono-num text-[10.5px] font-semibold text-[#fde68a]/75">
+                      <span className="hidden font-mono-num text-[10.5px] font-semibold text-[#fde68a]/75 sm:inline">
                         ({currentMap.id})
                       </span>
-                      <span className="rounded bg-black/25 px-1.5 py-0.5 text-[10.5px] font-bold tracking-normal text-[#fff3d1]">
-                        {MAP_DIFFICULTY_META[activeDifficulty].label} • {aliveParty.length}{' '}
-                        {aliveParty.length === 1 ? 'Herói' : 'Heróis'}
+                      <span className="rounded bg-black/25 px-1.5 py-0.5 text-[10px] font-bold tracking-normal text-[#fff3d1] sm:text-[10.5px]">
+                        {MAP_DIFFICULTY_META[activeDifficulty].label}
+                        <span className="hidden sm:inline">
+                          {' '}• {aliveParty.length}{' '}
+                          {aliveParty.length === 1 ? 'Herói' : 'Heróis'}
+                        </span>
                       </span>
                     </span>
                   ) : (
-                    <span className="text-sm font-extrabold uppercase tracking-widest">
-                      Explorar (Primeiro Encontro: Poring)
+                    <span className="text-xs font-extrabold uppercase tracking-wider sm:text-sm sm:tracking-widest">
+                      <span className="sm:hidden">Explorar</span>
+                      <span className="hidden sm:inline">Explorar (Primeiro Encontro: Poring)</span>
                     </span>
                   )}
                 </button>
@@ -1872,10 +2215,12 @@ export function WorldMapHub({
                   <button
                     disabled={isTraveling}
                     onClick={() => onTravelToMap(currentMap.parentMapId!)}
-                    className="flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-purple-400/75 bg-purple-950/85 px-4 py-3 text-purple-100 transition hover:bg-purple-900/85 disabled:opacity-50 cursor-pointer"
+                    aria-label={`Sair para ${parentMapDef?.name ?? currentMap.parentMapId}`}
+                    title={`Sair para ${parentMapDef?.name ?? currentMap.parentMapId} (${currentMap.parentMapId})`}
+                    className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-purple-400/75 bg-purple-950/85 px-3 py-2 text-purple-100 transition hover:bg-purple-900/85 disabled:opacity-50 cursor-pointer sm:px-4 sm:py-3"
                   >
-                    <DoorOpen className="h-4 w-4 shrink-0 text-purple-300" />
-                    <span className="flex flex-wrap items-baseline justify-center gap-1">
+                    <DoorOpen className="h-5 w-5 shrink-0 text-purple-300 sm:h-4 sm:w-4" />
+                    <span className="hidden flex-wrap items-baseline justify-center gap-1 sm:flex">
                       <span className="text-xs font-extrabold uppercase tracking-wider">
                         Sair para {parentMapDef?.name ?? currentMap.parentMapId}
                       </span>
@@ -1893,16 +2238,28 @@ export function WorldMapHub({
                     onSwitchChar(jobChangeReadyChar.id);
                     onOpenWindow('jobChange');
                   }}
-                  className={`flex shrink-0 items-center justify-center gap-2 rounded-md border px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
+                  aria-label={
+                    canRebirth(jobChangeReadyChar)
+                      ? `Transcender — ${jobChangeReadyChar.name}`
+                      : `Mudar Classe — ${jobChangeReadyChar.name}`
+                  }
+                  title={
+                    canRebirth(jobChangeReadyChar)
+                      ? `Transcender — ${jobChangeReadyChar.name}`
+                      : `Mudar Classe — ${jobChangeReadyChar.name}`
+                  }
+                  className={`flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer sm:px-4 sm:py-3 ${
                     canRebirth(jobChangeReadyChar)
                       ? 'border-fuchsia-300 bg-violet-950/90 text-fuchsia-200 hover:bg-violet-900'
                       : 'border-[#fef08a] bg-[#3e2c11] text-[#fef08a] hover:bg-[#523a16]'
                   }`}
                 >
-                  <Sparkles className="h-4 w-4" />
-                  {canRebirth(jobChangeReadyChar)
-                    ? `Transcender — ${jobChangeReadyChar.name}`
-                    : `Mudar Classe — ${jobChangeReadyChar.name}`}
+                  <Sparkles className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
+                  <span className="hidden sm:inline">
+                    {canRebirth(jobChangeReadyChar)
+                      ? `Transcender — ${jobChangeReadyChar.name}`
+                      : `Mudar Classe — ${jobChangeReadyChar.name}`}
+                  </span>
                 </button>
               )}
             </div>
@@ -1923,30 +2280,62 @@ export function WorldMapHub({
               className={`rounded bg-[#120e0b] p-3.5 transition-all duration-300 ${minimapSectionBorderClass}`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5 font-display text-base font-bold text-[#f8e4bc]">
-                    {isTown && <Building2 className="h-4 w-4 text-sky-400" />}
-                    {isDungeon && <DoorOpen className="h-4 w-4 text-purple-300" />}
-                    {currentMap.name}
+                    {isTown && <Building2 className="h-4 w-4 shrink-0 text-sky-400" />}
+                    {isDungeon && <DoorOpen className="h-4 w-4 shrink-0 text-purple-300" />}
+                    <span className="truncate">{currentMap.name}</span>
                   </div>
                   <div className="text-xs text-[#cbb89a]">
                     <span className="font-mono-num font-bold text-[#f0c774]">{currentMap.id}</span>{' '}
                     • {currentMap.subtitle}
                   </div>
                 </div>
-                {isTown ? (
-                  <span className="shrink-0 rounded border border-sky-400/55 bg-sky-950/75 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                    Cidade Segura
-                  </span>
-                ) : isDungeon ? (
-                  <span className="shrink-0 rounded border border-purple-400/60 bg-purple-950/75 px-2 py-0.5 text-[10px] font-bold text-purple-200">
-                    Dungeon • EXP {expRate}x / Drop {dropRate}x
-                  </span>
-                ) : (
-                  <span className="shrink-0 rounded border border-emerald-500/35 bg-emerald-950/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                    EXP {expRate}x • Drops {dropRate}x
-                  </span>
-                )}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {(() => {
+                    const isCurrentFav = (account.favoriteMaps ?? []).includes(currentMap.id);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavoriteMap(currentMap.id)}
+                        aria-label={
+                          isCurrentFav
+                            ? `Remover ${currentMap.name} dos favoritos`
+                            : `Favoritar ${currentMap.name}`
+                        }
+                        title={
+                          isCurrentFav
+                            ? 'Remover mapa atual dos favoritos'
+                            : 'Favoritar mapa atual para acesso rápido'
+                        }
+                        className={`flex h-7 w-7 items-center justify-center rounded border transition cursor-pointer ${
+                          isCurrentFav
+                            ? 'border-rose-400/65 bg-rose-950/65 text-rose-300 hover:bg-rose-900/75'
+                            : 'border-[#c8a15a]/35 bg-[#1b140e] text-[#9b896e] hover:border-rose-300/65 hover:text-rose-200'
+                        }`}
+                      >
+                        <Heart
+                          className={`h-3.5 w-3.5 ${
+                            isCurrentFav ? 'fill-rose-400 text-rose-300' : ''
+                          }`}
+                        />
+                      </button>
+                    );
+                  })()}
+                  {isTown ? (
+                    <span className="shrink-0 rounded border border-sky-400/55 bg-sky-950/75 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                      Cidade Segura
+                    </span>
+                  ) : isDungeon ? (
+                    <span className="shrink-0 rounded border border-purple-400/60 bg-purple-950/75 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                      Dungeon • EXP {expRate}x / Drop {dropRate}x
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded border border-emerald-500/35 bg-emerald-950/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                      EXP {expRate}x • Drops {dropRate}x
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Official RO Minimap (with Golden Mastery Stars & Difficulty-Colored Border!) */}
@@ -2027,6 +2416,47 @@ export function WorldMapHub({
                 </div>
               ) : (
                 <div className="mt-3 space-y-2.5">
+                  {/* Level Compatibility & EXP Penalty Status for Selected Map */}
+                  {(() => {
+                    const mapEval = evaluateMapLevelMatch(
+                      currentMap.id,
+                      selectedChar.baseLevel,
+                      activeDifficulty
+                    );
+                    const statusColor =
+                      mapEval.status === 'ideal'
+                        ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                        : mapEval.status === 'way_above'
+                          ? 'border-red-500/45 bg-red-950/35 text-red-200'
+                          : 'border-amber-500/40 bg-amber-950/30 text-amber-200';
+                    return (
+                      <div className={`rounded border px-2.5 py-2 text-[11px] ${statusColor}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold">
+                            {mapEval.statusLabel}
+                          </span>
+                          <span className="font-mono-num shrink-0 font-extrabold">
+                            {mapEval.hasPenalty
+                              ? `~${mapEval.weightedExpPct}% EXP`
+                              : '100% EXP'}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#cbb89a]">
+                          <span className="font-mono-num">
+                            Monstros Lv {mapEval.minMobLevel}
+                            {mapEval.maxMobLevel !== mapEval.minMobLevel
+                              ? `–${mapEval.maxMobLevel}`
+                              : ''}{' '}
+                            · {selectedChar.name} Lv {selectedChar.baseLevel}
+                          </span>
+                          <span>
+                            {mapEval.hasPenalty ? 'Penalidade de nível ativa' : 'Sem penalidade'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* 4-Tier Map Difficulty Selector (Fácil / Médio / Difícil / Insano) */}
                   <div>
                     <div className="mb-1.5 flex items-center justify-between text-[10px]">
@@ -2819,31 +3249,35 @@ export function WorldMapHub({
         </aside>
       </div>
 
-      {/* ==================== BOTTOM CLASSIC RO ACTION BAR (SCROLLABLE THUMB DOCK ON MOBILE) ==================== */}
-      <footer className="z-20 flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-[#c8a15a]/45 bg-[#16110d] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:flex-wrap lg:justify-between lg:gap-2 lg:overflow-x-visible lg:px-4 lg:py-2">
+      {/* ==================== BOTTOM CLASSIC RO ACTION BAR (ICON-FIRST THUMB DOCK ON MOBILE) ==================== */}
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-1 overflow-x-auto border-t border-[#c8a15a]/45 bg-[#16110d] px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:gap-1.5 sm:px-2 lg:flex-wrap lg:gap-2 lg:overflow-x-visible lg:px-4 lg:py-2">
         <div
           data-tutorial-id="footer-actions"
-          className="flex shrink-0 items-center gap-1.5 lg:flex-wrap lg:gap-2"
+          className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:flex-wrap lg:gap-2"
         >
           <button
             onClick={() => onOpenWindow('party')}
-            className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
+            aria-label={`Equipe (${partyMembers.length}/${account.unlockedPartySlots})`}
+            title={`Equipe (${partyMembers.length}/${account.unlockedPartySlots})`}
+            className="relative flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer sm:min-h-[38px] sm:gap-1.5 sm:px-2.5 lg:px-3.5 lg:py-2"
           >
-            <Users className="h-3.5 w-3.5 text-emerald-400" />
-            Equipe
-            <span className="font-mono-num ml-0.5 rounded bg-[#14100c] px-1.5 py-0.2 text-[10px] font-extrabold text-[#f0c774]">
+            <Users className="h-4 w-4 text-emerald-400 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Equipe</span>
+            <span className="font-mono-num rounded bg-[#14100c] px-1 py-0.2 text-[9.5px] font-extrabold text-[#f0c774] sm:ml-0.5 sm:px-1.5 sm:text-[10px]">
               {partyMembers.length}/{account.unlockedPartySlots}
             </span>
           </button>
 
           <button
             onClick={() => onOpenWindow('status')}
-            className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
+            aria-label="Atributos"
+            title="Atributos do Personagem"
+            className="relative flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer sm:min-h-[38px] sm:gap-1.5 sm:px-2.5 lg:px-3.5 lg:py-2"
           >
-            <Swords className="h-3.5 w-3.5 text-[#f0c774]" />
-            Atributos
+            <Swords className="h-4 w-4 text-[#f0c774] sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Atributos</span>
             {selectedCanSpendStats && (
-              <span className="font-mono-num ml-1 rounded bg-amber-500 px-1.5 py-0.2 text-[10px] font-extrabold text-[#1a1208]">
+              <span className="font-mono-num rounded bg-amber-500 px-1 py-0.2 text-[9.5px] font-extrabold text-[#1a1208] sm:ml-1 sm:px-1.5 sm:text-[10px]">
                 +{selectedChar.statPoints}
               </span>
             )}
@@ -2860,12 +3294,14 @@ export function WorldMapHub({
 
           <button
             onClick={() => onOpenWindow('skills')}
-            className="relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
+            aria-label="Habilidades"
+            title="Árvore de Habilidades"
+            className="relative flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer sm:min-h-[38px] sm:gap-1.5 sm:px-2.5 lg:px-3.5 lg:py-2"
           >
-            <BookOpen className="h-3.5 w-3.5 text-[#7dd3fc]" />
-            Habilidades
+            <BookOpen className="h-4 w-4 text-[#7dd3fc] sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Habilidades</span>
             {selectedCanSpendSkills && (
-              <span className="font-mono-num ml-1 rounded bg-sky-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#0c1a2a]">
+              <span className="font-mono-num rounded bg-sky-400 px-1 py-0.2 text-[9.5px] font-extrabold text-[#0c1a2a] sm:ml-1 sm:px-1.5 sm:text-[10px]">
                 +{selectedChar.skillPoints}
               </span>
             )}
@@ -2882,24 +3318,28 @@ export function WorldMapHub({
 
           <button
             onClick={() => onOpenWindow('equipment')}
-            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer lg:px-3.5 lg:py-2"
+            aria-label="Equipamentos"
+            title="Equipamentos"
+            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded border border-[#c8a15a]/45 bg-[#241c14] px-2 py-1.5 text-xs font-bold whitespace-nowrap text-[#f4e4c6] transition hover:border-[#f5d999] hover:bg-[#31261b] cursor-pointer sm:min-h-[38px] sm:px-2.5 lg:px-3.5 lg:py-2"
           >
-            <Shield className="h-3.5 w-3.5 text-[#cbd5e1]" />
-            Equipamentos
+            <Shield className="h-4 w-4 text-[#cbd5e1] sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Equipamentos</span>
           </button>
 
           <button
             onClick={() => onOpenWindow('inventory')}
-            className={`relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition cursor-pointer lg:px-3.5 lg:py-2 ${
+            aria-label={`Inventário (${weightPct}% peso)`}
+            title={`Inventário (${weightPct}% peso)`}
+            className={`relative flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1 rounded border px-2 py-1.5 text-xs font-bold whitespace-nowrap transition cursor-pointer sm:min-h-[38px] sm:gap-1.5 sm:px-2.5 lg:px-3.5 lg:py-2 ${
               isInventoryFull
                 ? 'border-red-400/75 bg-[#2d1414] text-red-100 hover:border-red-300'
                 : 'border-[#c8a15a]/45 bg-[#241c14] text-[#f4e4c6] hover:border-[#f5d999] hover:bg-[#31261b]'
             }`}
           >
-            <Backpack className={`h-3.5 w-3.5 ${isInventoryFull ? 'text-red-400' : 'text-[#4ade80]'}`} />
-            Inventário
+            <Backpack className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${isInventoryFull ? 'text-red-400' : 'text-[#4ade80]'}`} />
+            <span className="hidden sm:inline">Inventário</span>
             <span
-              className={`font-mono-num ml-0.5 rounded px-1.5 py-0.2 text-[10px] font-bold ${
+              className={`font-mono-num rounded px-1 py-0.2 text-[9.5px] font-bold sm:ml-0.5 sm:px-1.5 sm:text-[10px] ${
                 isInventoryFull
                   ? 'bg-red-600 text-white'
                   : weightPct >= 50
@@ -2912,32 +3352,37 @@ export function WorldMapHub({
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:gap-2">
           <button
             onClick={onBackToCharSelect}
-            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#cbb89a] transition hover:border-[#f0c774] hover:text-white cursor-pointer lg:px-3 lg:py-2"
+            aria-label="Personagens"
+            title="Seleção de Personagens"
+            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2 py-1.5 text-xs font-semibold whitespace-nowrap text-[#cbb89a] transition hover:border-[#f0c774] hover:text-white cursor-pointer sm:min-h-[38px] sm:px-2.5 lg:px-3 lg:py-2"
           >
-            <Users className="h-3.5 w-3.5" />
-            Personagens
+            <Users className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Personagens</span>
           </button>
 
           <button
             onClick={onOpenPvpPoc}
-            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#f0c774] transition hover:border-[#f5d999] cursor-pointer lg:px-3 lg:py-2"
+            aria-label="Arena PvP"
+            title="Arena PvP (PoC)"
+            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded border border-[#c8a15a]/30 bg-[#1b1510] px-2 py-1.5 text-xs font-semibold whitespace-nowrap text-[#f0c774] transition hover:border-[#f5d999] cursor-pointer sm:min-h-[38px] sm:px-2.5 lg:px-3 lg:py-2"
           >
-            <Swords className="h-3.5 w-3.5" />
-            Arena PvP (PoC)
+            <Swords className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Arena PvP (PoC)</span>
           </button>
 
           <button
             type="button"
             data-tutorial-id="tutorial-trigger"
             onClick={onOpenTutorial}
+            aria-label="Tutorial"
             title="Abrir tutorial interativo de como jogar"
-            className="flex min-h-[38px] shrink-0 items-center gap-1.5 rounded border border-[#d4ae64]/65 bg-gradient-to-b from-[#2b2116] to-[#1c150e] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#fef08a] transition hover:border-[#fef08a] hover:brightness-110 cursor-pointer lg:px-3 lg:py-2"
+            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded border border-[#d4ae64]/65 bg-gradient-to-b from-[#2b2116] to-[#1c150e] px-2 py-1.5 text-xs font-bold whitespace-nowrap text-[#fef08a] transition hover:border-[#fef08a] hover:brightness-110 cursor-pointer sm:min-h-[38px] sm:px-2.5 lg:px-3 lg:py-2"
           >
-            <HelpCircle className="h-3.5 w-3.5 text-[#fde047]" />
-            Tutorial
+            <HelpCircle className="h-4 w-4 text-[#fde047] sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Tutorial</span>
           </button>
         </div>
       </footer>
@@ -3102,38 +3547,53 @@ export function WorldMapHub({
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {inspectedMob.drops.map((d) => {
-                    const item = ITEMS_DB[d.itemId];
-                    const revealed = adminMode || inspectedEntry.discoveredDrops.includes(d.itemId);
-                    const effectiveRate = Math.min(100, d.baseRate * dropRate);
+                  {[...inspectedMob.drops]
+                    .sort((a, b) => {
+                      if (b.baseRate !== a.baseRate) return b.baseRate - a.baseRate;
+                      return (ITEMS_DB[a.itemId]?.name ?? '').localeCompare(
+                        ITEMS_DB[b.itemId]?.name ?? ''
+                      );
+                    })
+                    .map((d) => {
+                      const item = ITEMS_DB[d.itemId];
+                      const revealed = adminMode || inspectedEntry.discoveredDrops.includes(d.itemId);
+                      const effectiveRate = Math.min(100, d.baseRate * dropRate);
+                      const surfaceCls =
+                        revealed && item
+                          ? getItemCategoryStaticSurfaceClass(item.category)
+                          : 'border-[#c8a15a]/25 bg-[#130f0c]';
+                      const nameCls =
+                        revealed && item
+                          ? getItemCategoryNameClass(item.category)
+                          : 'text-[#fff4de]';
 
-                    return (
-                      <div
-                        key={d.itemId}
-                        className="flex items-center justify-between rounded border border-[#c8a15a]/25 bg-[#130f0c] px-3 py-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {revealed && item ? (
-                            <img
-                              src={item.icon}
-                              alt={item.name}
-                              className="h-5 w-5 shrink-0 [image-rendering:pixelated]"
-                            />
-                          ) : (
-                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#221b14] text-[10px] font-bold text-[#7c6c56]">
-                              ?
-                            </div>
-                          )}
-                          <span className="truncate text-xs font-bold text-[#fff4de]">
-                            {revealed && item ? item.name : 'Item Desconhecido'}
+                      return (
+                        <div
+                          key={d.itemId}
+                          className={`flex items-center justify-between rounded border px-3 py-2 ${surfaceCls}`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {revealed && item ? (
+                              <img
+                                src={item.icon}
+                                alt={item.name}
+                                className="h-5 w-5 shrink-0 [image-rendering:pixelated]"
+                              />
+                            ) : (
+                              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#221b14] text-[10px] font-bold text-[#7c6c56]">
+                                ?
+                              </div>
+                            )}
+                            <span className={`truncate text-xs font-bold ${nameCls}`}>
+                              {revealed && item ? item.name : 'Item Desconhecido'}
+                            </span>
+                          </div>
+                          <span className="font-mono-num ml-2 shrink-0 text-[11px] font-semibold text-[#f0c774]">
+                            {effectiveRate < 1 ? effectiveRate.toFixed(2) : effectiveRate.toFixed(1)}%
                           </span>
                         </div>
-                        <span className="font-mono-num ml-2 shrink-0 text-[11px] font-semibold text-[#f0c774]">
-                          {effectiveRate < 1 ? effectiveRate.toFixed(2) : effectiveRate.toFixed(1)}%
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
               </div>
             </div>
@@ -3669,6 +4129,23 @@ export function WorldMapHub({
           </div>
         );
       })()}
+      <MapSearchModal
+        open={showMapSearch}
+        initialMapId={mapSearchInitialId}
+        account={account}
+        selectedChar={selectedChar}
+        adminMode={adminMode}
+        isTraveling={isTraveling}
+        expRate={expRate}
+        dropRate={dropRate}
+        onClose={() => {
+          setShowMapSearch(false);
+          setMapSearchInitialId(null);
+        }}
+        onTravelToMap={onTravelToMap}
+        onUnlockMap={onUnlockMap}
+        onToggleFavoriteMap={onToggleFavoriteMap}
+      />
     </div>
   );
 }

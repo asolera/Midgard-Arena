@@ -52,6 +52,7 @@ export function createInitialAccountState(): AccountState {
       1008: { mobId: 1008, encountered: false, defeatedCount: 0, discoveredDrops: [] },
     },
     worldHotbar: Array.from({ length: 10 }, () => null),
+    favoriteMaps: [],
   };
 }
 
@@ -474,6 +475,16 @@ export function loadAccountState(): AccountState {
         const rawId = Array.isArray(parsed.worldHotbar) ? parsed.worldHotbar[i] : null;
         return typeof rawId === 'number' && ITEMS_DB[rawId]?.category === 'usable' ? rawId : null;
       }),
+      favoriteMaps: Array.isArray(parsed.favoriteMaps)
+        ? Array.from(
+            new Set(
+              parsed.favoriteMaps
+                .filter((id): id is string => typeof id === 'string')
+                .map((id) => remapLegacyMapId(id))
+                .filter((id) => Boolean(MAPS_DB[id]))
+            )
+          )
+        : [],
     };
   } catch {
     return createInitialAccountState();

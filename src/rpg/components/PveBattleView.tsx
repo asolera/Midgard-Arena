@@ -4,6 +4,7 @@ import {
   ArrowUpCircle,
   Award,
   Backpack,
+  CheckCircle2,
   Compass,
   Crown,
   Flag,
@@ -14,6 +15,7 @@ import {
   Music,
   Pause,
   Play,
+  RotateCcw,
   Skull,
   Sparkles,
   Star,
@@ -37,6 +39,11 @@ import { getMobSwarmPenalties } from '../formulas';
 import { PveAutoBattleEngine, PveHudState } from '../pveEngine';
 import { BattleReport, InventoryEntry, MapDifficulty, PlayerCharacter } from '../types';
 import { HeroSpritePreview } from './HeroSpritePreview';
+import { ItemDetailModal } from './ItemDetailModal';
+import {
+  getItemCategoryNameClass,
+  getItemCategorySurfaceClass,
+} from './itemCategoryStyles';
 
 interface PveBattleViewProps {
   characters: PlayerCharacter[];
@@ -103,6 +110,11 @@ export function PveBattleView({
 
   const [hud, setHud] = useState<PveHudState>(() => engineRef.current!.getHudState());
   const [finalReport, setFinalReport] = useState<BattleReport | null>(null);
+  const [inspectedDrop, setInspectedDrop] = useState<{
+    itemId: number;
+    quantity?: number;
+    extraNote?: string;
+  } | null>(null);
   const [audioSnap, setAudioSnap] = useState(() => roAudio.getSettings());
   const [panInfo, setPanInfo] = useState<{ canPan: boolean; ratio: number; visibleFraction: number }>({
     canPan: false,
@@ -774,14 +786,21 @@ export function PveBattleView({
                       ? `Fugir usando 1 Asa de Mosca (você tem ${flyWingCount})`
                       : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
                 }
-                className={`flex h-9 items-center gap-1 rounded border px-2.5 text-[11px] font-bold transition sm:h-10 sm:px-3 sm:text-xs ${
+                className={`flex h-9 items-center justify-center gap-1 rounded border px-2 text-[11px] font-bold transition sm:h-10 sm:px-3 sm:text-xs ${
                   canFlee
                     ? 'border-red-400/50 bg-[#2b1414]/95 text-red-200 hover:bg-red-900/80 cursor-pointer'
                     : 'border-stone-600/45 bg-[#1b1614]/85 text-stone-400 opacity-60 cursor-not-allowed'
                 }`}
+                aria-label={
+                  adminMode
+                    ? 'Fugir para o mapa'
+                    : canFlee
+                      ? `Fugir usando 1 Asa de Mosca (${flyWingCount} disponíveis)`
+                      : 'Sem Asa de Mosca para fugir'
+                }
               >
-                <Flag className="h-3.5 w-3.5" />
-                <span className="hidden xs:inline sm:inline">Fugir</span>
+                <Flag className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Fugir</span>
                 {!adminMode && (
                   <span
                     className={`font-mono-num text-[10px] ${
@@ -900,13 +919,24 @@ export function PveBattleView({
             <div className="mt-5 flex flex-col gap-2.5">
               <button
                 onClick={handleTogglePause}
-                className="rounded border border-[#f5d999] bg-[#9b691c] py-2.5 text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                aria-label="Continuar Luta"
+                title="Continuar Luta"
+                className="flex items-center justify-center gap-2 rounded border border-[#f5d999] bg-[#9b691c] py-2.5 text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
               >
-                Continuar Luta
+                <Play className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Continuar Luta</span>
+                <span className="sm:hidden">Continuar</span>
               </button>
               <button
                 onClick={handleFlee}
                 disabled={!canFlee}
+                aria-label={
+                  adminMode
+                    ? `Fugir para ${mapDef.id}`
+                    : canFlee
+                      ? `Fugir usando 1 Asa de Mosca (${flyWingCount} disponíveis)`
+                      : 'Sem Asa de Mosca para fugir'
+                }
                 title={
                   adminMode
                     ? 'Fugir para o mapa (Admin)'
@@ -914,17 +944,23 @@ export function PveBattleView({
                       ? `Consome 1 Asa de Mosca (você tem ${flyWingCount})`
                       : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
                 }
-                className={`rounded border py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                className={`flex items-center justify-center gap-2 rounded border py-2.5 text-xs font-bold uppercase tracking-wider transition ${
                   canFlee
                     ? 'border-red-400/50 bg-[#2b1414] text-red-200 hover:bg-red-900/75 cursor-pointer'
                     : 'border-stone-600/45 bg-[#1b1614] text-stone-400 opacity-60 cursor-not-allowed'
                 }`}
               >
-                {adminMode
-                  ? `Fugir para ${mapDef.id}`
-                  : canFlee
-                    ? `Fugir (1 Asa de Mosca • ×${flyWingCount})`
-                    : 'Sem Asa de Mosca para fugir'}
+                <Flag className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">
+                  {adminMode
+                    ? `Fugir para ${mapDef.id}`
+                    : canFlee
+                      ? `Fugir (1 Asa de Mosca • ×${flyWingCount})`
+                      : 'Sem Asa de Mosca para fugir'}
+                </span>
+                <span className="sm:hidden">
+                  {adminMode ? 'Fugir' : canFlee ? `Fugir (×${flyWingCount})` : 'Sem Asa'}
+                </span>
               </button>
             </div>
           </div>
@@ -986,19 +1022,21 @@ export function PveBattleView({
               )}
             </div>
 
-            {/* Top Action Buttons: Voltar & Explorar Novamente (Always immediately visible!) */}
-            <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-[#c8a15a]/30 bg-[#14100c] px-3 py-2.5 sm:gap-2.5 sm:px-5 sm:py-3">
+            {/* Top Action Buttons: Voltar & Repetir (Icon-only on mobile, full labels on sm+!) */}
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-[#c8a15a]/30 bg-[#14100c] px-3 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
               <button
                 onClick={onExitToMap}
                 disabled={isSearchingAgain}
-                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#c8a15a]/55 bg-[#241b13] px-2.5 py-2.5 text-xs font-bold tracking-wide text-[#f3e1be] transition hover:border-[#f5d999] hover:bg-[#31251a] disabled:opacity-45 cursor-pointer sm:gap-2 sm:py-3 sm:text-sm"
+                aria-label={respawnMapDef ? `Ir para ${respawnMapDef.name}` : `Voltar para ${mapDef.name}`}
+                title={respawnMapDef ? `Ir para ${respawnMapDef.name} (${respawnMapDef.id})` : `Voltar para ${mapDef.name} (${mapDef.id})`}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#c8a15a]/55 bg-[#241b13] px-3 py-2 text-xs font-bold tracking-wide text-[#f3e1be] transition hover:border-[#f5d999] hover:bg-[#31251a] disabled:opacity-45 cursor-pointer sm:py-3 sm:text-sm"
               >
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-                <span className="flex flex-wrap items-baseline justify-center gap-1">
+                <ArrowLeft className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
+                <span className="hidden flex-wrap items-baseline justify-center gap-1 sm:flex">
                   <span className="truncate">
                     {respawnMapDef ? `Ir para ${respawnMapDef.name}` : `Voltar para ${mapDef.name}`}
                   </span>
-                  <span className="hidden font-mono-num text-[10px] font-normal lowercase tracking-normal text-[#a79579] sm:inline">
+                  <span className="font-mono-num text-[10px] font-normal lowercase tracking-normal text-[#a79579]">
                     ({respawnMapDef ? respawnMapDef.id : mapDef.id})
                   </span>
                 </span>
@@ -1009,28 +1047,33 @@ export function PveBattleView({
                   isInfernoDifficulty(finalReport.difficulty ?? difficulty) &&
                   finalReport.victory;
                 const allowReplay = canExploreAgain && !infernoCompletedNow;
+                const replayLabel = isSearchingAgain
+                  ? 'Procurando...'
+                  : infernoCompletedNow
+                    ? 'Desafio Concluído ✓'
+                    : allowReplay
+                      ? isInfernoDifficulty(finalReport.difficulty ?? difficulty)
+                        ? 'Tentar Novamente'
+                        : 'Explorar Novamente'
+                      : 'Equipe Incapacitada';
                 return (
                   <button
                     onClick={onExploreAgain}
                     disabled={!allowReplay || isSearchingAgain}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-md border-2 border-[#f7dfa4] bg-gradient-to-b from-[#c48b2d] to-[#875816] px-2.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#fff9eb] shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:gap-2 sm:py-3 sm:text-sm"
+                    aria-label={replayLabel}
+                    title={replayLabel}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border-2 border-[#f7dfa4] bg-gradient-to-b from-[#c48b2d] to-[#875816] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#fff9eb] shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:py-3 sm:text-sm"
                   >
                     {infernoCompletedNow ? (
-                      <Flame className="h-4 w-4 shrink-0 text-orange-300" />
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300 sm:h-4 sm:w-4" />
+                    ) : !allowReplay ? (
+                      <Skull className="h-5 w-5 shrink-0 text-red-200 sm:h-4 sm:w-4" />
+                    ) : isInfernoDifficulty(finalReport.difficulty ?? difficulty) ? (
+                      <Flame className={`h-5 w-5 shrink-0 text-orange-200 sm:h-4 sm:w-4 ${isSearchingAgain ? 'animate-pulse' : ''}`} />
                     ) : (
-                      <Compass className={`h-4 w-4 shrink-0 ${isSearchingAgain ? 'animate-spin' : ''}`} />
+                      <RotateCcw className={`h-5 w-5 shrink-0 sm:h-4 sm:w-4 ${isSearchingAgain ? 'animate-spin' : ''}`} />
                     )}
-                    <span className="truncate">
-                      {isSearchingAgain
-                        ? 'Procurando...'
-                        : infernoCompletedNow
-                          ? 'Desafio Concluído ✓'
-                          : allowReplay
-                            ? isInfernoDifficulty(finalReport.difficulty ?? difficulty)
-                              ? 'Tentar Novamente'
-                              : 'Explorar Novamente'
-                            : 'Equipe Incapacitada'}
-                    </span>
+                    <span className="hidden truncate sm:inline">{replayLabel}</span>
                   </button>
                 );
               })()}
@@ -1145,9 +1188,14 @@ export function PveBattleView({
                       const item = ITEMS_DB[rw.itemId];
                       if (!item) return null;
                       return (
-                        <span
+                        <button
+                          type="button"
                           key={`mrew_${rw.itemId}`}
-                          className="inline-flex items-center gap-1.5 rounded border border-[#c8a15a]/40 bg-[#241b0f] px-2 py-0.5 text-xs"
+                          onClick={() => {
+                            roAudio.playUiOpen();
+                            setInspectedDrop({ itemId: rw.itemId, quantity: rw.quantity });
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded border border-[#c8a15a]/40 bg-[#241b0f] px-2 py-0.5 text-xs transition hover:border-[#fef08a] hover:bg-[#312414] cursor-pointer"
                         >
                           <img
                             src={item.icon}
@@ -1158,7 +1206,7 @@ export function PveBattleView({
                           <span className="font-mono-num font-extrabold text-[#fde68a]">
                             x{rw.quantity}
                           </span>
-                        </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -1166,32 +1214,35 @@ export function PveBattleView({
                 );
               })()}
 
-              {/* HIGH-IMPACT LEVEL UP CELEBRATION BANNER */}
+              {/* SIMPLIFIED LEVEL UP CELEBRATION BANNER (shows exact level transition, e.g. Base: 2 -> 3) */}
               {leveledUpMembers.length > 0 && (
-                <div className="relative overflow-hidden rounded-lg border-2 border-[#fef08a] bg-gradient-to-r from-[#3a2a0b] via-[#543c10] to-[#3a2a0b] p-4 shadow-[0_0_28px_rgba(254,240,138,0.35)]">
+                <div className="relative overflow-hidden rounded-lg border-2 border-[#fef08a] bg-gradient-to-r from-[#3a2a0b] via-[#543c10] to-[#3a2a0b] px-4 py-3 shadow-[0_0_24px_rgba(254,240,138,0.3)]">
                   <div className="flex items-center justify-center gap-2 text-center">
-                    <Sparkles className="h-5 w-5 animate-pulse text-[#fef08a]" />
-                    <span className="font-display text-lg font-extrabold tracking-[0.18em] text-[#fef08a] drop-shadow">
+                    <Sparkles className="h-4 w-4 text-[#fef08a]" />
+                    <span className="font-display text-base font-extrabold tracking-[0.16em] text-[#fef08a] drop-shadow">
                       LEVEL UP!
                     </span>
-                    <Sparkles className="h-5 w-5 animate-pulse text-[#fef08a]" />
+                    <Sparkles className="h-4 w-4 text-[#fef08a]" />
                   </div>
-                  <div className="mt-2.5 flex flex-col gap-1.5">
+                  <div className="mt-2 flex flex-col gap-1.5">
                     {leveledUpMembers.map((m) => (
                       <div
                         key={m.charId}
-                        className="flex flex-wrap items-center justify-center gap-2 rounded border border-[#fef08a]/35 bg-[#1d1508]/80 px-3 py-1.5 text-xs"
+                        className="flex flex-wrap items-center justify-center gap-2 rounded border border-[#fef08a]/30 bg-[#1d1508]/80 px-3 py-1.5 text-xs"
                       >
-                        <ArrowUpCircle className="h-4 w-4 text-[#4ade80]" />
+                        <ArrowUpCircle className="h-3.5 w-3.5 shrink-0 text-[#4ade80]" />
                         <span className="font-extrabold text-white">{m.name}</span>
-                        {m.baseLevelsGained > 0 && (
-                          <span className="rounded bg-amber-500/25 px-2 py-0.5 font-bold text-[#fef08a]">
-                            Base Lv {m.expProgress?.baseLevelAfter} (+{m.statPointsGained} Status Pts • HP/SP Full!)
+                        {m.baseLevelsGained > 0 && m.expProgress && (
+                          <span className="font-mono-num font-bold text-[#fef08a]">
+                            Base: {m.expProgress.baseLevelBefore} → {m.expProgress.baseLevelAfter}
                           </span>
                         )}
-                        {m.jobLevelsGained > 0 && (
-                          <span className="rounded bg-sky-500/25 px-2 py-0.5 font-bold text-[#7dd3fc]">
-                            Job Lv {m.expProgress?.jobLevelAfter} (+{m.jobLevelsGained} Skill Pt{m.jobLevelsGained > 1 ? 's' : ''})
+                        {m.baseLevelsGained > 0 && m.jobLevelsGained > 0 && (
+                          <span className="text-[#9b896e]" aria-hidden="true">·</span>
+                        )}
+                        {m.jobLevelsGained > 0 && m.expProgress && (
+                          <span className="font-mono-num font-bold text-[#7dd3fc]">
+                            Job: {m.expProgress.jobLevelBefore} → {m.expProgress.jobLevelAfter}
                           </span>
                         )}
                       </div>
@@ -1568,8 +1619,16 @@ export function PveBattleView({
                                 <span className="font-bold text-[#f5d999]">
                                   Base Lv {ep.baseLevelAfter}
                                   {baseLeveled && (
-                                    <span className="ml-1.5 rounded bg-emerald-500/25 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                      +{m.baseLevelsGained} LV!
+                                    <span className="ml-1.5 font-mono-num text-[10px] font-black text-emerald-300">
+                                      ({ep.baseLevelBefore} → {ep.baseLevelAfter})
+                                    </span>
+                                  )}
+                                  {m.expPenaltyPct !== undefined && m.expPenaltyPct < 100 && (
+                                    <span
+                                      title="Penalidade de EXP por diferença de nível entre personagem e monstros"
+                                      className="ml-1.5 font-mono-num text-[10px] font-bold text-amber-300"
+                                    >
+                                      · {m.expPenaltyPct}% EXP
                                     </span>
                                   )}
                                 </span>
@@ -1626,8 +1685,8 @@ export function PveBattleView({
                                 <span className="font-bold text-[#7dd3fc]">
                                   Job Lv {ep.jobLevelAfter}
                                   {jobLeveled && (
-                                    <span className="ml-1.5 rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-black text-sky-200">
-                                      +{m.jobLevelsGained} LV!
+                                    <span className="ml-1.5 font-mono-num text-[10px] font-black text-sky-200">
+                                      ({ep.jobLevelBefore} → {ep.jobLevelAfter})
                                     </span>
                                   )}
                                 </span>
@@ -1731,12 +1790,26 @@ export function PveBattleView({
                       const item = ITEMS_DB[d.itemId];
                       if (!item) return null;
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={`${d.itemId}_${idx}`}
-                          className={`flex items-center gap-2 rounded border px-2.5 py-1.5 text-xs ${
+                          onClick={() => {
+                            roAudio.playUiOpen();
+                            setInspectedDrop({
+                              itemId: d.itemId,
+                              quantity: d.quantity,
+                              extraNote: d.lostDueToWeight
+                                ? 'Este item foi perdido pois o inventário estava acima da capacidade de peso.'
+                                : d.stolen
+                                  ? 'Obtido via habilidade Furto (Steal).'
+                                  : undefined,
+                            });
+                          }}
+                          title={`Ver detalhes de ${item.name}`}
+                          className={`flex min-h-[38px] items-center gap-2 rounded border px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                             d.lostDueToWeight
-                              ? 'border-red-500/55 bg-[#261212] opacity-85'
-                              : 'border-[#c8a15a]/35 bg-[#1f1812]'
+                              ? 'border-red-500/55 bg-[#261212] opacity-85 hover:border-red-400'
+                              : getItemCategorySurfaceClass(item.category)
                           }`}
                         >
                           <img
@@ -1748,7 +1821,9 @@ export function PveBattleView({
                           />
                           <span
                             className={`font-bold ${
-                              d.lostDueToWeight ? 'line-through text-red-300' : 'text-[#fff4de]'
+                              d.lostDueToWeight
+                                ? 'line-through text-red-300'
+                                : getItemCategoryNameClass(item.category)
                             }`}
                           >
                             {item.name}
@@ -1757,16 +1832,16 @@ export function PveBattleView({
                             x{d.quantity}
                           </span>
                           {d.stolen && (
-                            <span className="rounded bg-purple-900/70 px-1 text-[9px] font-bold text-purple-200">
-                              Steal
+                            <span className="text-[10px] font-bold text-purple-300">
+                              · Furto
                             </span>
                           )}
                           {d.lostDueToWeight && (
-                            <span className="rounded bg-red-900/90 px-1.5 py-0.5 text-[9px] font-extrabold text-red-200">
-                              Perdido (Peso Cheio)
+                            <span className="text-[10px] font-extrabold text-red-300">
+                              · Perdido
                             </span>
                           )}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -1776,6 +1851,14 @@ export function PveBattleView({
           </div>
         </div>
       )}
+
+      {/* Clickable Dropped Item Details Popup */}
+      <ItemDetailModal
+        itemId={inspectedDrop?.itemId ?? null}
+        quantity={inspectedDrop?.quantity}
+        extraNote={inspectedDrop?.extraNote}
+        onClose={() => setInspectedDrop(null)}
+      />
     </div>
   );
 }

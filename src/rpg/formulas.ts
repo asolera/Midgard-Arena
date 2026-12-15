@@ -4,6 +4,8 @@ import {
   FIRST_JOB_EXP_TABLE,
   ITEMS_DB,
   JOB_META,
+  MAPS_DB,
+  MONSTERS_DB,
   NOVICE_JOB_EXP_TABLE,
   SECOND_JOB_EXP_TABLE,
   SKILLS_DB,
@@ -12,6 +14,7 @@ import {
   TRANS_SECOND_JOB_EXP_TABLE,
   getBaseFirstJob,
   getBaseSecondJob,
+  getDifficultySpawnWeights,
   getJobTier,
   getPreRenewalElementMult,
   getSkillsForJob,
@@ -28,6 +31,7 @@ import {
   InventoryEntry,
   ItemDef,
   JobTier,
+  MapDifficulty,
   MonsterDef,
   PersistentSkillBuff,
   PlayerCharacter,
@@ -1494,4 +1498,197 @@ export function estimateCharacterDps(
     avgMatk: Math.round(avgMatk),
   };
 }
+
+export interface ExpLevelPenaltyInfo {
+  /** Multiplier applied to Base and Job EXP (0.1 to 1.0) */
+  mult: number;
+  /** Percentage of EXP gained (10 to 100) */
+  pct: number;
+  /** mobLevel - charBaseLevel (positive = mob is higher level) */
+  levelDiff: number;
+  /** Absolute level difference */
+  absDiff: number;
+  /** True when EXP is reduced (< 100%) */
+  hasPenalty: boolean;
+  /** Short human-readable summary */
+  label: string;
+}
+
+/**
+ * Level-Difference EXP Penalty Rule:
+ * - Up to 10 levels difference (|mobLv - charLv| <= 10): 100% EXP (no penalty)
+ * - 11 to 15 levels difference: 90% EXP
+ * - 16 to 20 levels difference: 80% EXP
+ * - Decreases by 10% every 5 additional levels, down to a minimum of 10% EXP.
+ */
+export function getExpLevelPenaltyInfo(
+  charBaseLevel: number,
+  mobLevel: number
+): ExpLevelPenaltyInfo {
+  const safeCharLv = Math.max(1, Math.floor(charBaseLevel));
+  const safeMobLv = Math.max(1, Math.floor(mobLevel));
+  const levelDiff = safeMobLv - safeCharLv;
+  const absDiff = Math.abs(levelDiff);
+
+  if (absDiff <= 10) {
+    return {
+      mult: 1,
+      pct: 100,
+      levelDiff,
+      absDiff,
+      hasPenalty: false,
+      label: '100% EXP (sem penalidade)',
+    };
+  }
+
+  const stepsOverTen = Math.ceil((absDiff - 10) / 5);
+  const pct = Math.max(10, 100 - stepsOverTen * 10);
+  const mult = pct / 100;
+  return {
+    mult,
+    pct,
+    levelDiff,
+    absDiff,
+    hasPenalty: true,
+    label: `${pct}% EXP (-${100 - pct}% por diferença de ${absDiff} níveis)`,
+  };
+}
+
+export type MapLevelMatchStatus =
+  | 'town'
+  | 'way_above'
+  | 'above'
+  | 'ideal'
+  | 'below'
+  | 'way_below';
+
+export interface MapLevelEvaluation {
+  status: MapLevelMatchStatus;
+  statusLabel: string;
+  shortLabel: string;
+  minMobLevel: number;
+  maxMobLevel: number;
+  avgMobLevel: number;
+  avgDiff: number;
+  weightedExpPct: number;
+  minExpPct: number;
+  maxExpPct: number;
+  hasPenalty: boolean;
+}
+
+/**
+ * Evaluates a map's monster levels against a character's Base Level,
+ * reporting whether the map is above/ideal/below level and the effective EXP penalty.
+ */
+export function evaluateMapLevelMatch(
+  mapId: string,
+  charBaseLevel: number,
+  difficulty?: MapDifficulty
+): MapLevelEvaluation {
+  const map = MAPS_DB[mapId];
+  if (!map || map.isTown || map.spawns.length === 0) {
+    return {
+      status: 'town',
+      statusLabel: 'Cidade Segura',
+      shortLabel: 'Cidade',
+      minMobLevel: 0,
+      maxMobLevel: 0,
+      avgMobLevel: 0,
+      avgDiff: 0,
+      weightedExpPct: 100,
+      minExpPct: 100,
+      maxExpPct: 100,
+      hasPenalty: false,
+    };
+  }
+
+  const rawWeights = difficulty
+    ? getDifficultySpawnWeights(mapId, difficulty)
+    : map.spawns;
+  const validSpawns = rawWeights
+    .map((sp) => ({ sp, mob: MONSTERS_DB[sp.mobId] }))
+    .filter((entry): entry is { sp: typeof rawWeights[number]; mob: MonsterDef } => Boolean(entry.mob) && entry.sp.weight > 0);
+
+  // Exclude 0-EXP immobile plants when real monsters exist in the map
+  const combatSpawns = validSpawns.filter((e) => !(e.mob.baseExp === 0 && e.mob.immobile));
+  const usedSpawns = combatSpawns.length > 0 ? combatSpawns : validSpawns;
+
+  if (usedSpawns.length === 0) {
+    return {
+      status: 'ideal',
+      statusLabel: 'Ideal para seu nível',
+      shortLabel: 'Ideal',
+      minMobLevel: 1,
+      maxMobLevel: 1,
+      avgMobLevel: 1,
+      avgDiff: 0,
+      weightedExpPct: 100,
+      minExpPct: 100,
+      maxExpPct: 100,
+      hasPenalty: false,
+    };
+  }
+
+  let totalWeight = 0;
+  let weightedLevelSum = 0;
+  let weightedExpSum = 0;
+  let minMobLevel = Infinity;
+  let maxMobLevel = 0;
+  let minExpPct = 100;
+  let maxExpPct = 0;
+
+  for (const { sp, mob } of usedSpawns) {
+    const w = sp.weight;
+    const pen = getExpLevelPenaltyInfo(charBaseLevel, mob.level);
+    totalWeight += w;
+    weightedLevelSum += mob.level * w;
+    weightedExpSum += pen.pct * w;
+    if (mob.level < minMobLevel) minMobLevel = mob.level;
+    if (mob.level > maxMobLevel) maxMobLevel = mob.level;
+    if (pen.pct < minExpPct) minExpPct = pen.pct;
+    if (pen.pct > maxExpPct) maxExpPct = pen.pct;
+  }
+
+  const avgMobLevel = Math.round(weightedLevelSum / Math.max(1, totalWeight));
+  const weightedExpPct = Math.round(weightedExpSum / Math.max(1, totalWeight));
+  const avgDiff = avgMobLevel - Math.max(1, Math.floor(charBaseLevel));
+  const hasPenalty = weightedExpPct < 100 || minExpPct < 100;
+
+  let status: MapLevelMatchStatus = 'ideal';
+  let statusLabel = 'Ideal para seu nível';
+  let shortLabel = 'Ideal';
+
+  if (avgDiff > 20) {
+    status = 'way_above';
+    statusLabel = 'Muito acima do seu nível';
+    shortLabel = 'Muito acima';
+  } else if (avgDiff > 10) {
+    status = 'above';
+    statusLabel = 'Acima do seu nível';
+    shortLabel = 'Acima';
+  } else if (avgDiff < -20) {
+    status = 'way_below';
+    statusLabel = 'Muito abaixo do seu nível';
+    shortLabel = 'Muito abaixo';
+  } else if (avgDiff < -10) {
+    status = 'below';
+    statusLabel = 'Abaixo do seu nível';
+    shortLabel = 'Abaixo';
+  }
+
+  return {
+    status,
+    statusLabel,
+    shortLabel,
+    minMobLevel: Number.isFinite(minMobLevel) ? minMobLevel : avgMobLevel,
+    maxMobLevel,
+    avgMobLevel,
+    avgDiff,
+    weightedExpPct,
+    minExpPct,
+    maxExpPct,
+    hasPenalty,
+  };
+}
+
 

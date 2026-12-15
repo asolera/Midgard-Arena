@@ -23,6 +23,7 @@ import {
   computeRpgDerivedStats,
   getActiveAspdPotion,
   getActiveSkillBuffs,
+  getExpLevelPenaltyInfo,
   getMobSwarmPenalties,
   getRequiredBaseExp,
   getRequiredJobExp,
@@ -6091,8 +6092,7 @@ export class PveAutoBattleEngine {
 
   private buildReport(victory: boolean, fled: boolean): BattleReport {
     const killedMap = new Map<number, { mobId: number; name: string; count: number }>();
-    let totalBaseExp = 0;
-    let totalJobExp = 0;
+    const defeatedMobs: MonsterDef[] = [];
     let totalKilled = 0;
     const avgPartyBaseLv =
       this.heroes.reduce((acc, h) => acc + h.char.baseLevel, 0) / Math.max(1, this.heroes.length);
@@ -6101,8 +6101,7 @@ export class PveAutoBattleEngine {
     for (const m of this.monsters) {
       if (!m.alive) {
         totalKilled += 1;
-        totalBaseExp += Math.round(m.def.baseExp * this.expRate);
-        totalJobExp += Math.round(m.def.jobExp * this.expRate);
+        defeatedMobs.push(m.def);
         // Exploration Points scale inversely with (partyLevel - mobLevel):
         // Stronger mobs grant more Exploration Points; much weaker mobs grant less!
         const lvDiff = m.def.level - avgPartyBaseLv;
@@ -6120,10 +6119,6 @@ export class PveAutoBattleEngine {
     // Classic RO Even-Share Party Bonus: +20% total EXP per extra member in party!
     const partyCount = Math.max(1, this.heroes.length);
     const partyBonusMult = 1 + 0.2 * (partyCount - 1);
-    const perMemberBaseExp =
-      totalBaseExp > 0 ? Math.max(1, Math.round((totalBaseExp * partyBonusMult) / partyCount)) : 0;
-    const perMemberJobExp =
-      totalJobExp > 0 ? Math.max(1, Math.round((totalJobExp * partyBonusMult) / partyCount)) : 0;
 
     const maxVendingLv = Math.max(0, ...this.heroes.map((h) => h.char.skills.mc_vending ?? 0));
     const rawZeny =
@@ -6134,14 +6129,45 @@ export class PveAutoBattleEngine {
     // EXP Rules:
     // 1. In Challenge/Inferno mode, EXP is ONLY granted on Victory (0 EXP on defeat OR flee!).
     // 2. In ALL modes, if the entire party is defeated (wipe), nobody receives any EXP!
+    // 3. Per-character Level-Difference EXP Penalty:
+    //    <= 10 levels diff => 100%, <= 15 => 90%, <= 20 => 80%, -10% per 5 extra levels (min 10%).
     const isFullDefeat = !victory && !fled && this.heroes.every((h) => !h.alive);
     const isInfernoMode = isInfernoDifficulty(this.difficulty);
     const grantExp = isInfernoMode ? victory : !isFullDefeat;
-    const effectivePerMemberBaseExp = grantExp ? perMemberBaseExp : 0;
-    const effectivePerMemberJobExp = grantExp ? perMemberJobExp : 0;
 
     const endNowMs = Date.now();
     const memberReports: PartyMemberBattleReport[] = this.heroes.map((h) => {
+      // Compute this hero's level-adjusted EXP across all defeated monsters
+      let rawBaseForHero = 0;
+      let rawJobForHero = 0;
+      let penalizedBaseForHero = 0;
+      let penalizedJobForHero = 0;
+      for (const mobDef of defeatedMobs) {
+        const pen = getExpLevelPenaltyInfo(h.char.baseLevel, mobDef.level);
+        const mobBase = Math.round(mobDef.baseExp * this.expRate);
+        const mobJob = Math.round(mobDef.jobExp * this.expRate);
+        rawBaseForHero += mobBase;
+        rawJobForHero += mobJob;
+        penalizedBaseForHero += Math.round(mobBase * pen.mult);
+        penalizedJobForHero += Math.round(mobJob * pen.mult);
+      }
+
+      const memberExpPenaltyPct =
+        rawBaseForHero > 0
+          ? Math.round((penalizedBaseForHero / rawBaseForHero) * 100)
+          : rawJobForHero > 0
+            ? Math.round((penalizedJobForHero / rawJobForHero) * 100)
+            : 100;
+
+      const memberShareBaseExp =
+        penalizedBaseForHero > 0
+          ? Math.max(1, Math.round((penalizedBaseForHero * partyBonusMult) / partyCount))
+          : 0;
+      const memberShareJobExp =
+        penalizedJobForHero > 0
+          ? Math.max(1, Math.round((penalizedJobForHero * partyBonusMult) / partyCount))
+          : 0;
+
       const endingSkillBuffs: PersistentSkillBuff[] = h.alive
         ? h.activeEffects
             .filter((ef) => ef.persistAcrossBattles && !ef.isDebuff && ef.remaining > 1.0)
@@ -6215,13 +6241,14 @@ export class PveAutoBattleEngine {
         baseExpGained: !grantExp
           ? 0
           : h.alive || victory
-            ? effectivePerMemberBaseExp
-            : Math.floor(effectivePerMemberBaseExp * 0.5),
+            ? memberShareBaseExp
+            : Math.floor(memberShareBaseExp * 0.5),
         jobExpGained: !grantExp
           ? 0
           : h.alive || victory
-            ? effectivePerMemberJobExp
-            : Math.floor(effectivePerMemberJobExp * 0.5),
+            ? memberShareJobExp
+            : Math.floor(memberShareJobExp * 0.5),
+        expPenaltyPct: memberExpPenaltyPct,
         baseLevelsGained: 0,
         jobLevelsGained: 0,
         statPointsGained: 0,
@@ -6245,8 +6272,8 @@ export class PveAutoBattleEngine {
       critsLanded: memberReports.reduce((acc, m) => acc + m.critsLanded, 0),
       misses: memberReports.reduce((acc, m) => acc + m.misses, 0),
       monstersDefeated: Array.from(killedMap.values()),
-      baseExpGained: effectivePerMemberBaseExp,
-      jobExpGained: effectivePerMemberJobExp,
+      baseExpGained: lead ? lead.baseExpGained : 0,
+      jobExpGained: lead ? lead.jobExpGained : 0,
       baseLevelsGained: 0,
       jobLevelsGained: 0,
       explorationGained,
@@ -6333,7 +6360,10 @@ export class PveAutoBattleEngine {
     }
 
     // 1. Official 3D Ragnarok Online Map Stage (.GND + .RSW + .RSM WebGL2 + biome lightmap / atmosphere)
+    // Pass total stageRect displacement (includes both combat camTrack AND mobile sideways cameraPanX!)
     const isDungeonMap = Boolean(MAPS_DB[this.mapId]?.isDungeon);
+    const stageOffsetX = this.stageRect.x + this.stageRect.w * 0.5 - w * 0.5;
+    const stageOffsetY = this.stageRect.y + this.stageRect.h * 0.5 - h * 0.5;
     drawRoBattleStageBackground(
       ctx,
       this.bgImg,
@@ -6344,8 +6374,8 @@ export class PveAutoBattleEngine {
       h,
       this.stageRect,
       this.visualTime,
-      this.camTrackX,
-      this.camTrackY
+      stageOffsetX,
+      stageOffsetY
     );
 
     // 1.5 Authentic RO Isometric Ground Cell Highlights (casting hero aura tiles + targeted monster cursor)

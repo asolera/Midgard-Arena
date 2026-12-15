@@ -1,5 +1,5 @@
-import { MONSTERS_DB, getBaseFirstJob, isTranscendentJob, isTranscendentSecondJob } from './database';
-import { drawRoComposedHero } from './roFormats/roCharacterRenderer';
+import { ITEMS_DB, MAPS_DB, MONSTERS_DB, WORLD_MAP_URL, getBaseFirstJob, isTranscendentJob, isTranscendentSecondJob } from './database';
+import { drawRoComposedHero, preloadRoHeroBinaryAssets } from './roFormats/roCharacterRenderer';
 import { drawRoOfficialRing, drawRoParticle2Frame } from './roFormats/roEffectSprites';
 import {
   HeroActMotion,
@@ -14,7 +14,7 @@ import {
   getRoElementPalette,
   getRoHandAnchors,
 } from './roSpriteAnim';
-import { Gender, HairColorId, RoElement, RpgJobClass, WeaponType } from './types';
+import { Gender, HairColorId, PlayerCharacter, RoElement, RpgJobClass, WeaponType } from './types';
 
 export type RpgSpritePose = 'idle' | 'walk' | 'attack' | 'cast' | 'hurt' | 'dead';
 
@@ -48,8 +48,10 @@ const tintedHeroSheets = new Map<string, BakedHeroSheet>();
 const hairPreviewImages = new Map<string, HTMLImageElement>();
 const tintedHairPreviewSheets = new Map<string, HTMLCanvasElement>();
 const mobSheets = new Map<number, BakedMobSheet>();
+const loadingMobIds = new Set<number>();
 const weaponSpriteImages = new Map<string, HTMLImageElement>();
 const headgearSpriteImages = new Map<number, HTMLImageElement>();
+let sharedAssetsRequested = false;
 
 // Exact mapping from RO Headgear Item ID -> official Gravity RO worn sprite View ID (/src/assets/headgears/hg_${viewId}.png)
 export const HEADGEAR_ITEM_TO_VIEW_ID: Record<number, number> = {
@@ -316,62 +318,70 @@ function heroBaseKey(job: RpgJobClass, gender: Gender): string {
   return `${visualJob}_${gender === 'male' ? 'm' : 'f'}`;
 }
 
+function ensureHeroRawImage(job: RpgJobClass, gender: Gender): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  const key = heroBaseKey(job, gender);
+  const existing = rawHeroImages.get(key);
+  if (existing) return existing;
+  const img = new Image();
+  img.referrerPolicy = 'no-referrer';
+  img.decoding = 'async';
+  img.src = `./src/assets/sprites/rpg/sheet_${key}.png`;
+  rawHeroImages.set(key, img);
+  return img;
+}
+
+export function ensureMobSheet(mobId: number): BakedMobSheet | null {
+  const existing = mobSheets.get(mobId);
+  if (existing) return existing;
+  if (typeof Image === 'undefined' || loadingMobIds.has(mobId)) return null;
+  const mob = MONSTERS_DB[mobId];
+  if (!mob) return null;
+
+  loadingMobIds.add(mobId);
+  const img = new Image();
+  img.referrerPolicy = 'no-referrer';
+  img.decoding = 'async';
+  img.onload = () => {
+    loadingMobIds.delete(mobId);
+    if (img.naturalWidth <= 0) return;
+    const flash = document.createElement('canvas');
+    flash.width = img.naturalWidth;
+    flash.height = img.naturalHeight;
+    const ctx = flash.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, flash.width, flash.height);
+    mobSheets.set(mob.id, {
+      img,
+      flash,
+      frames: mob.sheetFrames,
+      cellW: mob.cellW,
+      cellH: mob.cellH,
+    });
+  };
+  img.onerror = () => {
+    loadingMobIds.delete(mobId);
+  };
+  img.src = mob.sheetUrl;
+  return null;
+}
+
+/**
+ * Lightweight shared asset preloader (only 2 hair sheets + 7 weapon sprites).
+ * Hero class sheets and monster sheets are now loaded strictly on-demand to keep mobile startup smooth!
+ */
 export function preloadRpgAssets(): void {
-  if (typeof Image === 'undefined') return;
-
-  const jobs: RpgJobClass[] = [
-    'novice',
-    'swordman',
-    'archer',
-    'mage',
-    'thief',
-    'merchant',
-    'acolyte',
-    'knight',
-    'crusader',
-    'wizard',
-    'sage',
-    'hunter',
-    'bard',
-    'dancer',
-    'assassin',
-    'rogue',
-    'blacksmith',
-    'alchemist',
-    'priest',
-    'monk',
-    // All 13 Transcendent 2nd Classes
-    'lord_knight',
-    'paladin',
-    'high_wizard',
-    'professor',
-    'sniper',
-    'clown',
-    'gypsy',
-    'assassin_cross',
-    'stalker',
-    'whitesmith',
-    'creator',
-    'high_priest',
-    'champion',
-  ];
-  const genders: Gender[] = ['male', 'female'];
-
-  for (const job of jobs) {
-    for (const gender of genders) {
-      const key = heroBaseKey(job, gender);
-      if (rawHeroImages.has(key)) continue;
-      const img = new Image();
-      img.referrerPolicy = 'no-referrer';
-      img.src = `./src/assets/sprites/rpg/sheet_${key}.png`;
-      rawHeroImages.set(key, img);
-    }
-  }
+  if (typeof Image === 'undefined' || sharedAssetsRequested) return;
+  sharedAssetsRequested = true;
 
   for (const g of ['m', 'f']) {
     if (!hairPreviewImages.has(g)) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
+      img.decoding = 'async';
       img.src = `./src/assets/sprites/rpg/hairs_novice_${g}.png`;
       hairPreviewImages.set(g, img);
     }
@@ -381,36 +391,107 @@ export function preloadRpgAssets(): void {
     if (!weaponSpriteImages.has(wKey)) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
+      img.decoding = 'async';
       img.src = `./src/assets/weapons/${wKey}.png`;
       weaponSpriteImages.set(wKey, img);
     }
   }
+}
 
-  Object.values(MONSTERS_DB).forEach((mob) => {
-    if (mobSheets.has(mob.id)) return;
+function loadImageWithPromise(url: string, timeoutMs = 1800): Promise<void> {
+  if (typeof Image === 'undefined' || !url) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(done, timeoutMs);
     const img = new Image();
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => {
-      if (img.naturalWidth <= 0) return;
-      const flash = document.createElement('canvas');
-      flash.width = img.naturalWidth;
-      flash.height = img.naturalHeight;
-      const ctx = flash.getContext('2d')!;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, 0, 0);
-      ctx.globalCompositeOperation = 'source-in';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, flash.width, flash.height);
-      mobSheets.set(mob.id, {
-        img,
-        flash,
-        frames: mob.sheetFrames,
-        cellW: mob.cellW,
-        cellH: mob.cellH,
-      });
-    };
-    img.src = mob.sheetUrl;
+    img.decoding = 'async';
+    img.onload = done;
+    img.onerror = done;
+    img.src = url;
+    if (img.complete) done();
   });
+}
+
+/**
+ * Targeted startup preloader driven by the Initial Loading Screen.
+ * Preloads ONLY essential first-paint assets (World Map, active party sprites,
+ * current map minimap + monsters) with progress reporting and a hard mobile-safe timeout.
+ */
+export async function preloadInitialGameAssets(params: {
+  characters: PlayerCharacter[];
+  currentMapId: string;
+  onProgress?: (pct: number, stage: string) => void;
+}): Promise<void> {
+  const { characters, currentMapId, onProgress } = params;
+  preloadRpgAssets();
+
+  const tasks: { label: string; run: () => Promise<void> }[] = [
+    {
+      label: 'Carregando mapa de Rune-Midgarts...',
+      run: () => loadImageWithPromise(WORLD_MAP_URL, 2000),
+    },
+  ];
+
+  // Current map minimap + immediate monsters (max 6)
+  const curMap = MAPS_DB[currentMapId];
+  if (curMap?.minimapUrl) {
+    tasks.push({
+      label: `Carregando ${curMap.name}...`,
+      run: () => loadImageWithPromise(curMap.minimapUrl, 1200),
+    });
+  }
+
+  // Active account characters (up to 4)
+  const sampleChars = characters.slice(0, 4);
+  for (const ch of sampleChars) {
+    const wType = ch.equipment.weapon ? (ITEMS_DB[ch.equipment.weapon]?.weaponType ?? 'unarmed') : 'unarmed';
+    const hasShield = Boolean(ch.equipment.shield);
+    tasks.push({
+      label: `Preparando ${ch.name}...`,
+      run: async () => {
+        ensureHeroRawImage(ch.job, ch.gender);
+        preloadRoHeroBinaryAssets(ch.job, ch.gender, ch.hairStyle, ch.hairColor, wType, hasShield);
+        await loadImageWithPromise(`./src/assets/sprites/rpg/sheet_${heroBaseKey(ch.job, ch.gender)}.png`, 1000);
+      },
+    });
+  }
+
+  // Trigger lazy preload for current map's monsters (non-blocking warm cache, capped to 6)
+  if (curMap && !curMap.isTown) {
+    const mobIds = curMap.spawns.slice(0, 6).map((s) => s.mobId);
+    for (const mid of mobIds) {
+      ensureMobSheet(mid);
+    }
+  }
+
+  const total = Math.max(1, tasks.length);
+  let completed = 0;
+  onProgress?.(12, tasks[0]?.label ?? 'Carregando recursos...');
+
+  const allPromise = Promise.all(
+    tasks.map((task) =>
+      task.run().finally(() => {
+        completed += 1;
+        const pct = Math.min(98, Math.round(12 + (completed / total) * 86));
+        onProgress?.(pct, completed >= total ? 'Tudo pronto!' : task.label);
+      })
+    )
+  ).then(() => undefined);
+
+  // Hard ceiling so slow/offline connections never block entry
+  await Promise.race([
+    allPromise,
+    new Promise<void>((resolve) => window.setTimeout(resolve, 2400)),
+  ]);
+
+  onProgress?.(100, 'Tudo pronto!');
 }
 
 /**
@@ -584,7 +665,7 @@ function getHeroSheet(
 ): BakedHeroSheet | null {
   preloadRpgAssets();
   const baseKey = heroBaseKey(job, gender);
-  const img = rawHeroImages.get(baseKey);
+  const img = ensureHeroRawImage(job, gender);
   if (!img || !img.complete || img.naturalWidth <= 0) return null;
 
   const cacheKey = `${baseKey}_${hairColor}`;
@@ -1269,7 +1350,7 @@ export function drawRpgMonsterSprite(
   }
 ): void {
   preloadRpgAssets();
-  const sheet = mobSheets.get(params.mobId);
+  const sheet = ensureMobSheet(params.mobId);
   const { scale } = params;
   const sx = Math.round(params.sx);
   const sy = Math.round(params.sy);

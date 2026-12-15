@@ -52,10 +52,7 @@ function preloadRefineImages(): Promise<void> {
   ).then(() => undefined);
 }
 
-// Start preloading immediately when module loads
-if (typeof window !== 'undefined') {
-  void preloadRefineImages();
-}
+// Preload lazily when RefineEffectOverlay mounts (avoids startup bandwidth/decode spikes on mobile)
 
 function getTintedAdditiveSprite(
   tex: RefineTexId,

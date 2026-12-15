@@ -394,6 +394,7 @@ export interface AccountState {
   zeny: number;
   bestiary: Record<number, BestiaryEntry>;
   worldHotbar?: (number | null)[];
+  favoriteMaps?: string[];
 }
 
 export interface BattleDroppedItem {
@@ -436,6 +437,7 @@ export interface PartyMemberBattleReport {
   maxSp: number;
   baseExpGained: number;
   jobExpGained: number;
+  expPenaltyPct?: number;
   baseLevelsGained: number;
   jobLevelsGained: number;
   statPointsGained: number;

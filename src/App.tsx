@@ -3,6 +3,7 @@ import { ArrowRight, Compass, Gift, MapPin, Sparkles, X } from 'lucide-react';
 import { PvpPocMode } from './components/PvpPocMode';
 import { roAudio } from './game/audio';
 import { CharacterSelectScreen } from './rpg/components/CharacterSelectScreen';
+import { GameLoadingScreen } from './rpg/components/GameLoadingScreen';
 import { HeroSpritePreview } from './rpg/components/HeroSpritePreview';
 import { PronteraNpcModal, RefineActionResult } from './rpg/components/PronteraNpcModal';
 import { PveBattleView } from './rpg/components/PveBattleView';
@@ -82,7 +83,7 @@ import {
   isTwoHandedWeapon,
 } from './rpg/formulas';
 import { generateEncounterMobIds } from './rpg/pveEngine';
-import { preloadRpgAssets } from './rpg/rpgSprites';
+import { preloadInitialGameAssets } from './rpg/rpgSprites';
 import {
   createInitialAccountState,
   createNoviceCharacter,
@@ -157,6 +158,17 @@ function removeInventoryItem(
 export default function App() {
   const [account, setAccount] = useState<AccountState>(() => loadAccountState());
   const [screen, setScreen] = useState<AppScreen>('CHAR_SELECT');
+  const [bootState, setBootState] = useState<{
+    done: boolean;
+    fading: boolean;
+    progress: number;
+    stage: string;
+  }>({
+    done: false,
+    fading: false,
+    progress: 8,
+    stage: 'Iniciando Rune-Midgarts...',
+  });
   const [charSelectOpenCreate, setCharSelectOpenCreate] = useState(false);
   const [prevScreenBeforePvp, setPrevScreenBeforePvp] = useState<AppScreen>('CHAR_SELECT');
   const [openWindows, setOpenWindows] = useState<RpgWindowId[]>([]);
@@ -375,9 +387,40 @@ export default function App() {
     });
   }, []);
 
-  // Preload official RO sprite sheets & monster sheets immediately
+  // Targeted startup asset preloading with initial loading screen (avoids mobile jank on boot)
   useEffect(() => {
-    preloadRpgAssets();
+    let cancelled = false;
+    const minDisplayMs = 320;
+    const startedAt = performance.now();
+
+    void preloadInitialGameAssets({
+      characters: accountRef.current.characters,
+      currentMapId: accountRef.current.currentMapId,
+      onProgress: (pct, stage) => {
+        if (cancelled) return;
+        setBootState((prev) => ({
+          ...prev,
+          progress: Math.max(prev.progress, pct),
+          stage,
+        }));
+      },
+    }).then(() => {
+      if (cancelled) return;
+      const elapsed = performance.now() - startedAt;
+      const waitMore = Math.max(0, minDisplayMs - elapsed);
+      window.setTimeout(() => {
+        if (cancelled) return;
+        setBootState((prev) => ({ ...prev, progress: 100, stage: 'Tudo pronto!', fading: true }));
+        window.setTimeout(() => {
+          if (cancelled) return;
+          setBootState((prev) => ({ ...prev, done: true }));
+        }, 280);
+      }, waitMore);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Sync official RO BGM per screen / map (keep the current map BGM seamlessly during battle)
@@ -1461,15 +1504,23 @@ export default function App() {
     (mapId: string, cost: number) => {
       if (!MAPS_DB[mapId] || travelingState) return;
       const latest = accountRef.current;
-      if (latest.unlockedMaps.includes(mapId) || latest.explorationPoints < cost) return;
+      const effectiveCost = adminModeRef.current ? 0 : Math.max(0, cost);
+      if (latest.unlockedMaps.includes(mapId) || latest.explorationPoints < effectiveCost) return;
       roAudio.unlock();
       roAudio.playMapUnlock();
       const instantTravel = adminModeRef.current;
+      const nextUnlocked = [...latest.unlockedMaps, mapId];
+      accountRef.current = {
+        ...latest,
+        explorationPoints: latest.explorationPoints - effectiveCost,
+        unlockedMaps: nextUnlocked,
+        ...(instantTravel ? { currentMapId: mapId } : {}),
+      };
       setAccount((prev) => {
-        if (prev.unlockedMaps.includes(mapId) || prev.explorationPoints < cost) return prev;
+        if (prev.unlockedMaps.includes(mapId) || prev.explorationPoints < effectiveCost) return prev;
         return {
           ...prev,
-          explorationPoints: prev.explorationPoints - cost,
+          explorationPoints: prev.explorationPoints - effectiveCost,
           unlockedMaps: [...prev.unlockedMaps, mapId],
           ...(instantTravel ? { currentMapId: mapId } : {}),
         };
@@ -1484,6 +1535,18 @@ export default function App() {
     },
     [travelingState, startMapTravel]
   );
+
+  const handleToggleFavoriteMap = useCallback((mapId: string) => {
+    if (!MAPS_DB[mapId]) return;
+    roAudio.unlock();
+    roAudio.playUiClick();
+    setAccount((prev) => {
+      const current = prev.favoriteMaps ?? [];
+      const exists = current.includes(mapId);
+      const nextFavs = exists ? current.filter((id) => id !== mapId) : [mapId, ...current];
+      return { ...prev, favoriteMaps: nextFavs };
+    });
+  }, []);
 
   const handleTravelToMap = useCallback(
     (mapId: string) => {
@@ -2930,8 +2993,31 @@ export default function App() {
 
   // ==================== SCREEN ROUTING ====================
 
+  if (!bootState.done && !bootState.fading) {
+    return (
+      <GameLoadingScreen
+        progress={bootState.progress}
+        stageLabel={bootState.stage}
+        fadingOut={false}
+      />
+    );
+  }
+
+  const loadingOverlay = !bootState.done ? (
+    <GameLoadingScreen
+      progress={bootState.progress}
+      stageLabel={bootState.stage}
+      fadingOut={bootState.fading}
+    />
+  ) : null;
+
   if (screen === 'PVP_POC') {
-    return <PvpPocMode onBackToRpg={() => setScreen(prevScreenBeforePvp)} />;
+    return (
+      <>
+        <PvpPocMode onBackToRpg={() => setScreen(prevScreenBeforePvp)} />
+        {loadingOverlay}
+      </>
+    );
   }
 
   if (screen === 'PVE_BATTLE' && battlePartySnapshot.length > 0) {
@@ -2994,6 +3080,7 @@ export default function App() {
           onUnlockPartySlot={handleUnlockPartySlot}
           onUnlockMap={handleUnlockMap}
           onTravelToMap={handleTravelToMap}
+          onToggleFavoriteMap={handleToggleFavoriteMap}
           onOpenNpc={(npc) => {
             roAudio.playUiOpen();
             closeAllWindows();
@@ -3109,14 +3196,17 @@ export default function App() {
   }
 
   return (
-    <CharacterSelectScreen
-      account={account}
-      initialCreating={charSelectOpenCreate}
-      onSelectCharacter={handleSelectCharacter}
-      onTogglePartyMember={handleTogglePartyMember}
-      onCreateCharacter={handleCreateCharacter}
-      onDeleteCharacter={handleDeleteCharacter}
-      onOpenPvpPoc={handleOpenPvpPoc}
-    />
+    <>
+      <CharacterSelectScreen
+        account={account}
+        initialCreating={charSelectOpenCreate}
+        onSelectCharacter={handleSelectCharacter}
+        onTogglePartyMember={handleTogglePartyMember}
+        onCreateCharacter={handleCreateCharacter}
+        onDeleteCharacter={handleDeleteCharacter}
+        onOpenPvpPoc={handleOpenPvpPoc}
+      />
+      {loadingOverlay}
+    </>
   );
 }

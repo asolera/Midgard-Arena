@@ -1491,22 +1491,26 @@ class RoMapRenderer3DEngine {
     gl.disable(gl.BLEND);
 
     // Classic Gravity RO / roBrowser telephoto-isometric perspective camera!
-    // Pitch ~44 deg, gentle pan tracking battle focus
-    const panWorldX = -camOffsetX * 0.065;
-    const panWorldZ = -camOffsetY * 0.055;
-    const tx = gpuMap.centerX + panWorldX;
-    const ty = gpuMap.centerY;
-    const tz = gpuMap.centerZ + panWorldZ;
-
+    // Pitch ~44 deg, exact 1:1 screen-pixel pan projection so 3D terrain moves in lockstep
+    // with 2D sprites during both combat focus tracking and mobile horizontal swiping!
     const camDist = 54.0;
+    const fovY = (22 * Math.PI) / 180;
     const pitch = (44 * Math.PI) / 180;
     const yaw = 0.07; // slight isometric angle for 3D depth on cliffs & buildings
+    const worldUnitsPerPx = (2 * camDist * Math.tan(fovY * 0.5)) / Math.max(1, h);
+    const panRight = -camOffsetX * worldUnitsPerPx;
+    const panUp = (camOffsetY * worldUnitsPerPx) / Math.max(0.35, Math.sin(pitch));
+
+    const tx = gpuMap.centerX + panRight * Math.cos(yaw) - panUp * Math.sin(yaw);
+    const ty = gpuMap.centerY;
+    const tz = gpuMap.centerZ - panRight * Math.sin(yaw) - panUp * Math.cos(yaw);
+
     const horiz = camDist * Math.cos(pitch);
     const ex = tx + Math.sin(yaw) * horiz;
     const ey = ty + Math.sin(pitch) * camDist;
     const ez = tz + Math.cos(yaw) * horiz;
 
-    const proj = mat4Perspective((22 * Math.PI) / 180, w / Math.max(1, h), 1.0, 260.0);
+    const proj = mat4Perspective(fovY, w / Math.max(1, h), 1.0, 260.0);
     const view = mat4LookAt(ex, ey, ez, tx, ty, tz, 0, 1, 0);
     const viewProj = mat4Mul(proj, view);
 

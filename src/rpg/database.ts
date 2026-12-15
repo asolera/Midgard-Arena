@@ -10245,7 +10245,50 @@ export function getMapMasteryReward(
   };
 }
 
-// ==================== WORLD MAP ROUTING, TRAVEL TIME & OFFICIAL BGM MAPPING ====================
+// ==================== WORLD MAP ROUTING, UNLOCK COST, TRAVEL TIME & OFFICIAL BGM MAPPING ====================
+
+let cachedMapUnlockCosts: Map<string, number> | null = null;
+
+/**
+ * Returns the Exploration Points cost required to unlock any map directly
+ * (no adjacency requirement). Uses the lowest positive cost defined on any
+ * incoming map connection in MAPS_DB, falling back to a level-scaled cost.
+ */
+export function getMapUnlockCost(mapId: string): number {
+  if (mapId === 'prt_fild08') return 0;
+  const target = MAPS_DB[mapId];
+  if (!target) return 0;
+
+  if (!cachedMapUnlockCosts) {
+    const costMap = new Map<string, number>();
+    for (const map of Object.values(MAPS_DB)) {
+      for (const adj of map.adjacentMaps) {
+        if (adj.explorationCost > 0) {
+          const prev = costMap.get(adj.id);
+          if (prev === undefined || adj.explorationCost < prev) {
+            costMap.set(adj.id, adj.explorationCost);
+          }
+        }
+      }
+    }
+    cachedMapUnlockCosts = costMap;
+  }
+
+  const fromGraph = cachedMapUnlockCosts.get(mapId);
+  if (fromGraph !== undefined) return fromGraph;
+
+  if (target.isTown) return 80;
+  let totalW = 0;
+  let sumLv = 0;
+  for (const sp of target.spawns) {
+    const mob = MONSTERS_DB[sp.mobId];
+    if (!mob || sp.weight <= 0) continue;
+    totalW += sp.weight;
+    sumLv += mob.level * sp.weight;
+  }
+  const avgLv = totalW > 0 ? sumLv / totalW : 10;
+  return Math.max(80, Math.round((avgLv * 6 + 60) / 10) * 10);
+}
 
 /**
  * Shortest path (BFS) between any two playable maps in MAPS_DB.

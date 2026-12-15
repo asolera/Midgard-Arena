@@ -9,6 +9,7 @@ import {
   SKILLS_DB,
   getBaseFirstJob,
   getDifficultyCountWeights,
+  getDifficultyFlankChance,
   getDifficultySpawnWeights,
   getPreRenewalElementMult,
   getSkillIconUrl,
@@ -419,6 +420,10 @@ export interface PveHudState {
     nextWaveCountdown: number | null;
     wave2JustSpawned: boolean;
   };
+  flankAlert?: {
+    count: number;
+    visible: boolean;
+  };
   report: BattleReport | null;
 }
 
@@ -499,7 +504,12 @@ export class PveAutoBattleEngine {
   private maxPanX = 0;
   private camTrackX = 0;
   private camTrackY = 0;
+  private autoCamera = true;
+  private cameraInitialized = false;
+  private cameraFocusHeroName: string | null = null;
   private stageRect = { x: 0, y: 0, w: 1280, h: 720 };
+  private flankedCount = 0;
+  private flankAlertTimer = 0;
 
   // Party combat report accumulators
   private difficulty: MapDifficulty = 'easy';
@@ -611,21 +621,21 @@ export class PveAutoBattleEngine {
           ],
         }
       : {
-          1: [{ x: -5.2, y: 0.4 }],
+          1: [{ x: -4.2, y: 0.4 }],
           2: [
-            { x: -4.8, y: -3.2 },
-            { x: -5.2, y: 3.4 },
+            { x: -3.8, y: -3.0 },
+            { x: -4.4, y: 3.0 },
           ],
           3: [
-            { x: -3.8, y: -3.8 },
-            { x: -4.2, y: 3.8 },
-            { x: -6.8, y: 0.0 },
+            { x: -2.8, y: -3.6 },
+            { x: -3.2, y: 3.6 },
+            { x: -5.8, y: 0.0 },
           ],
           4: [
-            { x: -3.6, y: -4.0 },
-            { x: -3.8, y: 4.0 },
-            { x: -6.8, y: -1.6 },
-            { x: -6.8, y: 1.8 },
+            { x: -2.6, y: -3.8 },
+            { x: -2.8, y: 3.8 },
+            { x: -5.8, y: -1.6 },
+            { x: -5.8, y: 1.8 },
           ],
         };
     const spots = formations[Math.max(1, Math.min(4, activeParty.length))];
@@ -706,7 +716,7 @@ export class PveAutoBattleEngine {
 
       const isArcherLine = getBaseFirstJob(character.job) === 'archer';
       const spawnX =
-        !isInfernoMode && isArcherLine ? clamp(pos.x - 2.0, -8.6, -4.5) : pos.x;
+        !isInfernoMode && isArcherLine ? clamp(pos.x - 1.6, -7.2, -4.0) : pos.x;
 
       const hero: BattleHero = {
         slotIndex: idx,
@@ -834,10 +844,13 @@ export class PveAutoBattleEngine {
 
     const total = Math.max(1, mobIds.length);
     const innerCount = Math.min(Math.floor(total * 0.45), Math.ceil(total * 0.45));
+    const flankChance = isInfernoMode ? 0 : getDifficultyFlankChance(this.difficulty);
+    let flankSpawnCount = 0;
 
-    return mobIds.map((mobId, idx) => {
+    const created: BattleMonster[] = mobIds.map((mobId, idx) => {
       const def = MONSTERS_DB[mobId] ?? MONSTERS_DB[1002];
       let pos: { x: number; y: number };
+      let isFlankSpawn = false;
       if (isInfernoMode) {
         const isInner = idx < innerCount;
         const ringIdx = isInner ? idx : idx - innerCount;
@@ -866,23 +879,82 @@ export class PveAutoBattleEngine {
           };
         }
       } else {
-        const basePos = spawnOffsets[idx % spawnOffsets.length];
-        const jitterX =
-          idx >= spawnOffsets.length
-            ? (Math.random() - 0.5) * 0.7
-            : (Math.random() - 0.5) * 0.25;
-        const jitterY =
-          idx >= spawnOffsets.length
-            ? (Math.random() - 0.5) * 0.7
-            : (Math.random() - 0.5) * 0.25;
-        pos = { x: basePos.x + jitterX, y: basePos.y + jitterY };
+        const isTutorialSinglePoring =
+          mobIds.length === 1 && def.id === 1002 && this.difficulty === 'easy';
+        const rollFlank = !isTutorialSinglePoring && Math.random() < flankChance;
+
+        if (rollFlank) {
+          isFlankSpawn = true;
+          flankSpawnCount++;
+          // Distribute flankers across rear-left (pressures backline mages/archers!), top, and bottom edges
+          const sideRoll = Math.random();
+          if (sideRoll < 0.46) {
+            // Rear / Left flank behind the party backline
+            if (def.immobile) {
+              pos = {
+                x: -8.6 + Math.random() * 0.8,
+                y: clamp((Math.random() - 0.5) * 10.4, -5.8, 5.8),
+              };
+            } else {
+              pos = {
+                x: -10.8 - Math.random() * 1.6,
+                y: clamp((Math.random() - 0.5) * 11.2, -6.2, 6.2),
+              };
+            }
+          } else if (sideRoll < 0.73) {
+            // Upper flank (north side of the party)
+            if (def.immobile) {
+              pos = {
+                x: -7.4 + Math.random() * 8.4,
+                y: -8.3 + Math.random() * 0.6,
+              };
+            } else {
+              pos = {
+                x: -8.2 + Math.random() * 9.8,
+                y: -9.8 - Math.random() * 1.6,
+              };
+            }
+          } else {
+            // Lower flank (south side of the party)
+            if (def.immobile) {
+              pos = {
+                x: -7.4 + Math.random() * 8.4,
+                y: 8.3 - Math.random() * 0.6,
+              };
+            } else {
+              pos = {
+                x: -8.2 + Math.random() * 9.8,
+                y: 9.8 + Math.random() * 1.6,
+              };
+            }
+          }
+        } else {
+          const basePos = spawnOffsets[idx % spawnOffsets.length];
+          const jitterX =
+            idx >= spawnOffsets.length
+              ? (Math.random() - 0.5) * 0.7
+              : (Math.random() - 0.5) * 0.25;
+          const jitterY =
+            idx >= spawnOffsets.length
+              ? (Math.random() - 0.5) * 0.7
+              : (Math.random() - 0.5) * 0.25;
+          pos = { x: basePos.x + jitterX, y: basePos.y + jitterY };
+        }
       }
       return {
         uid: `${uidPrefix}_${idx}_${mobId}`,
         def,
         x: pos.x,
         y: pos.y,
-        facing: isInfernoMode ? (pos.x >= 0 ? -1 : 1) : -1,
+        facing: isInfernoMode
+          ? pos.x >= 0
+            ? -1
+            : 1
+          : isFlankSpawn
+            ? pos.x >= -3.5
+              ? -1
+              : 1
+            : -1,
         hp: def.hp,
         maxHp: def.hp,
         trailHp: def.hp,
@@ -906,6 +978,13 @@ export class PveAutoBattleEngine {
         targetHeroId: null,
       };
     });
+
+    if (!isInfernoMode && flankSpawnCount > 0) {
+      this.flankedCount = flankSpawnCount;
+      this.flankAlertTimer = 3.2;
+    }
+
+    return created;
   }
 
   public setPaused(paused: boolean): void {
@@ -919,21 +998,124 @@ export class PveAutoBattleEngine {
     return this.report;
   }
 
-  public panCameraX(deltaPx: number): void {
+  public panCameraX(deltaPx: number, fromUser = true): void {
     if (this.maxPanX <= 0 || !Number.isFinite(deltaPx)) return;
+    if (fromUser && Math.abs(deltaPx) > 0.5) {
+      this.autoCamera = false;
+    }
     this.cameraPanX = clamp(this.cameraPanX + deltaPx, -this.maxPanX, this.maxPanX);
   }
 
-  public resetCameraPan(): void {
-    this.cameraPanX = 0;
+  public setAutoCamera(enabled: boolean): void {
+    this.autoCamera = enabled;
   }
 
-  public getCameraPanInfo(): { canPan: boolean; ratio: number; visibleFraction: number } {
+  public isAutoCamera(): boolean {
+    return this.autoCamera;
+  }
+
+  public resetCameraPan(): void {
+    this.autoCamera = true;
+    const front = this.getFrontmostAliveHero();
+    if (front) {
+      const targets = this.computeAutoCameraTargets(front);
+      if (this.maxPanX > 0) {
+        this.cameraPanX = targets.panX;
+      }
+      this.camTrackX = targets.trackX;
+      this.camTrackY = targets.trackY;
+    } else {
+      this.cameraPanX = 0;
+    }
+  }
+
+  public getCameraPanInfo(): {
+    canPan: boolean;
+    ratio: number;
+    visibleFraction: number;
+    autoCamera: boolean;
+    focusHeroName: string | null;
+  } {
     const canPan = this.maxPanX > 20;
     const ratio =
       this.maxPanX > 0 ? clamp(0.5 - this.cameraPanX / (2 * this.maxPanX), 0, 1) : 0.5;
     const visibleFraction = clamp(this.viewW / Math.max(1, this.imgW), 0.15, 1);
-    return { canPan, ratio, visibleFraction };
+    return {
+      canPan,
+      ratio,
+      visibleFraction,
+      autoCamera: this.autoCamera,
+      focusHeroName: this.cameraFocusHeroName,
+    };
+  }
+
+  private getFrontmostAliveHero(): BattleHero | null {
+    const alive = this.heroes.filter((h) => h.alive);
+    if (alive.length === 0) return null;
+    if (alive.length === 1) return alive[0];
+
+    const aliveMobs = this.monsters.filter((m) => m.alive);
+    const nearestMobDist = (h: BattleHero): number => {
+      if (aliveMobs.length === 0) return 0;
+      let best = Infinity;
+      for (const m of aliveMobs) {
+        const d = dist(h.x, h.y, m.x, m.y);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+
+    let bestHero = alive[0];
+    for (let i = 1; i < alive.length; i++) {
+      const cand = alive[i];
+      if (cand.x > bestHero.x + 0.25) {
+        bestHero = cand;
+      } else if (Math.abs(cand.x - bestHero.x) <= 0.25) {
+        if (nearestMobDist(cand) < nearestMobDist(bestHero)) {
+          bestHero = cand;
+        }
+      }
+    }
+    return bestHero;
+  }
+
+  private computeAutoCameraTargets(hero: BattleHero): {
+    panX: number;
+    trackX: number;
+    trackY: number;
+  } {
+    const u = (hero.x + 10) / 20;
+    const v = (hero.y + 10) / 20;
+    const topX = FIELD_CORNERS.tl.x + (FIELD_CORNERS.tr.x - FIELD_CORNERS.tl.x) * u;
+    const topY = FIELD_CORNERS.tl.y + (FIELD_CORNERS.tr.y - FIELD_CORNERS.tl.y) * u;
+    const botX = FIELD_CORNERS.bl.x + (FIELD_CORNERS.br.x - FIELD_CORNERS.bl.x) * u;
+    const botY = FIELD_CORNERS.bl.y + (FIELD_CORNERS.br.y - FIELD_CORNERS.bl.y) * u;
+    const nx = topX + (botX - topX) * v;
+    const ny = topY + (botY - topY) * v;
+
+    const overscan = 1.075;
+    const dw = this.imgW * overscan;
+    const dh = this.imgH * overscan;
+    const maxDriftX = Math.max((dw - this.imgW) * 0.45, this.imgW * 0.16);
+    const maxDriftY = Math.max((dh - this.imgH) * 0.36, this.imgH * 0.09);
+
+    // On narrow/mobile viewports (maxPanX > 0), pan the full horizontal stage to center on the frontmost hero
+    // with a slight look-ahead in their facing direction so enemies directly ahead stay in view.
+    let panX = 0;
+    if (this.maxPanX > 0) {
+      const unpannedHeroX = (this.viewW - dw) * 0.5 + nx * dw;
+      const desiredScreenX = this.viewW * 0.5 - hero.facing * Math.min(28, this.viewW * 0.055);
+      panX = clamp(desiredScreenX - unpannedHeroX, -this.maxPanX, this.maxPanX);
+    }
+
+    // Smooth camera drift tracking the frontmost character (full horizontal drift on desktop where maxPanX === 0)
+    const trackX =
+      this.maxPanX > 0
+        ? clamp(-hero.x * 2.0, -Math.min(18, maxDriftX), Math.min(18, maxDriftX))
+        : clamp((0.5 - nx) * dw * 0.72, -maxDriftX, maxDriftX);
+    const trackY = clamp((0.56 - ny) * dh * 0.5, -maxDriftY, maxDriftY);
+
+    return { panX, trackX, trackY };
   }
 
   private updateViewport(w: number, h: number): void {
@@ -951,10 +1133,28 @@ export class PveAutoBattleEngine {
       this.imgH = h;
       this.imgW = h * aspect;
       this.maxPanX = Math.max(0, (this.imgW - w) * 0.5);
+    }
+
+    if (!this.cameraInitialized && this.autoCamera) {
+      const front = this.getFrontmostAliveHero();
+      if (front) {
+        this.cameraFocusHeroName = front.char.name;
+        const targets = this.computeAutoCameraTargets(front);
+        if (this.maxPanX > 0) {
+          this.cameraPanX = targets.panX;
+        }
+        this.camTrackX = targets.trackX;
+        this.camTrackY = targets.trackY;
+      }
+      this.cameraInitialized = true;
+    }
+
+    if (w / Math.max(1, h) <= aspect) {
       this.cameraPanX = clamp(this.cameraPanX, -this.maxPanX, this.maxPanX);
       this.imgX = (w - this.imgW) * 0.5 + this.cameraPanX;
       this.imgY = 0;
     }
+
     this.stageRect = getRoStageDrawRect(
       this.imgX,
       this.imgY,
@@ -989,31 +1189,23 @@ export class PveAutoBattleEngine {
       this.elapsedSec += dt;
     }
     if (this.shakeIntensity > 0) this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 28);
+    if (this.flankAlertTimer > 0) this.flankAlertTimer = Math.max(0, this.flankAlertTimer - dt);
 
-    // Gentle roBrowser-style camera tracking toward the active combat centroid
-    let sumX = 0;
-    let sumY = 0;
-    let count = 0;
-    for (const h of this.heroes) {
-      if (h.alive) {
-        sumX += h.x;
-        sumY += h.y;
-        count++;
+    // Auto-camera tracking focused smoothly on the frontmost alive player character
+    const frontHero = this.getFrontmostAliveHero();
+    this.cameraFocusHeroName = frontHero?.char.name ?? null;
+    if (this.autoCamera && frontHero) {
+      const targets = this.computeAutoCameraTargets(frontHero);
+      const lerp = 1 - Math.exp(-dt * 4.2);
+      if (this.maxPanX > 0) {
+        this.cameraPanX = clamp(
+          this.cameraPanX + (targets.panX - this.cameraPanX) * lerp,
+          -this.maxPanX,
+          this.maxPanX
+        );
       }
-    }
-    for (const m of this.monsters) {
-      if (m.alive) {
-        sumX += m.x * 0.55;
-        sumY += m.y * 0.55;
-        count += 0.55;
-      }
-    }
-    if (count > 0) {
-      const targetCamX = clamp(-(sumX / count) * 2.4, -22, 22);
-      const targetCamY = clamp(-(sumY / count) * 1.4, -12, 12);
-      const lerp = Math.min(1, dt * 2.2);
-      this.camTrackX += (targetCamX - this.camTrackX) * lerp;
-      this.camTrackY += (targetCamY - this.camTrackY) * lerp;
+      this.camTrackX += (targets.trackX - this.camTrackX) * lerp;
+      this.camTrackY += (targets.trackY - this.camTrackY) * lerp;
     }
 
     // Trigger delayed impact flashes, hurt flinches, visual HP bar drops & impact SFX right on the exact RO strike frame!
@@ -6046,9 +6238,9 @@ export class PveAutoBattleEngine {
         const dy = h.y - m.y;
         const len = Math.max(0.01, Math.hypot(dx, dy));
         const isInf = isInfernoDifficulty(this.difficulty);
-        const boundX = isInf ? 16.0 : 9.2;
-        const boundYMin = isInf ? -16.5 : -9.2;
-        const boundYMax = isInf ? 15.5 : 9.2;
+        const boundX = isInf ? 16.0 : Math.max(9.2, Math.abs(m.x));
+        const boundYMin = isInf ? -16.5 : Math.min(-9.2, m.y);
+        const boundYMax = isInf ? 15.5 : Math.max(9.2, m.y);
         m.x = clamp(m.x + (dx / len) * speed * dt, -boundX, boundX);
         m.y = clamp(m.y + (dy / len) * speed * dt, boundYMin, boundYMax);
         if (m.poseTimer <= 0) m.pose = 'walk';
@@ -6342,6 +6534,13 @@ export class PveAutoBattleEngine {
               totalWaves: this.totalWaves,
               nextWaveCountdown: this.nextWaveCountdown,
               wave2JustSpawned: this.wave2AlertTimer > 0,
+            }
+          : undefined,
+      flankAlert:
+        this.flankedCount > 0
+          ? {
+              count: this.flankedCount,
+              visible: this.flankAlertTimer > 0,
             }
           : undefined,
       report: this.report,

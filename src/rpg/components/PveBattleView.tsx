@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUpCircle,
   Award,
@@ -12,6 +13,7 @@ import {
   Gift,
   Heart,
   HeartHandshake,
+  LocateFixed,
   Music,
   Pause,
   Play,
@@ -116,10 +118,18 @@ export function PveBattleView({
     extraNote?: string;
   } | null>(null);
   const [audioSnap, setAudioSnap] = useState(() => roAudio.getSettings());
-  const [panInfo, setPanInfo] = useState<{ canPan: boolean; ratio: number; visibleFraction: number }>({
+  const [panInfo, setPanInfo] = useState<{
+    canPan: boolean;
+    ratio: number;
+    visibleFraction: number;
+    autoCamera: boolean;
+    focusHeroName: string | null;
+  }>({
     canPan: false,
     ratio: 0.5,
     visibleFraction: 1,
+    autoCamera: true,
+    focusHeroName: null,
   });
   const [hasPanned, setHasPanned] = useState(false);
   const panDragRef = useRef<{
@@ -172,12 +182,16 @@ export function PveBattleView({
 
         engine.update(rawDt);
 
-        // Apply smooth kinetic inertia after releasing a horizontal pan swipe
+        // Apply smooth kinetic inertia after releasing a horizontal pan swipe (manual mode only)
         const drag = panDragRef.current;
         if (!drag.active && Math.abs(drag.velocityX) > 6) {
-          engine.panCameraX(drag.velocityX * rawDt);
-          drag.velocityX *= Math.pow(0.05, rawDt);
-          if (Math.abs(drag.velocityX) <= 6) drag.velocityX = 0;
+          if (engine.isAutoCamera()) {
+            drag.velocityX = 0;
+          } else {
+            engine.panCameraX(drag.velocityX * rawDt, false);
+            drag.velocityX *= Math.pow(0.05, rawDt);
+            if (Math.abs(drag.velocityX) <= 6) drag.velocityX = 0;
+          }
         }
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -212,6 +226,16 @@ export function PveBattleView({
       window.removeEventListener('resize', handleResize);
     };
   }, [mobIds]);
+
+  const handleToggleAutoCamera = () => {
+    const engine = engineRef.current;
+    if (!engine || engine.phase === 'ENDED') return;
+    roAudio.playUiClick();
+    panDragRef.current.velocityX = 0;
+    const next = !engine.isAutoCamera();
+    engine.setAutoCamera(next);
+    setPanInfo(engine.getCameraPanInfo());
+  };
 
   const handleTogglePause = () => {
     const engine = engineRef.current;
@@ -726,6 +750,30 @@ export function PveBattleView({
             <div className="flex shrink-0 gap-1 sm:gap-1.5">
               <button
                 type="button"
+                onClick={handleToggleAutoCamera}
+                aria-label={
+                  panInfo.autoCamera
+                    ? `Câmera Automática ativa${panInfo.focusHeroName ? ` (${panInfo.focusHeroName})` : ''}`
+                    : 'Ativar Câmera Automática'
+                }
+                title={
+                  panInfo.autoCamera
+                    ? `Câmera Automática: seguindo ${panInfo.focusHeroName ?? 'linha de frente'} (clique para modo manual)`
+                    : 'Câmera Manual — clique para seguir o personagem mais à frente'
+                }
+                className={`flex h-9 w-8 items-center justify-center rounded border bg-[#221a13]/95 transition cursor-pointer sm:h-10 sm:w-auto sm:gap-1 sm:px-2 ${
+                  panInfo.autoCamera
+                    ? 'border-emerald-400/75 text-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.22)] hover:border-emerald-300'
+                    : 'border-[#c8a15a]/35 text-[#8f7e65] hover:border-[#f0c774] hover:text-[#fef08a]'
+                }`}
+              >
+                <LocateFixed className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span className="hidden text-[10px] font-extrabold uppercase tracking-wider sm:inline">
+                  {panInfo.autoCamera ? 'Auto' : 'Manual'}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   roAudio.unlock();
                   roAudio.toggleBgmMuted();
@@ -873,38 +921,75 @@ export function PveBattleView({
         </div>
       )}
 
-      {/* Mobile Portrait Horizontal Camera Pan Indicator & Quick-Center Control */}
+      {/* Brief Ambush / Flank Spawn Callout for Easy–Insane */}
+      {hud.flankAlert?.visible && !hud.waveInfo && !finalReport && (
+        <div className="pointer-events-none absolute top-32 right-0 left-0 z-20 flex justify-center px-3 sm:top-20 sm:px-4">
+          <div className="flex items-center gap-2 rounded-lg border border-amber-400/75 bg-[#2a170c]/92 px-3.5 py-1.5 text-xs font-extrabold text-amber-100 shadow-xl">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+            <span>
+              Emboscada!{' '}
+              {hud.flankAlert.count === 1
+                ? '1 monstro surgiu pelos flancos!'
+                : `${hud.flankAlert.count} monstros surgiram pelos flancos!`}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Portrait Horizontal Camera Pan Indicator & Auto-Camera Control */}
       {panInfo.canPan && !finalReport && hud.phase !== 'PAUSED' && (
         <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-1 px-4">
-          {!hasPanned && (
-            <div className="rounded-full border border-[#c8a15a]/55 bg-[#16110d]/85 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#f5d999] shadow-md">
-              ← Arraste para ver as laterais →
+          {!hasPanned && panInfo.autoCamera && (
+            <div className="rounded-full border border-emerald-400/45 bg-[#121a15]/85 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200 shadow-md">
+              Câmera Auto{panInfo.focusHeroName ? ` · ${panInfo.focusHeroName}` : ''} (arraste para mover)
             </div>
           )}
           <button
             type="button"
             onClick={() => {
               panDragRef.current.velocityX = 0;
-              engineRef.current?.resetCameraPan();
-              if (engineRef.current) setPanInfo(engineRef.current.getCameraPanInfo());
+              const engine = engineRef.current;
+              if (!engine) return;
+              roAudio.playUiClick();
+              if (panInfo.autoCamera) {
+                engine.setAutoCamera(false);
+              } else {
+                engine.setAutoCamera(true);
+              }
+              setPanInfo(engine.getCameraPanInfo());
             }}
-            title="Toque para centralizar a câmera"
-            className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#c8a15a]/50 bg-[#16110d]/80 px-2.5 py-1 shadow-lg backdrop-blur-[2px] cursor-pointer"
+            title={
+              panInfo.autoCamera
+                ? 'Câmera automática ativa — toque para alternar para manual'
+                : 'Toque para reativar a câmera automática no personagem mais à frente'
+            }
+            className={`pointer-events-auto flex items-center gap-2 rounded-full border px-2.5 py-1 shadow-lg backdrop-blur-[2px] cursor-pointer ${
+              panInfo.autoCamera
+                ? 'border-emerald-400/55 bg-[#121915]/82'
+                : 'border-[#c8a15a]/60 bg-[#16110d]/85'
+            }`}
           >
-            <div className="relative h-1.5 w-36 overflow-hidden rounded-full bg-[#31261b]">
+            <div className="relative h-1.5 w-32 overflow-hidden rounded-full bg-[#31261b]">
               <div
-                className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-[#d9a74a] via-[#fef08a] to-[#d9a74a]"
+                className={`absolute top-0 bottom-0 rounded-full ${
+                  panInfo.autoCamera
+                    ? 'bg-gradient-to-r from-emerald-500 via-emerald-300 to-emerald-500'
+                    : 'bg-gradient-to-r from-[#d9a74a] via-[#fef08a] to-[#d9a74a]'
+                }`}
                 style={{
                   width: `${Math.round(panInfo.visibleFraction * 100)}%`,
                   left: `${Math.round(panInfo.ratio * (1 - panInfo.visibleFraction) * 100)}%`,
                 }}
               />
             </div>
-            {Math.abs(panInfo.ratio - 0.5) > 0.08 && (
-              <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#fef08a]">
-                Centro
-              </span>
-            )}
+            <span
+              className={`flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider ${
+                panInfo.autoCamera ? 'text-emerald-300' : 'text-[#fef08a]'
+              }`}
+            >
+              <LocateFixed className="h-3 w-3 shrink-0" />
+              {panInfo.autoCamera ? 'Auto' : 'Seguir'}
+            </span>
           </button>
         </div>
       )}

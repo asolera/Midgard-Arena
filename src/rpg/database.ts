@@ -8886,6 +8886,7 @@ export const MAP_DIFFICULTY_META: Record<
     label: string;
     shortLabel: string;
     mobRangeLabel: string;
+    flankChancePct: number;
     description: string;
   }
 > = {
@@ -8893,30 +8894,39 @@ export const MAP_DIFFICULTY_META: Record<
     label: 'Fácil',
     shortLabel: 'Fácil',
     mobRangeLabel: '1–4 monstros',
-    description: '1~2 monstros mais comuns (3 menos, 4 raro). Favorece monstros de menor nível/HP.',
+    flankChancePct: 10,
+    description:
+      '1~2 monstros mais comuns (3 menos, 4 raro). Favorece monstros de menor nível/HP. Baixa chance (10%) de monstros surgirem pelos flancos ou retaguarda.',
   },
   medium: {
     label: 'Médio',
     shortLabel: 'Médio',
     mobRangeLabel: '3–7 monstros',
-    description: '3~5 monstros mais comuns (6~7 raros). Favorece monstros na mediana de nível do mapa.',
+    flankChancePct: 22,
+    description:
+      '3~5 monstros mais comuns (6~7 raros). Favorece monstros na mediana de nível. Chance moderada (22%) de emboscadas pelos flancos e retaguarda.',
   },
   hard: {
     label: 'Difícil',
     shortLabel: 'Difícil',
     mobRangeLabel: '5–10 monstros',
-    description: '5~7 monstros mais comuns (8~10 raros). Favorece monstros de maior nível/HP.',
+    flankChancePct: 35,
+    description:
+      '5~7 monstros mais comuns (8~10 raros). Favorece monstros de maior nível/HP. Alta chance (35%) de monstros atacarem por cima, baixo e pela retaguarda.',
   },
   insane: {
     label: 'Insano',
     shortLabel: 'Insano',
     mobRangeLabel: '10–20 monstros',
-    description: 'Hordas extremas de 10 a 20 monstros! Mesma probabilidade para todos os monstros do mapa.',
+    flankChancePct: 50,
+    description:
+      'Hordas extremas de 10 a 20 monstros! Até 50% podem surgir pelos flancos e retaguarda, pressionando diretamente magos e arqueiros no fundo.',
   },
   inferno1: {
     label: 'Inferno — Fase 1',
     shortLabel: 'Inferno • Fase 1',
     mobRangeLabel: '30 monstros (360°)',
+    flankChancePct: 100,
     description:
       'Desafio único (não repetível): equipe centralizada contra 1 horda de 30 monstros avançando das bordas (360°)! Vencer libera a recompensa imediatamente.',
   },
@@ -8924,10 +8934,15 @@ export const MAP_DIFFICULTY_META: Record<
     label: 'Inferno — Fase 2',
     shortLabel: 'Inferno • Fase 2',
     mobRangeLabel: '2 hordas × 40 monstros',
+    flankChancePct: 100,
     description:
       'Desafio único (não repetível): 2 hordas de 40 monstros avançando das bordas (360°), com a 2ª horda surgindo 10s após a 1ª! Vencer libera recompensa de elite.',
   },
 };
+
+export function getDifficultyFlankChance(difficulty: MapDifficulty): number {
+  return (MAP_DIFFICULTY_META[difficulty]?.flankChancePct ?? 10) / 100;
+}
 
 export function getNextMapDifficulty(diff: MapDifficulty): MapDifficulty | null {
   if (diff === 'easy') return 'medium';

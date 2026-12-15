@@ -1444,26 +1444,32 @@ class RoMapRenderer3DEngine {
       this.lastDrawTime = -1;
     }
 
-    // Smart dirty/throttle check so static/slow frames cost almost 0ms on software WebGL
-    const minInterval = this.isSoftwareGl ? 0.08 : 0.016;
-    const camMoved = Math.abs(camOffsetX - this.lastDrawCamX) > 0.35 || Math.abs(camOffsetY - this.lastDrawCamY) > 0.35;
+    // Smart dirty/throttle check using monotonic wall clock (never resets to 0 between battles!)
+    const nowSec = performance.now() / 1000;
+    const camThreshold = this.isSoftwareGl ? 0.35 : 0.08;
+    const camMoved =
+      Math.abs(camOffsetX - this.lastDrawCamX) > camThreshold ||
+      Math.abs(camOffsetY - this.lastDrawCamY) > camThreshold;
     const waterActive = gpuMap.waterVertexCount > 0;
+    const waterInterval = this.isSoftwareGl ? 0.08 : 0.016;
+    const camInterval = this.isSoftwareGl ? 0.032 : 0;
+    const elapsedSinceDraw = nowSec - this.lastDrawTime;
     const needsRedraw =
       this.lastDrawTime < 0 ||
       this.lastDrawMapId !== mapId ||
       this.lastDrawW !== targetW ||
       this.lastDrawH !== targetH ||
-      (camMoved && visualTime - this.lastDrawTime >= minInterval) ||
-      (waterActive && visualTime - this.lastDrawTime >= minInterval);
+      (camMoved && elapsedSinceDraw >= camInterval) ||
+      (waterActive && elapsedSinceDraw >= waterInterval);
 
     if (needsRedraw) {
-      this.renderWebGlFrame(gl, gpuMap, targetW, targetH, camOffsetX, camOffsetY, visualTime);
+      this.renderWebGlFrame(gl, gpuMap, targetW, targetH, h, camOffsetX, camOffsetY, visualTime);
       this.lastDrawMapId = mapId;
       this.lastDrawCamX = camOffsetX;
       this.lastDrawCamY = camOffsetY;
       this.lastDrawW = targetW;
       this.lastDrawH = targetH;
-      this.lastDrawTime = visualTime;
+      this.lastDrawTime = nowSec;
     }
 
     ctx.save();
@@ -1478,6 +1484,7 @@ class RoMapRenderer3DEngine {
     gpuMap: LoadedRoMapGpu,
     w: number,
     h: number,
+    cssH: number,
     camOffsetX: number,
     camOffsetY: number,
     visualTime: number
@@ -1491,13 +1498,13 @@ class RoMapRenderer3DEngine {
     gl.disable(gl.BLEND);
 
     // Classic Gravity RO / roBrowser telephoto-isometric perspective camera!
-    // Pitch ~44 deg, exact 1:1 screen-pixel pan projection so 3D terrain moves in lockstep
-    // with 2D sprites during both combat focus tracking and mobile horizontal swiping!
+    // Pitch ~44 deg, exact 1:1 CSS-pixel pan projection so 3D terrain moves in lockstep
+    // with 2D sprites on any DPR during both combat focus tracking and mobile horizontal swiping!
     const camDist = 54.0;
     const fovY = (22 * Math.PI) / 180;
     const pitch = (44 * Math.PI) / 180;
     const yaw = 0.07; // slight isometric angle for 3D depth on cliffs & buildings
-    const worldUnitsPerPx = (2 * camDist * Math.tan(fovY * 0.5)) / Math.max(1, h);
+    const worldUnitsPerPx = (2 * camDist * Math.tan(fovY * 0.5)) / Math.max(1, cssH);
     const panRight = -camOffsetX * worldUnitsPerPx;
     const panUp = (camOffsetY * worldUnitsPerPx) / Math.max(0.35, Math.sin(pitch));
 

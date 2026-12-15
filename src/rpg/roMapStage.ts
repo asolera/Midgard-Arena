@@ -62,8 +62,8 @@ export function getRoStageDrawRect(
   const overscan = 1.075;
   const dw = imgW * overscan;
   const dh = imgH * overscan;
-  const maxDriftX = (dw - imgW) * 0.42;
-  const maxDriftY = (dh - imgH) * 0.36;
+  const maxDriftX = Math.max((dw - imgW) * 0.45, imgW * 0.16);
+  const maxDriftY = Math.max((dh - imgH) * 0.36, imgH * 0.09);
   const dx = Math.max(-maxDriftX, Math.min(maxDriftX, camOffsetX));
   const dy = Math.max(-maxDriftY, Math.min(maxDriftY, camOffsetY));
   return {
@@ -101,7 +101,9 @@ export function drawRoBattleStageBackground(
     if (bgLoaded && bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
       ctx.save();
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(bgImg, rect.x, rect.y, rect.w, rect.h);
+      const fbX = Math.min(0, Math.max(w - rect.w, rect.x));
+      const fbY = Math.min(0, Math.max(h - rect.h, rect.y));
+      ctx.drawImage(bgImg, fbX, fbY, rect.w, rect.h);
       ctx.restore();
     } else {
       const fallbackGrad = ctx.createLinearGradient(0, 0, 0, h);

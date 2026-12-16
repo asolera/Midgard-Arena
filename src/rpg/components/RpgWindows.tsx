@@ -15,6 +15,7 @@ import {
   HeartHandshake,
   Lock,
   Minus,
+  Pencil,
   Plus,
   RotateCcw,
   Scale,
@@ -67,6 +68,7 @@ import {
   canChangeAnyJob,
   canChangeFirstJob,
   canChangeSecondJob,
+  calcRefundableStatPoints,
   canEquipItem,
   canLearnSkill,
   canRebirth,
@@ -138,6 +140,8 @@ interface RpgWindowsProps {
   onUnlockPartySlot: () => void;
   onGoCreateCharacter: () => void;
   onUpgradeStat: (charId: string, stat: keyof BaseStats) => void;
+  onResetStats: (charId: string) => void;
+  onRenameCharacter: (charId: string, newName: string) => { ok: boolean; error?: string };
   onLearnSkill: (charId: string, skillId: string) => void;
   onResetSkills: (charId: string) => void;
   onToggleBattleSkill: (charId: string, skillId: string) => void;
@@ -216,7 +220,30 @@ const TACTICAL_MODE_OPTIONS: {
   },
 ];
 
-// Reverse lookup: which 2nd-class skills each skill unlocks (job + required level)
+// Reverse lookups: which 1st-class and 2nd-class/Transcendent skills each skill unlocks
+const FIRST_CLASS_UNLOCKS_BY_SKILL: Record<
+  string,
+  { skillId: string; skillName: string; job: RpgJobClass; reqLevel: number }[]
+> = (() => {
+  const map: Record<
+    string,
+    { skillId: string; skillName: string; job: RpgJobClass; reqLevel: number }[]
+  > = {};
+  for (const sk of Object.values(SKILLS_DB)) {
+    if (getJobTier(sk.job) !== 'first' || !sk.prereqs) continue;
+    for (const p of sk.prereqs) {
+      if (!map[p.skillId]) map[p.skillId] = [];
+      map[p.skillId].push({
+        skillId: sk.id,
+        skillName: sk.name,
+        job: sk.job,
+        reqLevel: p.level,
+      });
+    }
+  }
+  return map;
+})();
+
 const SECOND_CLASS_UNLOCKS_BY_SKILL: Record<
   string,
   { skillId: string; skillName: string; job: RpgJobClass; reqLevel: number }[]
@@ -446,28 +473,17 @@ function PartySelectorStrip({
   partyIds,
   selectedId,
   dotScope,
-  singleLine = false,
   onSelect,
 }: {
   characters: PlayerCharacter[];
   partyIds: string[];
   selectedId: string;
   dotScope: 'status' | 'skills' | 'none';
-  singleLine?: boolean;
   onSelect: (id: string) => void;
 }) {
   if (characters.length <= 1) return null;
   return (
-    <div
-      className={`flex shrink-0 items-center border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-1.5 sm:px-4 sm:py-2 ${
-        singleLine
-          ? 'flex-nowrap gap-1 overflow-x-auto overflow-y-hidden'
-          : 'flex-nowrap gap-1.5 overflow-x-auto overflow-y-hidden md:flex-wrap md:overflow-visible'
-      }`}
-    >
-      <span className="mr-1 shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-[#97856b]">
-        Personagens:
-      </span>
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 overflow-visible border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-1.5 sm:px-4 sm:py-2">
       {characters.map((c) => {
         const active = c.id === selectedId;
         const inParty = partyIds.includes(c.id);
@@ -481,13 +497,14 @@ function PartySelectorStrip({
           dotScope === 'status'
             ? 'Pontos de Atributo prontos para distribuir!'
             : 'Pontos de Habilidade prontos para distribuir!';
+        const jobName = JOB_META[c.job].name;
+        const jobAbbr = jobName.slice(0, 3);
         return (
           <button
             key={c.id}
             onClick={() => onSelect(c.id)}
-            className={`relative flex shrink-0 items-center whitespace-nowrap rounded border font-bold transition cursor-pointer ${
-              singleLine ? 'gap-1 px-2 py-1 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs'
-            } ${
+            title={`${c.name} (${jobName} ${c.baseLevel})`}
+            className={`relative flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] font-bold transition cursor-pointer sm:gap-1.5 sm:px-2.5 sm:text-xs ${
               active
                 ? 'border-[#f5d999] bg-[#36281a] text-[#fff4de]'
                 : 'border-[#c8a15a]/25 bg-[#1b1510] text-[#b4a185] hover:border-[#c8a15a]/60'
@@ -502,7 +519,7 @@ function PartySelectorStrip({
               />
             )}
             <span className="text-[10px] font-normal text-[#c9b799]">
-              ({JOB_META[c.job].name} {c.baseLevel})
+              ({jobAbbr} {c.baseLevel})
             </span>
           </button>
         );
@@ -524,6 +541,8 @@ export function RpgWindows({
   onUnlockPartySlot,
   onGoCreateCharacter,
   onUpgradeStat,
+  onResetStats,
+  onRenameCharacter,
   onLearnSkill,
   onResetSkills,
   onToggleBattleSkill,
@@ -540,7 +559,11 @@ export function RpgWindows({
   onOpenJobChange,
 }: RpgWindowsProps) {
   const [invTab, setInvTab] = useState<'usable' | 'equip' | 'card' | 'refine' | 'etc'>('usable');
+  const [confirmStatReset, setConfirmStatReset] = useState(false);
   const [confirmSkillReset, setConfirmSkillReset] = useState(false);
+  const [isRenamingChar, setIsRenamingChar] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [selectedItemKey, setSelectedItemKey] = useState<{
     itemId: number;
     refine: number;
@@ -596,6 +619,11 @@ export function RpgWindows({
     openWindows.includes('party');
 
   useEffect(() => {
+    setIsRenamingChar(false);
+    setRenameError(null);
+  }, [selectedChar.id]);
+
+  useEffect(() => {
     if (!hasTimerWindow) return;
     setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -636,6 +664,8 @@ export function RpgWindows({
       second: tier === 'second' && !isTrans2nd,
       trans: isTrans2nd,
     });
+    setConfirmStatReset(false);
+    setConfirmSkillReset(false);
   }, [selectedChar.id, selectedChar.job]);
 
   useEffect(() => {
@@ -808,7 +838,6 @@ export function RpgWindows({
                 characters={account.characters}
                 partyIds={account.partyIds}
                 selectedId={selectedChar.id}
-                singleLine={activeWindow === 'status'}
                 dotScope={
                   activeWindow === 'status'
                     ? 'status'
@@ -1159,32 +1188,107 @@ export function RpgWindows({
               : 100;
 
           return (
-          <div className="overflow-y-auto p-5">
-            {/* Character Summary Strip (Portrait + HP/SP Bars + Base/Job EXP Bars + Status Points) */}
-            <div className="mb-4 space-y-3 rounded border border-[#c8a15a]/30 bg-[#130f0c] px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-gradient-to-b from-[#251d15] to-[#110d0a] shadow-inner">
-                    <HeroSpritePreview
-                      job={selectedChar.job}
-                      gender={selectedChar.gender}
-                      hairStyle={selectedChar.hairStyle}
-                      hairColor={selectedChar.hairColor}
-                      weaponType={derived.weaponType}
-                      hasShield={Boolean(selectedChar.equipment.shield)}
-                      headTopId={selectedChar.equipment.headTop}
-                      headMidId={selectedChar.equipment.headMid}
-                      headLowId={selectedChar.equipment.headLow}
-                      width={66}
-                      height={66}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
+          <div className="overflow-y-auto p-3.5 sm:p-5">
+            {/* Character Summary Strip (Portrait + Full-Width HP/SP Bars + Base/Job EXP Bars) */}
+            <div className="mb-4 space-y-3 rounded border border-[#c8a15a]/30 bg-[#130f0c] px-3.5 py-3 sm:px-4">
+              <div className="flex w-full items-center gap-3.5">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-gradient-to-b from-[#251d15] to-[#110d0a] shadow-inner">
+                  <HeroSpritePreview
+                    job={selectedChar.job}
+                    gender={selectedChar.gender}
+                    hairStyle={selectedChar.hairStyle}
+                    hairColor={selectedChar.hairColor}
+                    weaponType={derived.weaponType}
+                    hasShield={Boolean(selectedChar.equipment.shield)}
+                    headTopId={selectedChar.equipment.headTop}
+                    headMidId={selectedChar.equipment.headMid}
+                    headLowId={selectedChar.equipment.headLow}
+                    width={66}
+                    height={66}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  {isRenamingChar ? (
+                    <div className="flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          maxLength={16}
+                          autoFocus
+                          onChange={(e) => {
+                            setRenameDraft(e.target.value);
+                            setRenameError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const res = onRenameCharacter(selectedChar.id, renameDraft);
+                              if (res.ok) {
+                                setIsRenamingChar(false);
+                                setRenameError(null);
+                              } else {
+                                setRenameError(res.error ?? 'Nome inválido.');
+                              }
+                            } else if (e.key === 'Escape') {
+                              setIsRenamingChar(false);
+                              setRenameError(null);
+                            }
+                          }}
+                          className="w-40 rounded border border-[#f0c774] bg-[#1e1712] px-2 py-0.5 text-sm font-bold text-[#fff8ec] outline-none"
+                        />
+                        <button
+                          type="button"
+                          title="Salvar nome"
+                          onClick={() => {
+                            const res = onRenameCharacter(selectedChar.id, renameDraft);
+                            if (res.ok) {
+                              setIsRenamingChar(false);
+                              setRenameError(null);
+                            } else {
+                              setRenameError(res.error ?? 'Nome inválido.');
+                            }
+                          }}
+                          className="rounded border border-emerald-400/70 bg-emerald-950/80 p-1 text-emerald-200 hover:brightness-110 cursor-pointer"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Cancelar"
+                          onClick={() => {
+                            setIsRenamingChar(false);
+                            setRenameError(null);
+                          }}
+                          className="rounded border border-[#c8a15a]/40 bg-[#231b14] p-1 text-[#dfd0b4] hover:text-white cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {renameError && (
+                        <span className="text-[10.5px] font-semibold text-red-400">
+                          {renameError}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
                     <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#fff5e2]">
                       <span>
                         {selectedChar.name}{' '}
                         <span className="text-[#f0c774]">— {JOB_META[selectedChar.job].name}</span>
                       </span>
+                      <button
+                        type="button"
+                        title="Renomear personagem"
+                        onClick={() => {
+                          setRenameDraft(selectedChar.name);
+                          setRenameError(null);
+                          setIsRenamingChar(true);
+                        }}
+                        className="rounded border border-[#c8a15a]/35 bg-[#201912] p-1 text-[#d6c29f] transition hover:border-[#f0c774] hover:text-[#fff4de] cursor-pointer"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
                       {isTranscendentJob(selectedChar.job) && (
                         <span className="inline-flex items-center gap-1 rounded border border-fuchsia-400/60 bg-violet-950/80 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-fuchsia-200">
                           <Sparkles className="h-3 w-3 text-fuchsia-300" />
@@ -1192,54 +1296,45 @@ export function RpgWindows({
                         </span>
                       )}
                     </div>
+                  )}
 
-                    {/* Top HP & SP Bars */}
-                    <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div>
-                        <div className="mb-0.5 flex items-center justify-between text-[10.5px]">
-                          <span className="font-extrabold uppercase tracking-wider text-emerald-300">HP</span>
-                          <span className="font-mono-num font-bold text-[#e7f8ec]">
-                            {selectedChar.hp.toLocaleString()} / {derived.maxHp.toLocaleString()}{' '}
-                            <span className="text-[9.5px] text-[#98b9a3]">({hpPct}%)</span>
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-sm border border-emerald-900/70 bg-[#1b1411]">
-                          <div
-                            className={`h-full transition-all duration-300 ${
-                              hpPct <= 25
-                                ? 'bg-gradient-to-r from-red-700 to-red-400'
-                                : 'bg-gradient-to-r from-emerald-600 to-emerald-400'
-                            }`}
-                            style={{ width: `${hpPct}%` }}
-                          />
-                        </div>
+                  {/* Top HP & SP Bars */}
+                  <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div>
+                      <div className="mb-0.5 flex items-center justify-between text-[10.5px]">
+                        <span className="font-extrabold uppercase tracking-wider text-emerald-300">HP</span>
+                        <span className="font-mono-num font-bold text-[#e7f8ec]">
+                          {selectedChar.hp.toLocaleString()} / {derived.maxHp.toLocaleString()}{' '}
+                          <span className="text-[9.5px] text-[#98b9a3]">({hpPct}%)</span>
+                        </span>
                       </div>
-
-                      <div>
-                        <div className="mb-0.5 flex items-center justify-between text-[10.5px]">
-                          <span className="font-extrabold uppercase tracking-wider text-sky-300">SP</span>
-                          <span className="font-mono-num font-bold text-[#e0f2fe]">
-                            {selectedChar.sp.toLocaleString()} / {derived.maxSp.toLocaleString()}{' '}
-                            <span className="text-[9.5px] text-[#8db4c9]">({spPct}%)</span>
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-sm border border-sky-900/70 bg-[#1b1411]">
-                          <div
-                            className="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all duration-300"
-                            style={{ width: `${spPct}%` }}
-                          />
-                        </div>
+                      <div className="h-2 w-full overflow-hidden rounded-sm border border-emerald-900/70 bg-[#1b1411]">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            hpPct <= 25
+                              ? 'bg-gradient-to-r from-red-700 to-red-400'
+                              : 'bg-gradient-to-r from-emerald-600 to-emerald-400'
+                          }`}
+                          style={{ width: `${hpPct}%` }}
+                        />
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                <div className="shrink-0 rounded border border-[#f0c774]/50 bg-[#2d2215] px-3 py-1.5 text-right">
-                  <div className="text-[10px] uppercase tracking-wider text-[#d6be93]">
-                    Status Points
-                  </div>
-                  <div className="font-mono-num text-lg font-extrabold text-[#fef08a]">
-                    {selectedChar.statPoints}
+                    <div>
+                      <div className="mb-0.5 flex items-center justify-between text-[10.5px]">
+                        <span className="font-extrabold uppercase tracking-wider text-sky-300">SP</span>
+                        <span className="font-mono-num font-bold text-[#e0f2fe]">
+                          {selectedChar.sp.toLocaleString()} / {derived.maxSp.toLocaleString()}{' '}
+                          <span className="text-[9.5px] text-[#8db4c9]">({spPct}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-sm border border-sky-900/70 bg-[#1b1411]">
+                        <div
+                          className="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all duration-300"
+                          style={{ width: `${spPct}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1344,43 +1439,141 @@ export function RpgWindows({
             <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
               {/* Left: Base Stats */}
               <div className="space-y-2 md:col-span-6">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
-                  Atributos Base (Pre-Renewal)
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
+                    Atributos
+                  </div>
+                  <div className="flex items-center gap-2 rounded border border-[#f0c774]/50 bg-[#2d2215] px-2.5 py-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#d6be93]">
+                      Status Points
+                    </span>
+                    <span className="font-mono-num text-sm font-extrabold text-[#fef08a]">
+                      {selectedChar.statPoints}
+                    </span>
+                  </div>
                 </div>
-                {STAT_ROWS.map((row) => {
-                  const baseVal = selectedChar.baseStats[row.key];
-                  const bonusVal = derived.jobBonuses[row.key];
-                  const cost = getStatUpgradeCost(baseVal);
-                  const canAfford = selectedChar.statPoints >= cost && baseVal < 99;
-                  return (
-                    <div
-                      key={row.key}
-                      className="flex items-center justify-between rounded border border-[#c8a15a]/25 bg-[#14100d] px-3 py-2"
-                    >
-                      <div>
+                <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                  {STAT_ROWS.map((row) => {
+                    const baseVal = selectedChar.baseStats[row.key];
+                    const bonusVal = derived.jobBonuses[row.key];
+                    const cost = getStatUpgradeCost(baseVal);
+                    const canAfford = selectedChar.statPoints >= cost && baseVal < 99;
+                    return (
+                      <div
+                        key={row.key}
+                        title={`${row.label} — ${row.hint}`}
+                        className="flex items-center justify-between gap-1 rounded border border-[#c8a15a]/25 bg-[#14100d] px-2 py-1.5 sm:px-2.5 sm:py-2"
+                      >
                         <span className="text-xs font-extrabold text-[#f5d999]">{row.label}</span>
-                        <span className="ml-2 text-[10px] text-[#8f7e65]">{row.hint}</span>
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <span className="font-mono-num text-xs font-bold text-white sm:text-sm">
+                            {baseVal}
+                            {bonusVal > 0 && (
+                              <span className="text-[11px] text-[#4ade80] sm:text-xs">+{bonusVal}</span>
+                            )}
+                          </span>
+                          <button
+                            onClick={() => onUpgradeStat(selectedChar.id, row.key)}
+                            disabled={!canAfford}
+                            title={`Custa ${cost} Status Points`}
+                            className="flex items-center gap-0.5 rounded border border-[#c8a15a]/50 bg-[#2c2116] px-1.5 py-1 text-[11px] font-bold text-[#fde68a] transition hover:bg-[#3f2f1e] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer sm:gap-1 sm:px-2"
+                          >
+                            <Plus className="h-3 w-3" />
+                            <span className="font-mono-num">{cost}</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-mono-num text-sm font-bold text-white">
-                          {baseVal}
-                          {bonusVal > 0 && (
-                            <span className="text-xs text-[#4ade80]">+{bonusVal}</span>
-                          )}
-                        </span>
+                    );
+                  })}
+                </div>
+
+                {/* Reset Attributes Bar (100.000z or Free in Admin Mode) */}
+                {(() => {
+                  const refundablePoints = calcRefundableStatPoints(selectedChar.baseStats);
+                  const hasResettableStats = refundablePoints > 0;
+                  const resetCost = adminMode ? 0 : 100000;
+                  const canAffordReset = account.zeny >= resetCost;
+                  const canReset = hasResettableStats && canAffordReset;
+
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#c8a15a]/25 bg-[#14100d] px-2.5 py-2">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-[#e7d6b5]">
+                          Resetar Atributos
+                        </div>
+                        <div className="text-[10px] text-[#9d8a6d]">
+                          {hasResettableStats
+                            ? `Retorna todos para 1 (+${refundablePoints} Status Points)`
+                            : 'Todos os atributos já estão em 1'}
+                        </div>
+                      </div>
+
+                      {confirmStatReset ? (
+                        <div className="flex items-center gap-1 rounded border border-red-400/70 bg-red-950/75 px-2 py-1.5">
+                          <span className="text-[10px] font-bold text-red-100">
+                            {adminMode ? 'Resetar grátis?' : 'Pagar 100.000z?'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!canReset}
+                            onClick={() => {
+                              onResetStats(selectedChar.id);
+                              setConfirmStatReset(false);
+                            }}
+                            className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white hover:bg-red-500 disabled:opacity-40 cursor-pointer"
+                          >
+                            Sim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmStatReset(false)}
+                            className="rounded border border-white/25 bg-[#1a130e] px-1.5 py-0.5 text-[10px] font-bold text-[#e2d3b8] hover:text-white cursor-pointer"
+                          >
+                            Não
+                          </button>
+                        </div>
+                      ) : (
                         <button
-                          onClick={() => onUpgradeStat(selectedChar.id, row.key)}
-                          disabled={!canAfford}
-                          title={`Custa ${cost} Status Points`}
-                          className="flex items-center gap-1 rounded border border-[#c8a15a]/50 bg-[#2c2116] px-2 py-1 text-[11px] font-bold text-[#fde68a] transition hover:bg-[#3f2f1e] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                          type="button"
+                          disabled={!canReset}
+                          onClick={() => setConfirmStatReset(true)}
+                          title={
+                            !hasResettableStats
+                              ? 'Todos os atributos já estão no valor inicial (1)'
+                              : adminMode
+                                ? 'Modo Admin: resetar todos os atributos gratuitamente'
+                                : canAffordReset
+                                  ? 'Resetar todos os atributos por 100.000 Zeny'
+                                  : 'Requer 100.000 Zeny para resetar atributos'
+                          }
+                          className={`flex flex-col items-center justify-center rounded border px-2.5 py-1 text-center transition ${
+                            canReset
+                              ? adminMode
+                                ? 'border-emerald-400/65 bg-emerald-950/60 text-emerald-100 hover:border-emerald-300 hover:bg-emerald-900/70 cursor-pointer'
+                                : 'border-amber-400/55 bg-[#2a1c12] text-amber-100 hover:border-amber-300 hover:bg-[#3a2617] cursor-pointer'
+                              : 'border-[#c8a15a]/20 bg-[#14100d] text-[#6d5d48] cursor-not-allowed'
+                          }`}
                         >
-                          <Plus className="h-3 w-3" />
-                          <span className="font-mono-num">{cost}</span>
+                          <span className="flex items-center gap-1 text-[10.5px] font-extrabold">
+                            <RotateCcw className="h-3 w-3" />
+                            Resetar Atributos
+                          </span>
+                          <span
+                            className={`font-mono-num text-[9.5px] font-bold ${
+                              adminMode
+                                ? 'text-emerald-300'
+                                : canAffordReset
+                                  ? 'text-[#fde68a]'
+                                  : 'text-red-400/80'
+                            }`}
+                          >
+                            {adminMode ? 'Grátis (Admin)' : '100.000z'}
+                          </span>
                         </button>
-                      </div>
+                      )}
                     </div>
                   );
-                })}
+                })()}
               </div>
 
               {/* Right: Derived Combat Stats */}
@@ -1986,50 +2179,85 @@ export function RpgWindows({
                         )}
                       </div>
                       {(() => {
-                        const rawUnlocks = SECOND_CLASS_UNLOCKS_BY_SKILL[sk.id] ?? [];
-                        const visibleUnlocks =
+                        const baseFirstJob = getBaseFirstJob(selectedChar.job);
+                        const firstClassUnlocks = (FIRST_CLASS_UNLOCKS_BY_SKILL[sk.id] ?? []).filter(
+                          (u) =>
+                            u.job === selectedChar.job ||
+                            (baseFirstJob !== 'novice' && u.job === baseFirstJob)
+                        );
+                        const rawSecondUnlocks = SECOND_CLASS_UNLOCKS_BY_SKILL[sk.id] ?? [];
+                        const visibleSecondUnlocks =
                           charTier === 'second'
-                            ? rawUnlocks.filter(
+                            ? rawSecondUnlocks.filter(
                                 (u) =>
                                   u.job === selectedChar.job ||
                                   (baseSecondJob && u.job === baseSecondJob) ||
                                   (destinedTransJob && u.job === destinedTransJob)
                               )
                             : isTranscendentJob(selectedChar.job) && destinedTransJob
-                              ? rawUnlocks.filter(
+                              ? rawSecondUnlocks.filter(
                                   (u) =>
                                     u.job === destinedTransJob ||
                                     u.job === selectedChar.rebirthFromJob
                                 )
-                              : rawUnlocks.filter((u) => !isTranscendentSecondJob(u.job));
-                        if (visibleUnlocks.length === 0) return null;
-                        const hasTransUnlock = visibleUnlocks.some((u) =>
+                              : rawSecondUnlocks.filter((u) => !isTranscendentSecondJob(u.job));
+
+                        if (firstClassUnlocks.length === 0 && visibleSecondUnlocks.length === 0) {
+                          return null;
+                        }
+
+                        const hasTransUnlock = visibleSecondUnlocks.some((u) =>
                           isTranscendentSecondJob(u.job)
                         );
+
                         return (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                            <span className="font-bold text-[#d8b4fe]">
-                              {hasTransUnlock && charTier === 'second'
-                                ? 'Libera Transclasse:'
-                                : 'Libera 2ª Classe:'}
-                            </span>
-                            {visibleUnlocks.map((u) => {
-                              const met = curLv >= u.reqLevel;
-                              return (
-                                <span
-                                  key={`${u.job}_${u.skillId}`}
-                                  className={`rounded border px-1.5 py-0.5 font-semibold ${
-                                    met
-                                      ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
-                                      : isTranscendentSecondJob(u.job)
-                                        ? 'border-fuchsia-400/45 bg-fuchsia-950/50 text-fuchsia-200'
-                                        : 'border-purple-400/35 bg-purple-950/45 text-purple-200'
-                                  }`}
-                                >
-                                  [{JOB_META[u.job].name}] {u.skillName} (Nv {u.reqLevel})
+                          <div className="mt-1.5 space-y-1">
+                            {firstClassUnlocks.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                <span className="font-bold text-sky-300">Libera 1ª Classe:</span>
+                                {firstClassUnlocks.map((u) => {
+                                  const met = curLv >= u.reqLevel;
+                                  return (
+                                    <span
+                                      key={`first_${u.job}_${u.skillId}`}
+                                      className={`rounded border px-1.5 py-0.5 font-semibold ${
+                                        met
+                                          ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
+                                          : 'border-sky-400/40 bg-sky-950/50 text-sky-200'
+                                      }`}
+                                    >
+                                      {u.skillName} (Nv {u.reqLevel})
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {visibleSecondUnlocks.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                <span className="font-bold text-[#d8b4fe]">
+                                  {hasTransUnlock && charTier === 'second'
+                                    ? 'Libera Transclasse:'
+                                    : 'Libera 2ª Classe:'}
                                 </span>
-                              );
-                            })}
+                                {visibleSecondUnlocks.map((u) => {
+                                  const met = curLv >= u.reqLevel;
+                                  return (
+                                    <span
+                                      key={`${u.job}_${u.skillId}`}
+                                      className={`rounded border px-1.5 py-0.5 font-semibold ${
+                                        met
+                                          ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
+                                          : isTranscendentSecondJob(u.job)
+                                            ? 'border-fuchsia-400/45 bg-fuchsia-950/50 text-fuchsia-200'
+                                            : 'border-purple-400/35 bg-purple-950/45 text-purple-200'
+                                      }`}
+                                    >
+                                      [{JOB_META[u.job].name}] {u.skillName} (Nv {u.reqLevel})
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         );
                       })()}

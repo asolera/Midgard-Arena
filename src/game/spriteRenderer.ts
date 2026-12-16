@@ -1,3 +1,4 @@
+import { drawRoOfficialCastCylinder } from '../rpg/roFormats/roEffectSprites';
 import {
   drawRoCastingCircle,
   drawRoEntityBars,
@@ -339,11 +340,16 @@ export function drawROUnit(
     ctx.setLineDash([]);
   }
 
-  // 3. Ornate roBrowser-Style Ground Casting Circle under caster
-  if (unit.alive && unit.casting && unit.casting.duration > 0.35) {
-    const castPct = Math.min(1, unit.casting.elapsed / unit.casting.duration);
-    const castEl = unit.job === 'priest' ? 'holy' : unit.job === 'wizard' ? 'water' : unit.team === 1 ? 'wind' : 'fire';
-    drawRoCastingCircle(ctx, pxX, pxY, 36 * scale, castEl, time, castPct);
+  // 3. Ornate Official RO Ground Casting Circle + EF_BEGINSPELL Cylinder (Back Pass)
+  const pvpCastEl =
+    unit.job === 'priest' ? 'holy' : unit.job === 'wizard' ? 'water' : unit.team === 1 ? 'wind' : 'fire';
+  const pvpCastPct =
+    unit.alive && unit.casting && unit.casting.duration > 0.08
+      ? Math.min(1, unit.casting.elapsed / unit.casting.duration)
+      : null;
+  if (pvpCastPct !== null) {
+    drawRoCastingCircle(ctx, pxX, pxY, 40 * scale, pvpCastEl, time, pvpCastPct);
+    drawRoOfficialCastCylinder(ctx, pxX, pxY, scale, pvpCastEl, time, pvpCastPct, 'back');
   }
 
   // 4. Official Multi-Frame Animated RO Sprite with ACT motion & afterimage burst trails
@@ -447,6 +453,11 @@ export function drawROUnit(
   }
 
   ctx.restore();
+
+  // 4.5 Official RO EF_BEGINSPELL Casting Cylinder (Front Pass wrapping in front of hero)
+  if (pvpCastPct !== null) {
+    drawRoOfficialCastCylinder(ctx, pxX, pxY, scale, pvpCastEl, time, pvpCastPct, 'front');
+  }
 
   // 5. Status Effect Visuals around the animated RO sprite
   if (unit.alive) {

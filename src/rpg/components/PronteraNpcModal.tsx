@@ -1393,6 +1393,11 @@ export function PronteraNpcModal({
                       const isSelected = selectedShopItemId === itemId;
                       const ownedQty =
                         account.inventory.find((e) => e.itemId === itemId)?.quantity ?? 0;
+                      const isEquip = item.category === 'equip';
+                      const equipCheck = isEquip ? canEquipItem(selectedChar, item.id) : { ok: true };
+                      const reqLv = item.reqLevel ?? 1;
+                      const levelMet = !isEquip || selectedChar.baseLevel >= reqLv;
+                      const cannotUseForSelected = isEquip && !equipCheck.ok;
 
                       return (
                         <button
@@ -1403,13 +1408,23 @@ export function PronteraNpcModal({
                             setFeedback(null);
                           }}
                           className={`flex items-center justify-between gap-2.5 rounded border p-2.5 text-left transition cursor-pointer ${
-                            isSelected
-                              ? 'border-[#f5d999] bg-[#302418]'
-                              : 'border-[#c8a15a]/25 bg-[#14100d] hover:border-[#c8a15a]/60'
+                            cannotUseForSelected
+                              ? isSelected
+                                ? 'border-red-400 bg-[#331618]'
+                                : 'border-red-500/45 bg-[#201012] hover:border-red-400/75'
+                              : isSelected
+                                ? 'border-[#f5d999] bg-[#302418]'
+                                : 'border-[#c8a15a]/25 bg-[#14100d] hover:border-[#c8a15a]/60'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#c8a15a]/30 bg-[#1b1510]">
+                            <div
+                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded border ${
+                                cannotUseForSelected
+                                  ? 'border-red-500/45 bg-[#271214]'
+                                  : 'border-[#c8a15a]/30 bg-[#1b1510]'
+                              }`}
+                            >
                               <img
                                 src={item.icon}
                                 alt={item.name}
@@ -1417,10 +1432,25 @@ export function PronteraNpcModal({
                               />
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate text-xs font-extrabold text-[#fff4de]">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`truncate text-xs font-extrabold ${
+                                    cannotUseForSelected ? 'text-red-300' : 'text-[#fff4de]'
+                                  }`}
+                                >
                                   {item.name}
                                 </span>
+                                {isEquip && (
+                                  <span
+                                    className={`font-mono-num shrink-0 rounded border px-1 py-0.2 text-[9px] font-bold ${
+                                      !levelMet
+                                        ? 'border-red-500/70 bg-red-950/90 text-red-300'
+                                        : 'border-[#c8a15a]/35 bg-[#221a12] text-[#d6c29f]'
+                                    }`}
+                                  >
+                                    Nv Mín {reqLv}
+                                  </span>
+                                )}
                                 {ownedQty > 0 && (
                                   <span className="font-mono-num rounded bg-[#231b14] px-1 text-[9px] text-[#86efac]">
                                     Possui {ownedQty}
@@ -1433,6 +1463,7 @@ export function PronteraNpcModal({
                                   ? ` • ${item.ammoElement.toUpperCase()}`
                                   : ''}
                                 {item.def ? `${item.atk ? ' • ' : ''}DEF ${item.def}` : ''}
+                                {item.mdef ? ` • MDEF ${item.mdef}` : ''}
                                 {item.matkBonusPct ? ` • MATK +${item.matkBonusPct}%` : ''}
                                 {item.healHpMin ? `HP +${item.healHpMin}~${item.healHpMax}` : ''}
                                 {item.healSpMin ? `SP +${item.healSpMin}~${item.healSpMax}` : ''}
@@ -1451,8 +1482,19 @@ export function PronteraNpcModal({
                                 • W:{item.weight}
                               </div>
                               {item.allowedJobs && (
-                                <div className="truncate text-[9px] text-[#8f7e65]">
+                                <div
+                                  className={`truncate text-[9px] ${
+                                    cannotUseForSelected && levelMet
+                                      ? 'font-semibold text-red-400'
+                                      : 'text-[#8f7e65]'
+                                  }`}
+                                >
                                   Classes: {item.allowedJobs.map((j) => JOB_META[j].name).join(', ')}
+                                </div>
+                              )}
+                              {cannotUseForSelected && equipCheck.reason && (
+                                <div className="truncate text-[9.5px] font-bold text-red-400">
+                                  ✕ {selectedChar.name}: {equipCheck.reason}
                                 </div>
                               )}
                             </div>
@@ -1464,7 +1506,11 @@ export function PronteraNpcModal({
                                 {basePrice.toLocaleString()}z
                               </div>
                             )}
-                            <div className="text-xs font-extrabold text-[#fde68a]">
+                            <div
+                              className={`text-xs font-extrabold ${
+                                cannotUseForSelected ? 'text-red-300' : 'text-[#fde68a]'
+                              }`}
+                            >
                               {unitPrice.toLocaleString()}z
                             </div>
                           </div>
@@ -1482,23 +1528,98 @@ export function PronteraNpcModal({
                   const totalWeight = item.weight * buyQty;
                   const canAfford = account.zeny >= totalCost;
                   const fitsWeight = totalWeight <= weightInfo.remainingWeight;
+                  const isEquip = item.category === 'equip';
+                  const equipCheck = isEquip ? canEquipItem(selectedChar, item.id) : { ok: true };
+                  const reqLv = item.reqLevel ?? 1;
+                  const levelMet = !isEquip || selectedChar.baseLevel >= reqLv;
+
+                  const SLOT_LABELS: Record<string, string> = {
+                    weapon: 'Arma',
+                    shield: 'Escudo',
+                    armor: 'Armadura',
+                    garment: 'Capa',
+                    footgear: 'Calçado',
+                    headTop: 'Chapéu (Topo)',
+                    headMid: 'Chapéu (Meio)',
+                    headLow: 'Chapéu (Baixo)',
+                    acc1: 'Acessório',
+                    acc2: 'Acessório',
+                    ammo: 'Munição',
+                  };
+                  const WEAPON_TYPE_LABELS: Record<string, string> = {
+                    dagger: 'Adaga',
+                    sword: 'Espada',
+                    mace: 'Maça',
+                    bow: 'Arco',
+                    rod: 'Cajado',
+                    axe: 'Machado',
+                    unarmed: 'Desarmado',
+                  };
+                  const ELEMENT_LABELS: Record<string, string> = {
+                    neutral: 'Neutro',
+                    water: 'Água',
+                    earth: 'Terra',
+                    fire: 'Fogo',
+                    wind: 'Vento',
+                    poison: 'Veneno',
+                    holy: 'Sagrado',
+                    shadow: 'Sombrio',
+                    ghost: 'Fantasma',
+                    undead: 'Morto-Vivo',
+                  };
+                  const bonusEffects: string[] = [];
+                  if (item.bonusStats) {
+                    const statOrder: [keyof typeof item.bonusStats, string][] = [
+                      ['str', 'STR'],
+                      ['agi', 'AGI'],
+                      ['vit', 'VIT'],
+                      ['int', 'INT'],
+                      ['dex', 'DEX'],
+                      ['luk', 'LUK'],
+                    ];
+                    for (const [k, label] of statOrder) {
+                      const val = item.bonusStats[k];
+                      if (val) bonusEffects.push(`${label} ${val > 0 ? `+${val}` : val}`);
+                    }
+                  }
+                  if (item.matkBonusPct) bonusEffects.push(`MATK +${item.matkBonusPct}%`);
+                  if (item.bonusHp) bonusEffects.push(`HP Máx ${item.bonusHp > 0 ? `+${item.bonusHp}` : item.bonusHp}`);
+                  if (item.bonusSp) bonusEffects.push(`SP Máx ${item.bonusSp > 0 ? `+${item.bonusSp}` : item.bonusSp}`);
+                  if (item.bonusFlee) bonusEffects.push(`Esquiva ${item.bonusFlee > 0 ? `+${item.bonusFlee}` : item.bonusFlee}`);
+                  if (item.aspdBonusPct) bonusEffects.push(`ASPD +${item.aspdBonusPct}%`);
+                  if (item.ammoElement && item.ammoElement !== 'neutral') {
+                    bonusEffects.push(`Propriedade: ${ELEMENT_LABELS[item.ammoElement] ?? item.ammoElement}`);
+                  }
 
                   return (
-                    <div className="flex min-h-0 flex-1 flex-col border-t-2 border-[#c8a15a]/50 bg-[#130f0c] sm:max-h-[58%] sm:flex-none">
+                    <div className="flex min-h-0 flex-1 flex-col border-t-2 border-[#c8a15a]/50 bg-[#130f0c] sm:max-h-[60%] sm:flex-none">
                       {/* Scrollable Comparison & Description Body */}
                       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#fff4de]">
-                              {item.name} —{' '}
-                              <span className="font-mono-num text-[#fde68a]">
-                                {totalCost.toLocaleString()} Zeny
-                              </span>{' '}
-                              <span className="font-mono-num text-[10px] text-[#cbb89a]">
-                                (Peso: +{formatWeight(totalWeight)})
-                              </span>
+                          <div className="flex min-w-0 items-start gap-2.5">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#c8a15a]/40 bg-[#1c1610]">
+                              <img
+                                src={item.icon}
+                                alt={item.name}
+                                className="h-6 w-6 [image-rendering:pixelated]"
+                              />
                             </div>
-                            <div className="text-[11px] text-[#a79579]">{item.description}</div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#fff4de]">
+                                {item.name} —{' '}
+                                <span className="font-mono-num text-[#fde68a]">
+                                  {totalCost.toLocaleString()} Zeny
+                                </span>{' '}
+                                <span className="font-mono-num text-[10px] text-[#cbb89a]">
+                                  (Peso: +{formatWeight(totalWeight)})
+                                </span>
+                              </div>
+                              {item.description && (
+                                <div className="mt-0.5 text-[11px] leading-snug text-[#cbb89a]">
+                                  {item.description}
+                                </div>
+                              )}
+                            </div>
                           </div>
                           <button
                             type="button"
@@ -1510,7 +1631,122 @@ export function PronteraNpcModal({
                           </button>
                         </div>
 
-                        {item.category === 'equip' && (
+                        {/* Full Database Details Box for Equipment */}
+                        {isEquip && (
+                          <div className="rounded border border-[#c8a15a]/30 bg-[#18130e] p-2.5 text-[11px]">
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+                              <div>
+                                <span className="text-[#8f7e65]">Tipo: </span>
+                                <span className="font-semibold text-[#f3e3c2]">
+                                  {item.equipSlot ? SLOT_LABELS[item.equipSlot] ?? item.equipSlot : 'Equipamento'}
+                                  {item.weaponType
+                                    ? ` (${WEAPON_TYPE_LABELS[item.weaponType] ?? item.weaponType}${item.twoHanded ? ' • 2 Mãos' : ''})`
+                                    : ''}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[#8f7e65]">Nível Necessário: </span>
+                                <span
+                                  className={`font-mono-num font-bold ${
+                                    levelMet ? 'text-emerald-300' : 'text-red-400'
+                                  }`}
+                                >
+                                  Base Lv {reqLv}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[#8f7e65]">Peso: </span>
+                                <span className="font-mono-num font-semibold text-[#f3e3c2]">
+                                  {formatWeight(item.weight)}
+                                </span>
+                              </div>
+                              {item.atk !== undefined && (
+                                <div>
+                                  <span className="text-[#8f7e65]">Ataque (ATK): </span>
+                                  <span className="font-mono-num font-bold text-[#fde68a]">
+                                    {item.atk}
+                                  </span>
+                                </div>
+                              )}
+                              {item.weaponLevel !== undefined && (
+                                <div>
+                                  <span className="text-[#8f7e65]">Nível da Arma: </span>
+                                  <span className="font-mono-num font-bold text-amber-300">
+                                    Nv. {item.weaponLevel}
+                                  </span>
+                                </div>
+                              )}
+                              {item.def !== undefined && (
+                                <div>
+                                  <span className="text-[#8f7e65]">Defesa (DEF): </span>
+                                  <span className="font-mono-num font-bold text-sky-300">
+                                    {item.def}
+                                  </span>
+                                </div>
+                              )}
+                              {item.mdef !== undefined && (
+                                <div>
+                                  <span className="text-[#8f7e65]">Def. Mágica (MDEF): </span>
+                                  <span className="font-mono-num font-bold text-indigo-300">
+                                    {item.mdef}
+                                  </span>
+                                </div>
+                              )}
+                              {item.slots !== undefined && (
+                                <div>
+                                  <span className="text-[#8f7e65]">Slots de Carta: </span>
+                                  <span className="font-mono-num font-bold text-[#e6d5b8]">
+                                    [{item.slots}]
+                                  </span>
+                                </div>
+                              )}
+                              {item.sellPrice !== undefined && (
+                                <div>
+                                  <span className="text-[#8f7e65]">Venda NPC: </span>
+                                  <span className="font-mono-num font-semibold text-[#cbb89a]">
+                                    {item.sellPrice.toLocaleString()}z
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            {bonusEffects.length > 0 && (
+                              <div className="mt-2 border-t border-[#c8a15a]/20 pt-1.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#f0c774]">
+                                  Efeitos / Bônus:{' '}
+                                </span>
+                                <span className="font-semibold text-emerald-300">
+                                  {bonusEffects.join(' • ')}
+                                </span>
+                              </div>
+                            )}
+
+                            {item.allowedJobs && item.allowedJobs.length > 0 && (
+                              <div className="mt-1.5 border-t border-[#c8a15a]/20 pt-1.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8f7e65]">
+                                  Classes Permitidas:{' '}
+                                </span>
+                                <span
+                                  className={
+                                    !equipCheck.ok && levelMet
+                                      ? 'font-semibold text-red-400'
+                                      : 'text-[#dfd0b4]'
+                                  }
+                                >
+                                  {item.allowedJobs.map((j) => JOB_META[j].name).join(', ')}
+                                </span>
+                              </div>
+                            )}
+
+                            {!equipCheck.ok && equipCheck.reason && (
+                              <div className="mt-1.5 rounded border border-red-500/45 bg-red-950/55 px-2 py-1 text-[10.5px] font-bold text-red-300">
+                                ⚠ {selectedChar.name} ainda não pode equipar: {equipCheck.reason}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {isEquip && (
                           <EquipmentComparisonCard
                             character={selectedChar}
                             candidateItemId={item.id}

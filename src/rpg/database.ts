@@ -282,7 +282,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     greeting:
       'Uma boa defesa salva sua equipe nos campos de Prontera! Confira nossas armaduras e escudos.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2101, 2103, 2301, 2303, 2305, 2307, 2501, 2503, 2401, 2403, 2211, 2208, 2212, 2218, 2226],
+    shopItemIds: [2101, 2103, 2301, 2303, 2305, 2307, 2314, 2501, 2503, 2401, 2403, 2211, 2208, 2212, 2218, 2226, 2601, 2606],
   },
   {
     id: 'refiner',
@@ -329,7 +329,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     greeting:
       'Forjamos armaduras mais resistentes para guerreiros experientes: Padded Armor, Shield, Manteau, Boots e Helm!',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2303, 2305, 2328, 2307, 2309, 2312, 2103, 2105, 2403, 2405, 2503, 2505, 2212, 2218, 2226, 2228],
+    shopItemIds: [2303, 2305, 2328, 2307, 2309, 2312, 2314, 2316, 2103, 2105, 2403, 2405, 2503, 2505, 2212, 2218, 2226, 2228, 2601],
   },
   {
     id: 'refiner',
@@ -367,16 +367,16 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     greeting:
       'Os melhores cajados de Rune-Midgarts! De Rod e Wand até Staff e Arc Wand, além de adagas refinadas.',
     spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-    shopItemIds: [1601, 1604, 1607, 1610, 1611, 1616, 1550, 1551, 1201, 1204, 1207, 1210, 1213, 1216, 1101, 1701, 1750, 1751],
+    shopItemIds: [1601, 1604, 1607, 1610, 1616, 1550, 1551, 1201, 1204, 1207, 1210, 1213, 1216, 1101, 1701, 1750, 1751],
   },
   {
     id: 'armor_dealer',
     name: 'Armor Dealer',
-    role: 'Silk Robe, Silver Robe, Mirror Shield e Circlet',
+    role: 'Silk Robe, Silver Robe, Mirror Shield, Circlet e Clip',
     greeting:
-      'Vestes encantadas para conjuradores! Silk Robe, Silver Robe, Circlet e o lendário Mirror Shield contra ataques mágicos.',
+      'Vestes encantadas para conjuradores! Silk Robe, Silver Robe, Circlet, Clip e o lendário Mirror Shield contra ataques mágicos.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2101, 2107, 2232, 2301, 2303, 2305, 2321, 2332, 2401, 2501, 2628],
+    shopItemIds: [2101, 2107, 2232, 2301, 2303, 2305, 2310, 2321, 2332, 2401, 2501, 2606, 2628],
   },
   {
     id: 'refiner',
@@ -423,7 +423,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     greeting:
       'Equipamentos leves e resistentes para o deserto! Confira nossas Thief Clothes, Buckler, Boots e Flu Mask.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2101, 2103, 2218, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2332, 2335, 2401, 2403, 2405, 2501, 2503, 2628],
+    shopItemIds: [2101, 2103, 2218, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2332, 2335, 2401, 2403, 2405, 2501, 2503, 2606, 2628],
   },
   {
     id: 'refiner',
@@ -470,7 +470,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     greeting:
       'Trajes leves e ágeis da Floresta de Payon! Tights (+1 DEX), Manteau, Boots, Ribbon, Bandana e Eye Patch.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2208, 2211, 2212, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2330, 2332, 2401, 2403, 2405, 2501, 2503, 2505, 2628],
+    shopItemIds: [2208, 2211, 2212, 2301, 2303, 2305, 2307, 2309, 2310, 2321, 2328, 2330, 2332, 2401, 2403, 2405, 2501, 2503, 2505, 2606, 2628],
   },
   {
     id: 'refiner',
@@ -491,6 +491,74 @@ export function getTownNpcs(mapId: string): TownNpcDef[] {
   const ep11Town = EP11_MAPS[mapId];
   if (ep11Town?.isTown) return buildEp11TownNpcs(mapId, ep11Town.name);
   return PRONTERA_NPCS;
+}
+
+export interface ItemNpcSeller {
+  mapId: string;
+  mapName: string;
+  minimapUrl: string;
+  npcId: TownNpcDef['id'];
+  npcName: string;
+  buyPrice: number;
+}
+
+let cachedItemNpcSellers: Map<number, ItemNpcSeller[]> | null = null;
+
+/**
+ * Returns every town NPC that actually sells the given itemId in its shop
+ * (including Blacksmith ore shop items: Phracon & Emveretarcon).
+ */
+export function getItemNpcSellers(itemId: number): ItemNpcSeller[] {
+  if (!cachedItemNpcSellers) {
+    const index = new Map<number, ItemNpcSeller[]>();
+    const townOrder = ['prontera', 'izlude', 'geffen', 'morocc', 'payon'];
+    const townMaps = Object.values(MAPS_DB)
+      .filter((m) => m.isTown)
+      .sort((a, b) => {
+        const ia = townOrder.indexOf(a.id);
+        const ib = townOrder.indexOf(b.id);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.name.localeCompare(b.name);
+      });
+
+    for (const town of townMaps) {
+      const npcs = getTownNpcs(town.id);
+      for (const npc of npcs) {
+        const soldIds =
+          npc.id === 'refiner'
+            ? [...(npc.shopItemIds ?? []), 1010, 1011]
+            : (npc.shopItemIds ?? []);
+        const seenInNpc = new Set<number>();
+        for (const id of soldIds) {
+          if (seenInNpc.has(id)) continue;
+          seenInNpc.add(id);
+          const def = ITEMS_DB[id];
+          if (!def) continue;
+          const buyPrice = def.buyPrice ?? def.sellPrice * 2;
+          let list = index.get(id);
+          if (!list) {
+            list = [];
+            index.set(id, list);
+          }
+          // Deduplicate per city (keep first matching NPC in that city)
+          if (!list.some((s) => s.mapId === town.id)) {
+            list.push({
+              mapId: town.id,
+              mapName: town.name,
+              minimapUrl: town.minimapUrl,
+              npcId: npc.id,
+              npcName: npc.name,
+              buyPrice,
+            });
+          }
+        }
+      }
+    }
+    cachedItemNpcSellers = index;
+  }
+  return cachedItemNpcSellers.get(itemId) ?? [];
 }
 
 // Authentic Pre-Renewal rAthena Base EXP required to reach next level (index 0 = Lv 1 -> 2, up to Lv 98 -> 99)
@@ -2220,6 +2288,7 @@ export const ITEMS_DB: Record<number, ItemDef> = {
     category: 'usable',
     icon: icon(517),
     weight: 15,
+    buyPrice: 50,
     sellPrice: 25,
     healHpMin: 70,
     healHpMax: 100,
@@ -2675,8 +2744,9 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   2220: { id: 2220, name: 'Hat', category: 'equip', icon: icon(2220), weight: 20, sellPrice: 500, equipSlot: 'headTop', def: 2, slots: 0, reqLevel: 1, description: 'Chapéu clássico de aventureiro dropado por Spores. DEF +2.' },
   2221: { id: 2221, name: 'Hat [1]', category: 'equip', icon: icon(2221), weight: 20, sellPrice: 500, equipSlot: 'headTop', def: 2, slots: 1, reqLevel: 1, description: 'Chapéu raro com 1 slot dropado por Poison Spores. DEF +2.' },
   2235: { id: 2235, name: 'Crown', category: 'equip', icon: icon(2235), weight: 40, sellPrice: 50000, equipSlot: 'headTop', def: 4, bonusStats: { int: 2 }, slots: 0, reqLevel: 45, description: 'Coroa real reluzente dropada pelo MVP Golden Thief Bug. DEF +4, INT +2.' },
+  2314: { id: 2314, name: 'Chain Mail', category: 'equip', icon: icon(2315), weight: 330, buyPrice: 65000, sellPrice: 32500, equipSlot: 'armor', def: 8, slots: 0, reqLevel: 1, allowedJobs: ['swordman', 'merchant'], description: 'Cota de malha pesada forjada em aço para guerreiros (versão sem slot vendida em NPC). DEF +8.' },
   2315: { id: 2315, name: 'Chain Mail [1]', category: 'equip', icon: icon(2315), weight: 330, sellPrice: 32500, equipSlot: 'armor', def: 8, slots: 1, reqLevel: 1, allowedJobs: ['swordman', 'merchant'], description: 'Cota de malha pesada com 1 slot dropada pelo Golden Thief Bug. DEF +8.' },
-  2321: { id: 2321, name: 'Silk Robe', category: 'equip', icon: icon(2321), weight: 40, sellPrice: 4000, equipSlot: 'armor', def: 3, mdef: 10, slots: 0, reqLevel: 1, allowedJobs: ['mage', 'acolyte', 'merchant', 'archer', 'thief', 'swordman'], description: 'Manto de seda encantado dropado por Plankton. DEF +3, MDEF +10.' },
+  2321: { id: 2321, name: 'Silk Robe', category: 'equip', icon: icon(2321), weight: 40, buyPrice: 8000, sellPrice: 4000, equipSlot: 'armor', def: 3, mdef: 10, slots: 0, reqLevel: 1, allowedJobs: ['mage', 'acolyte', 'merchant', 'archer', 'thief', 'swordman'], description: 'Manto de seda encantado vendido em lojas e dropado por Plankton. DEF +3, MDEF +10.' },
   2404: { id: 2404, name: 'Shoes [1]', category: 'equip', icon: icon(2404), weight: 40, sellPrice: 1750, equipSlot: 'footgear', def: 2, slots: 1, reqLevel: 1, allowedJobs: ['swordman', 'mage', 'archer', 'merchant', 'thief', 'acolyte'], description: 'Sapatos com 1 slot dropados por Thief Bug Male. DEF +2.' },
   4022: { id: 4022, name: 'Spore Card', category: 'card', icon: icon(4022), weight: 1, sellPrice: 10, description: 'VIT +2. Compound on: Accessory.' },
   4026: { id: 4026, name: 'Thief Bug Female Card', category: 'card', icon: icon(4026), weight: 1, sellPrice: 10, description: 'AGI +1, FLEE +1. Compound on: Weapon.' },
@@ -2711,8 +2781,8 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   1028: { id: 1028, name: 'Mane', category: 'etc', icon: icon(1028), weight: 1, sellPrice: 97, description: 'Crina espessa de javali Savage.' },
   1220: { id: 1220, name: 'Gladius [3]', category: 'equip', icon: icon(1220), weight: 70, sellPrice: 21500, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 3, atk: 105, slots: 3, reqLevel: 24, allowedJobs: ['swordman', 'mage', 'archer', 'merchant', 'thief'], description: 'Adaga romana de Nível 3 de altíssimo dano. ATK 105.' },
   1304: { id: 1304, name: 'Orcish Axe', category: 'equip', icon: icon(1304), weight: 150, sellPrice: 18000, equipSlot: 'weapon', weaponType: 'axe', weaponLevel: 3, atk: 75, slots: 0, reqLevel: 3, allowedJobs: ['swordman', 'merchant'], description: 'Machado brutal forjado pelos Orcs de Geffen Field. ATK 75.' },
-  1607: { id: 1607, name: 'Staff [2]', category: 'equip', icon: icon(1607), weight: 40, sellPrice: 4750, equipSlot: 'weapon', weaponType: 'rod', weaponLevel: 2, atk: 40, matkBonusPct: 15, bonusStats: { int: 2 }, slots: 2, reqLevel: 12, allowedJobs: ['mage', 'acolyte'], description: 'Cajado arcano refinado. MATK +15%, INT +2.' },
-  1714: { id: 1714, name: 'Gakkung Bow [1]', category: 'equip', icon: icon(1714), weight: 110, sellPrice: 21000, equipSlot: 'weapon', weaponType: 'bow', twoHanded: true, weaponLevel: 3, atk: 100, slots: 1, reqLevel: 33, allowedJobs: ['archer'], description: 'Arco composto coreano de Nível 3 cobiçado por Arqueiros. ATK 100.' },
+  1607: { id: 1607, name: 'Staff [2]', category: 'equip', icon: icon(1607), weight: 40, buyPrice: 9500, sellPrice: 4750, equipSlot: 'weapon', weaponType: 'rod', weaponLevel: 2, atk: 40, matkBonusPct: 15, bonusStats: { int: 2 }, slots: 2, reqLevel: 12, allowedJobs: ['mage', 'acolyte'], description: 'Cajado arcano refinado. MATK +15%, INT +2.' },
+  1714: { id: 1714, name: 'Gakkung Bow [1]', category: 'equip', icon: icon(1714), weight: 110, buyPrice: 42000, sellPrice: 21000, equipSlot: 'weapon', weaponType: 'bow', twoHanded: true, weaponLevel: 3, atk: 100, slots: 1, reqLevel: 33, allowedJobs: ['archer'], description: 'Arco composto coreano de Nível 3 cobiçado por Arqueiros. ATK 100.' },
   2254: { id: 2254, name: 'Angel Wing', category: 'equip', icon: icon(2254), weight: 10, sellPrice: 25000, equipSlot: 'headTop', def: 2, mdef: 3, bonusStats: { agi: 1, luk: 1 }, slots: 0, reqLevel: 1, description: 'Asas angelicais raríssimas dropadas pela Angeling! DEF +2, MDEF +3, AGI +1, LUK +1.' },
   2255: { id: 2255, name: 'Evil Wing', category: 'equip', icon: icon(2255), weight: 35, sellPrice: 25000, equipSlot: 'headTop', def: 3, bonusStats: { str: 1 }, slots: 0, reqLevel: 1, description: 'Asas demoníacas raríssimas dropadas pelo Deviling! DEF +3, STR +1.' },
   2299: { id: 2299, name: 'Orc Helm', category: 'equip', icon: icon(2299), weight: 50, sellPrice: 22000, equipSlot: 'headTop', def: 5, slots: 0, reqLevel: 1, description: 'Elmo guerreiro tradicional dos Orcs. DEF +5.' },
@@ -2820,7 +2890,7 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   1219: { id: 1219, name: 'Gladius [2]', category: 'equip', icon: icon(1219), weight: 70, buyPrice: 43000, sellPrice: 21500, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 3, atk: 105, slots: 2, reqLevel: 24, allowedJobs: ['merchant', 'archer', 'thief', 'swordman', 'mage'], description: 'Arma Nível 3 (Dagger). ATK 105.' },
   1222: { id: 1222, name: 'Damascus [1]', category: 'equip', icon: icon(1222), weight: 80, buyPrice: 49000, sellPrice: 24500, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 3, atk: 118, slots: 1, reqLevel: 24, allowedJobs: ['merchant', 'archer', 'thief', 'swordman', 'mage'], description: 'Arma Nível 3 (Dagger). ATK 118.' },
   1223: { id: 1223, name: 'Fortune Sword', category: 'equip', icon: icon(1223), weight: 50, buyPrice: 20, sellPrice: 10, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 4, atk: 90, slots: 0, reqLevel: 24, allowedJobs: ['merchant', 'archer', 'thief', 'swordman', 'mage'], description: 'Arma Nível 4 (Dagger). ATK 90.' },
-  1226: { id: 1226, name: 'Damascus [2]', category: 'equip', icon: icon(1226), weight: 80, buyPrice: 49000, sellPrice: 24500, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 3, atk: 118, slots: 2, reqLevel: 24, allowedJobs: ['merchant', 'archer', 'thief', 'swordman', 'mage'], description: 'Arma Nível 3 (Dagger). ATK 118.' },
+  1226: { id: 1226, name: 'Damascus [2]', category: 'equip', icon: icon(1226), weight: 80, sellPrice: 24500, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 3, atk: 118, slots: 2, reqLevel: 24, allowedJobs: ['merchant', 'archer', 'thief', 'swordman', 'mage'], description: 'Arma Nível 3 (Dagger) rara com 2 slots dropada por monstros. ATK 118.' },
   1236: { id: 1236, name: 'Sucsamad', category: 'equip', icon: icon(1236), weight: 80, buyPrice: 20, sellPrice: 10, equipSlot: 'weapon', weaponType: 'dagger', weaponLevel: 4, atk: 140, slots: 0, reqLevel: 36, allowedJobs: ['merchant', 'archer', 'thief', 'swordman', 'mage'], description: 'Arma Nível 4 (Dagger). ATK 140.' },
   1253: { id: 1253, name: 'Katar [2]', category: 'equip', icon: icon(1253), weight: 120, buyPrice: 41000, sellPrice: 20500, equipSlot: 'weapon', weaponType: 'dagger', twoHanded: true, weaponLevel: 3, atk: 148, slots: 2, reqLevel: 33, allowedJobs: ['thief'], description: 'Arma Nível 3 (Katar). ATK 148.' },
   1257: { id: 1257, name: 'Katar of Quaking', category: 'equip', icon: icon(1257), weight: 120, buyPrice: 45000, sellPrice: 22500, equipSlot: 'weapon', weaponType: 'dagger', twoHanded: true, weaponLevel: 3, atk: 105, slots: 0, reqLevel: 55, allowedJobs: ['thief'], description: 'Arma Nível 3 (Katar). ATK 105.' },
@@ -2868,7 +2938,7 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   1905: { id: 1905, name: 'Lute [3]', category: 'equip', icon: icon(1905), weight: 120, buyPrice: 24500, sellPrice: 12250, equipSlot: 'weapon', weaponType: 'bow', weaponLevel: 2, atk: 105, bonusStats: { dex: 2 }, slots: 3, reqLevel: 14, allowedJobs: ['bard'], description: 'Alaúde Nível 2 clássico de Bardo. ATK 105, DEX +2.' },
   1950: { id: 1950, name: 'Rope [4]', category: 'equip', icon: icon(1950), weight: 40, buyPrice: 2500, sellPrice: 1250, equipSlot: 'weapon', weaponType: 'bow', weaponLevel: 1, atk: 45, slots: 4, reqLevel: 3, allowedJobs: ['dancer'], description: 'Chicote Nível 1 de Odalisca (4 slots). ATK 45.' },
   1954: { id: 1954, name: 'Whip [3]', category: 'equip', icon: icon(1954), weight: 70, buyPrice: 24500, sellPrice: 12250, equipSlot: 'weapon', weaponType: 'bow', weaponLevel: 2, atk: 105, bonusStats: { agi: 2 }, slots: 3, reqLevel: 16, allowedJobs: ['dancer'], description: 'Chicote Nível 2 clássico de Odalisca. ATK 105, AGI +2.' },
-  2106: { id: 2106, name: 'Shield [1]', category: 'equip', icon: icon(2106), weight: 130, buyPrice: 56000, sellPrice: 28000, equipSlot: 'shield', def: 6, slots: 1, reqLevel: 1, allowedJobs: ['swordman'], description: 'Equipamento clássico de Midgard (shield). DEF +6.' },
+  2106: { id: 2106, name: 'Shield [1]', category: 'equip', icon: icon(2106), weight: 130, sellPrice: 28000, equipSlot: 'shield', def: 6, slots: 1, reqLevel: 1, allowedJobs: ['swordman'], description: 'Escudo pesado com 1 slot dropado por monstros. DEF +6.' },
   2107: { id: 2107, name: 'Mirror Shield', category: 'equip', icon: icon(2107), weight: 100, buyPrice: 60000, sellPrice: 30000, equipSlot: 'shield', def: 4, mdef: 5, slots: 0, reqLevel: 1, allowedJobs: ['swordman'], description: 'Equipamento clássico de Midgard (shield). DEF +4.' },
   2111: { id: 2111, name: 'Sacred Mission', category: 'equip', icon: icon(2111), weight: 160, buyPrice: 128000, sellPrice: 64000, equipSlot: 'shield', def: 5, slots: 0, reqLevel: 83, allowedJobs: ['swordman'], description: 'Equipamento clássico de Midgard (shield). DEF +5.' },
   2206: { id: 2206, name: 'Wedding Veil', category: 'equip', icon: icon(2206), weight: 10, buyPrice: 23000, sellPrice: 11500, equipSlot: 'headTop', def: 1, slots: 0, reqLevel: 1, description: 'Equipamento clássico de Midgard (headTop). DEF +1.' },
@@ -2890,19 +2960,22 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   2289: { id: 2289, name: 'Poo Poo Hat', category: 'equip', icon: icon(2289), weight: 70, buyPrice: 20, sellPrice: 10, equipSlot: 'headTop', def: 1, slots: 0, reqLevel: 1, description: 'Equipamento clássico de Midgard (Headgear Upper). DEF +1.' },
   2291: { id: 2291, name: 'Masquerade', category: 'equip', icon: icon(2291), weight: 10, buyPrice: 20, sellPrice: 10, equipSlot: 'headMid', def: 1, slots: 0, reqLevel: 1, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (Headgear Middle). DEF +1.' },
   2297: { id: 2297, name: 'Goblin Mask', category: 'equip', icon: icon(2297), weight: 10, buyPrice: 20, sellPrice: 10, equipSlot: 'headMid', def: 1, slots: 0, reqLevel: 1, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (Headgear Middle). DEF +1.' },
-  2311: { id: 2311, name: 'Mink Coat [1]', category: 'equip', icon: icon(2311), weight: 230, buyPrice: 20, sellPrice: 10, equipSlot: 'armor', def: 6, slots: 1, reqLevel: 30, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (armor). DEF +6.' },
-  2316: { id: 2316, name: 'Full Plate', category: 'equip', icon: icon(2316), weight: 450, buyPrice: 80000, sellPrice: 40000, equipSlot: 'armor', def: 10, slots: 0, reqLevel: 40, allowedJobs: ['swordman'], description: 'Equipamento clássico de Midgard (armor). DEF +10.' },
-  2317: { id: 2317, name: 'Full Plate [1]', category: 'equip', icon: icon(2317), weight: 450, buyPrice: 80000, sellPrice: 40000, equipSlot: 'armor', def: 10, slots: 1, reqLevel: 40, allowedJobs: ['swordman'], description: 'Equipamento clássico de Midgard (armor). DEF +10.' },
-  2329: { id: 2329, name: 'Wooden Mail [1]', category: 'equip', icon: icon(2329), weight: 100, buyPrice: 5500, sellPrice: 2750, equipSlot: 'armor', def: 4, slots: 1, reqLevel: 1, allowedJobs: ['merchant', 'swordman'], description: 'Equipamento clássico de Midgard (armor). DEF +4.' },
+  2310: { id: 2310, name: 'Mink Coat', category: 'equip', icon: icon(2311), weight: 230, buyPrice: 40000, sellPrice: 20000, equipSlot: 'armor', def: 6, slots: 0, reqLevel: 30, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Casaco de pele luxuoso e resistente vendido em NPC (sem slot). DEF +6.' },
+  2311: { id: 2311, name: 'Mink Coat [1]', category: 'equip', icon: icon(2311), weight: 230, sellPrice: 20000, equipSlot: 'armor', def: 6, slots: 1, reqLevel: 30, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Casaco de pele raro com 1 slot dropado por monstros. DEF +6.' },
+  2316: { id: 2316, name: 'Full Plate', category: 'equip', icon: icon(2316), weight: 450, buyPrice: 80000, sellPrice: 40000, equipSlot: 'armor', def: 10, slots: 0, reqLevel: 40, allowedJobs: ['swordman'], description: 'Armadura completa de placas de aço (sem slot). DEF +10.' },
+  2317: { id: 2317, name: 'Full Plate [1]', category: 'equip', icon: icon(2317), weight: 450, sellPrice: 40000, equipSlot: 'armor', def: 10, slots: 1, reqLevel: 40, allowedJobs: ['swordman'], description: 'Armadura completa de placas rara com 1 slot dropada por monstros. DEF +10.' },
+  2329: { id: 2329, name: 'Wooden Mail [1]', category: 'equip', icon: icon(2329), weight: 100, sellPrice: 2750, equipSlot: 'armor', def: 4, slots: 1, reqLevel: 1, allowedJobs: ['merchant', 'swordman'], description: 'Armadura de madeira com 1 slot dropada por monstros. DEF +4.' },
   2330: { id: 2330, name: 'Tights', category: 'equip', icon: icon(2330), weight: 50, buyPrice: 71000, sellPrice: 35500, equipSlot: 'armor', def: 6, bonusStats: { dex: 1 }, slots: 0, reqLevel: 45, allowedJobs: ['archer'], description: 'Equipamento clássico de Midgard (armor). DEF +6.' },
   2332: { id: 2332, name: 'Silver Robe', category: 'equip', icon: icon(2332), weight: 70, buyPrice: 7000, sellPrice: 3500, equipSlot: 'armor', def: 4, mdef: 0, slots: 0, reqLevel: 1, allowedJobs: ['mage'], description: 'Equipamento clássico de Midgard (armor). DEF +4.' },
   2335: { id: 2335, name: 'Thief Clothes', category: 'equip', icon: icon(2335), weight: 10, buyPrice: 74000, sellPrice: 37000, equipSlot: 'armor', def: 6, bonusStats: { agi: 1 }, slots: 0, reqLevel: 1, allowedJobs: ['thief'], description: 'Equipamento clássico de Midgard (armor). DEF +6.' },
   2338: { id: 2338, name: 'Wedding Dress', category: 'equip', icon: icon(2338), weight: 50, buyPrice: 43000, sellPrice: 21500, equipSlot: 'armor', def: 1, slots: 0, reqLevel: 1, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (armor). DEF +1.' },
   2508: { id: 2508, name: 'Ragamuffin Manteau', category: 'equip', icon: icon(2508), weight: 50, buyPrice: 56000, sellPrice: 28000, equipSlot: 'garment', def: 1, slots: 0, reqLevel: 1, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (garment). DEF +1.' },
   2521: { id: 2521, name: 'Angelic Cardigan [1]', category: 'equip', icon: icon(2521), weight: 40, buyPrice: 10000, sellPrice: 5000, equipSlot: 'garment', def: 2, slots: 1, reqLevel: 20, allowedJobs: ['novice'], description: 'Equipamento clássico de Midgard (garment). DEF +2.' },
+  2601: { id: 2601, name: 'Ring', category: 'equip', icon: icon(2621), weight: 10, buyPrice: 30000, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusStats: { str: 2 }, slots: 0, reqLevel: 20, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Anel de força clássico vendido em NPC (sem slot). DEF +1, STR +2.' },
   2602: { id: 2602, name: 'Earring', category: 'equip', icon: icon(2602), weight: 10, buyPrice: 30000, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusStats: { int: 2 }, slots: 0, reqLevel: 20, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (acc1). DEF +1.' },
-  2607: { id: 2607, name: 'Clip [1]', category: 'equip', icon: icon(2607), weight: 10, buyPrice: 30000, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusSp: 10, slots: 1, reqLevel: 1, description: 'Equipamento clássico de Midgard (acc1). DEF +1.' },
-  2621: { id: 2621, name: 'Ring [1]', category: 'equip', icon: icon(2621), weight: 20, buyPrice: 30000, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusStats: { str: 1 }, slots: 1, reqLevel: 90, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Equipamento clássico de Midgard (acc1). DEF +1.' },
+  2606: { id: 2606, name: 'Clip', category: 'equip', icon: icon(2607), weight: 10, buyPrice: 30000, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusSp: 10, slots: 0, reqLevel: 1, description: 'Presilha arcana vendida em NPC (sem slot). DEF +1, Max SP +10.' },
+  2607: { id: 2607, name: 'Clip [1]', category: 'equip', icon: icon(2607), weight: 10, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusSp: 10, slots: 1, reqLevel: 1, description: 'Presilha rara com 1 slot dropada por monstros. DEF +1, Max SP +10.' },
+  2621: { id: 2621, name: 'Ring [1]', category: 'equip', icon: icon(2621), weight: 20, sellPrice: 15000, equipSlot: 'acc1', def: 1, bonusStats: { str: 1 }, slots: 1, reqLevel: 90, allowedJobs: ['swordman', 'archer', 'mage', 'thief', 'merchant', 'acolyte'], description: 'Anel raro com 1 slot dropado por monstros. DEF +1, STR +1.' },
   2628: { id: 2628, name: 'Novice Armlet [1]', category: 'equip', icon: icon(2628), weight: 20, buyPrice: 400, sellPrice: 200, equipSlot: 'acc1', def: 1, slots: 1, reqLevel: 1, allowedJobs: ['novice'], description: 'Equipamento clássico de Midgard (acc1). DEF +1.' },
   4014: { id: 4014, name: 'Roda Frog Card', category: 'card', icon: icon(4001), weight: 1, sellPrice: 10, description: 'Carta de monstro (Roda Frog Card). Compound on: Armor.' },
   4032: { id: 4032, name: 'Ambernite Card', category: 'card', icon: icon(4001), weight: 1, sellPrice: 10, description: 'Carta de monstro (Ambernite Card). Compound on: Shield.' },
@@ -8788,52 +8861,7 @@ export function getSkillsForJob(job: RpgJobClass): SkillNodeDef[] {
   return list;
 }
 
-const SKILL_ICON_ALIASES: Record<string, string> = {
-  sm_fatalblow: 'sm_bash',
-  sm_autoberserk: 'lk_berserk',
-  ac_makingarrow: 'ac_double',
-  ac_chargearrow: 'ac_double',
-  mg_sight: 'mg_fireball',
-  mg_firewall: 'wz_firepillar',
-  tf_hiding: 'st_chasewalk',
-  tf_detoxify: 'tf_envenom',
-  tf_sprinklesand: 'tf_miss',
-  tf_throwstone: 'tf_double',
-  tf_backsliding: 'tf_miss',
-  al_decagi: 'al_incagi',
-  al_pneuma: 'al_angelus',
-  kn_spearboomerang: 'kn_pierce',
-  kn_cavaliermastery: 'kn_riding',
-  cr_spearquicken: 'kn_twohandquicken',
-  wz_quagmire: 'wz_heavendrive',
-  sa_landprotector: 'sa_deluge',
-  ht_detecting: 'ht_falcon',
-  ht_skidtrap: 'ht_anklesnare',
-  ht_freezingtrap: 'mg_frostdiver',
-  ht_shockwave: 'ht_blastmine',
-  ht_sandman: 'ht_landmine',
-  as_left: 'as_right',
-  as_cloaking: 'st_chasewalk',
-  rg_swordmastery: 'sm_sword',
-  rg_tunneldrive: 'tf_miss',
-  rg_stripshield: 'rg_striparmor',
-  bs_iron: 'bs_hiltbinding',
-  bs_steel: 'bs_skin',
-  bs_oridecon: 'bs_weaponresearch',
-  bs_find_ore: 'mc_identify',
-  bs_repairweapon: 'bs_weaponperfect',
-  bs_greed: 'mc_vending',
-  bs_unfairlytrick: 'mc_mammonite',
-  am_axemastery: 'sm_sword',
-  am_cp_weapon: 'cr_fullprotection',
-  am_cp_armor: 'cr_fullprotection',
-  am_cp_shield: 'cr_fullprotection',
-  pr_aspersio: 'al_holylight',
-  pr_mace: 'mo_ironhand',
-  mo_explosion: 'ch_soulcollect',
-  mo_chaincombo: 'mo_tripleattack',
-  mo_combofinish: 'ch_palmstrike',
-};
+const SKILL_ICON_ALIASES: Record<string, string> = {};
 
 export function getSkillIconUrl(skillId: string): string {
   const iconId = SKILL_ICON_ALIASES[skillId] ?? skillId;
@@ -8970,10 +8998,22 @@ export function getMapDifficultyGoal(mapId: string, difficulty: MapDifficulty): 
   const map = MAPS_DB[mapId];
   if (!map || map.isTown || map.explorationGoal <= 0) return 0;
   if (isInfernoDifficulty(difficulty)) return 1;
-  if (difficulty === 'easy') return map.explorationGoal;
-  if (difficulty === 'medium') return Math.round((map.explorationGoal * 1.6) / 10) * 10;
-  if (difficulty === 'hard') return Math.round((map.explorationGoal * 2.3) / 10) * 10;
-  return Math.round((map.explorationGoal * 9.0) / 10) * 10;
+  // Normalize map tier from starter maps (160) to endgame maps (820)
+  const tierNorm = Math.max(0, Math.min(1, (map.explorationGoal - 160) / (820 - 160)));
+  if (difficulty === 'easy') {
+    // 15 kills (starter) -> 45 kills (endgame)
+    return Math.round((15 + tierNorm * 30) / 5) * 5;
+  }
+  if (difficulty === 'medium') {
+    // 30 kills (starter) -> 90 kills (endgame)
+    return Math.round((30 + tierNorm * 60) / 5) * 5;
+  }
+  if (difficulty === 'hard') {
+    // 50 kills (starter) -> 150 kills (endgame)
+    return Math.round((50 + tierNorm * 100) / 5) * 5;
+  }
+  // insane: 120 kills (starter) -> 350 kills (endgame)
+  return Math.round((120 + tierNorm * 230) / 10) * 10;
 }
 
 export function getDifficultyCountWeights(

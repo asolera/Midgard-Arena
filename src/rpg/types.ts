@@ -380,12 +380,14 @@ export interface AccountState {
   unlockedPartySlots: number; // starts at 1, unlockable up to 4 via Exploration Points
   selectedCharId: string | null;
   currentMapId: string;
+  lastVisitedMapId?: string | null;
   unlockedMaps: string[]; // maps the player has unlocked and can travel to
   savedMapId: string; // Kafra Save Point city/map
   firstBattleCompleted: boolean;
   explorationPoints: number; // spendable Exploration Points balance
   mapExploration: Record<string, number>;
   mapDifficultyProgress: Record<string, Record<MapDifficulty, number>>;
+  mapProgressUnit?: 'kills';
   mapCompletedDifficulties: Record<string, MapDifficulty[]>;
   mapClaimedMasteryRewards: Record<string, MapDifficulty[]>;
   selectedMapDifficulty: Record<string, MapDifficulty>;
@@ -395,6 +397,7 @@ export interface AccountState {
   bestiary: Record<number, BestiaryEntry>;
   worldHotbar?: (number | null)[];
   favoriteMaps?: string[];
+  favoriteItems?: number[];
 }
 
 export interface BattleDroppedItem {

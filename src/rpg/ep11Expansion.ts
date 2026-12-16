@@ -1967,7 +1967,7 @@ export function buildEp11TownNpcs(mapId: string, townName: string): TownNpcDef[]
       role: 'Armaduras, Escudos, Capas, Botas e Equipamentos',
       greeting: `Proteção de qualidade em ${townName}! Armaduras, escudos, botas e capas para enfrentar dungeons difíceis.`,
       spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-      shopItemIds: isHighTier ? [2103,2105,2107,2228,2232,2309,2312,2321,2328,2330,2332,2335,2403,2405,2503,2505,2628] : [2101,2103,2211,2212,2218,2226,2303,2305,2307,2309,2321,2328,2401,2403,2501,2503,2628],
+      shopItemIds: isHighTier ? [2103,2105,2107,2228,2232,2309,2312,2314,2316,2321,2328,2330,2332,2335,2403,2405,2503,2505,2606,2628] : [2101,2103,2211,2212,2218,2226,2303,2305,2307,2309,2321,2328,2401,2403,2501,2503,2606,2628],
     },
     {
       id: 'refiner',

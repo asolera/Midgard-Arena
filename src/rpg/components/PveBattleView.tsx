@@ -1427,7 +1427,9 @@ export function PveBattleView({
                           <Compass className="h-4 w-4 text-[#f0c774]" />
                         )}
                         <span className="font-bold text-[#fff4de]">
-                          Progresso do Mapa — {mapDef.name}
+                          {isInf
+                            ? `Desafio do Mapa — ${mapDef.name}`
+                            : `Monstros Derrotados — ${mapDef.name}`}
                         </span>
                         <span
                           className={`rounded border px-1.5 py-0.2 text-[10px] font-extrabold uppercase ${
@@ -1442,16 +1444,20 @@ export function PveBattleView({
                       <div className="font-mono-num flex items-center gap-2 text-xs font-extrabold">
                         {prog.gained > 0 && !prog.alreadyCompleted && (
                           <span className="rounded bg-emerald-950/80 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                            +{prog.gained}
+                            {isInf
+                              ? `+${prog.gained}`
+                              : `+${prog.gained} ${prog.gained === 1 ? 'monstro' : 'monstros'}`}
                           </span>
                         )}
                         {isComplete ? (
                           <span className="text-[#fef08a]">
-                            {isInf ? 'Desafio Concluído ✓ (100%)' : `Concluído ✓ (${prog.goal}/${prog.goal})`}
+                            {isInf
+                              ? 'Desafio Concluído ✓ (100%)'
+                              : `Concluído ✓ (${prog.goal}/${prog.goal} monstros)`}
                           </span>
                         ) : (
                           <span className="text-[#fff4de]">
-                            {prog.after} / {prog.goal}{' '}
+                            {prog.after} / {prog.goal} monstros{' '}
                             <span className="text-[#cbb89a]">({Math.floor(afterPct)}%)</span>
                           </span>
                         )}

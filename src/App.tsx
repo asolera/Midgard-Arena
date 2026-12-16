@@ -66,6 +66,7 @@ import {
 import {
   applyDeathExpPenalty,
   applyExpGain,
+  calcRefundableStatPoints,
   canChangeFirstJob,
   canChangeSecondJob,
   canEquipItem,
@@ -268,6 +269,7 @@ export default function App() {
         return {
           ...prev,
           currentMapId: nextMapId,
+          ...(nextMapId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
           characters: healedChars,
         };
       });
@@ -653,6 +655,32 @@ export default function App() {
     });
   }, []);
 
+  const handleRenameCharacter = useCallback(
+    (charId: string, rawName: string): { ok: boolean; error?: string } => {
+      const trimmed = rawName.trim();
+      if (trimmed.length < 3 || trimmed.length > 16) {
+        return { ok: false, error: 'O apelido deve ter entre 3 e 16 caracteres.' };
+      }
+      if (!/^[a-zA-Z0-9_\-\s]+$/.test(trimmed)) {
+        return { ok: false, error: 'Use apenas letras, números, espaço, _ ou -.' };
+      }
+      const latest = accountRef.current;
+      const duplicate = latest.characters.some(
+        (c) => c.id !== charId && c.name.toLowerCase() === trimmed.toLowerCase()
+      );
+      if (duplicate) {
+        return { ok: false, error: 'Esse apelido já está em uso por outro personagem.' };
+      }
+      roAudio.playUiClick();
+      setAccount((prev) => ({
+        ...prev,
+        characters: prev.characters.map((c) => (c.id === charId ? { ...c, name: trimmed } : c)),
+      }));
+      return { ok: true };
+    },
+    []
+  );
+
   const handleDeleteCharacter = useCallback((charId: string) => {
     setAccount((prev) => {
       const remaining = prev.characters.filter((c) => c.id !== charId);
@@ -717,6 +745,37 @@ export default function App() {
         return updated;
       }),
     }));
+  }, []);
+
+  const handleResetStats = useCallback((charId: string) => {
+    setAccount((prev) => {
+      const resetCost = adminModeRef.current ? 0 : 100000;
+      if (prev.zeny < resetCost) return prev;
+      const target = prev.characters.find((c) => c.id === charId);
+      if (!target) return prev;
+
+      const refundedPoints = calcRefundableStatPoints(target.baseStats);
+      if (refundedPoints <= 0) return prev;
+
+      roAudio.playLevelUp();
+
+      return {
+        ...prev,
+        zeny: prev.zeny - resetCost,
+        characters: prev.characters.map((c) => {
+          if (c.id !== charId) return c;
+          const updated: PlayerCharacter = {
+            ...c,
+            baseStats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 },
+            statPoints: c.statPoints + refundedPoints,
+          };
+          const d = computeRpgDerivedStats(updated);
+          updated.hp = Math.min(updated.hp, d.maxHp);
+          updated.sp = Math.min(updated.sp, d.maxSp);
+          return updated;
+        }),
+      };
+    });
   }, []);
 
   const handleLearnSkill = useCallback((charId: string, skillId: string) => {
@@ -963,6 +1022,7 @@ export default function App() {
         return {
           ...prev,
           currentMapId: targetMap,
+          ...(targetMap !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
           inventory: removeInventoryItem(prev.inventory, itemId, 1),
         };
       }
@@ -1377,7 +1437,11 @@ export default function App() {
       setTravelingState(null);
       setAccount((prev) => {
         if (!prev.unlockedMaps.includes(targetMapId)) return prev;
-        return { ...prev, currentMapId: targetMapId };
+        return {
+          ...prev,
+          currentMapId: targetMapId,
+          ...(targetMapId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
+        };
       });
       return;
     }
@@ -1409,7 +1473,11 @@ export default function App() {
         setTravelingState(null);
         setAccount((prev) => {
           if (!prev.unlockedMaps.includes(targetMapId)) return prev;
-          return { ...prev, currentMapId: targetMapId };
+          return {
+            ...prev,
+            currentMapId: targetMapId,
+            ...(targetMapId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
+          };
         });
       } else {
         setTravelingState((prev) => (prev ? { ...prev, progressPct: pct } : null));
@@ -1464,7 +1532,12 @@ export default function App() {
       return {
         ...prev,
         inventory: removeInventoryItem(prev.inventory, 601, 1),
-        ...(arrivedNow && prev.unlockedMaps.includes(destId) ? { currentMapId: destId } : {}),
+        ...(arrivedNow && prev.unlockedMaps.includes(destId)
+          ? {
+              currentMapId: destId,
+              ...(destId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
+            }
+          : {}),
       };
     });
   }, []);
@@ -1492,10 +1565,12 @@ export default function App() {
     setAccount((prev) => {
       const curBwing = prev.inventory.find((e) => e.itemId === 602 && Number(e.quantity) > 0);
       if (!curBwing) return prev;
+      const nextMapId = MAPS_DB[destId] ? destId : prev.currentMapId;
       return {
         ...prev,
         inventory: removeInventoryItem(prev.inventory, 602, 1),
-        currentMapId: MAPS_DB[destId] ? destId : prev.currentMapId,
+        currentMapId: nextMapId,
+        ...(nextMapId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
       };
     });
   }, [travelingState]);
@@ -1514,7 +1589,12 @@ export default function App() {
         ...latest,
         explorationPoints: latest.explorationPoints - effectiveCost,
         unlockedMaps: nextUnlocked,
-        ...(instantTravel ? { currentMapId: mapId } : {}),
+        ...(instantTravel
+          ? {
+              currentMapId: mapId,
+              ...(mapId !== latest.currentMapId ? { lastVisitedMapId: latest.currentMapId } : {}),
+            }
+          : {}),
       };
       setAccount((prev) => {
         if (prev.unlockedMaps.includes(mapId) || prev.explorationPoints < effectiveCost) return prev;
@@ -1522,7 +1602,12 @@ export default function App() {
           ...prev,
           explorationPoints: prev.explorationPoints - effectiveCost,
           unlockedMaps: [...prev.unlockedMaps, mapId],
-          ...(instantTravel ? { currentMapId: mapId } : {}),
+          ...(instantTravel
+            ? {
+                currentMapId: mapId,
+                ...(mapId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
+              }
+            : {}),
         };
       });
       if (instantTravel) {
@@ -1545,6 +1630,18 @@ export default function App() {
       const exists = current.includes(mapId);
       const nextFavs = exists ? current.filter((id) => id !== mapId) : [mapId, ...current];
       return { ...prev, favoriteMaps: nextFavs };
+    });
+  }, []);
+
+  const handleToggleFavoriteItem = useCallback((itemId: number) => {
+    if (!ITEMS_DB[itemId]) return;
+    roAudio.unlock();
+    roAudio.playUiClick();
+    setAccount((prev) => {
+      const current = prev.favoriteItems ?? [];
+      const exists = current.includes(itemId);
+      const nextFavs = exists ? current.filter((id) => id !== itemId) : [itemId, ...current];
+      return { ...prev, favoriteItems: nextFavs };
     });
   }, []);
 
@@ -1673,6 +1770,7 @@ export default function App() {
         ...prev,
         zeny: prev.zeny - zenyCost,
         currentMapId: mapId,
+        ...(mapId !== prev.currentMapId ? { lastVisitedMapId: prev.currentMapId } : {}),
       };
     });
   }, []);
@@ -2289,7 +2387,11 @@ export default function App() {
       const lead = enrichedMembers[0];
       const latestBefore = accountRef.current;
       const battleMapId = latestBefore.currentMapId;
-      const mapProgGain = rawReport.mapProgressGained ?? rawReport.explorationGained;
+      const totalMonstersDefeated = rawReport.monstersDefeated.reduce(
+        (sum, m) => sum + m.count,
+        0
+      );
+      const mapProgGain = rawReport.mapProgressGained ?? totalMonstersDefeated;
 
       // Check one-time mastery completion & compute map progress snapshot for (battleMapId, battleDiff)
       let masteryRewardEarned: MapMasteryEarned | undefined;
@@ -2447,6 +2549,9 @@ export default function App() {
         return {
           ...prev,
           currentMapId: nextCurrentMapId,
+          ...(nextCurrentMapId !== prev.currentMapId
+            ? { lastVisitedMapId: prev.currentMapId }
+            : {}),
           characters: nextChars,
           firstBattleCompleted: prev.firstBattleCompleted || !rawReport.fled,
           explorationPoints: prev.explorationPoints + rawReport.explorationGained,
@@ -3081,6 +3186,7 @@ export default function App() {
           onUnlockMap={handleUnlockMap}
           onTravelToMap={handleTravelToMap}
           onToggleFavoriteMap={handleToggleFavoriteMap}
+          onToggleFavoriteItem={handleToggleFavoriteItem}
           onOpenNpc={(npc) => {
             roAudio.playUiOpen();
             closeAllWindows();
@@ -3142,6 +3248,8 @@ export default function App() {
             setScreen('CHAR_SELECT');
           }}
           onUpgradeStat={handleUpgradeStat}
+          onResetStats={handleResetStats}
+          onRenameCharacter={handleRenameCharacter}
           onLearnSkill={handleLearnSkill}
           onResetSkills={handleResetSkills}
           onToggleBattleSkill={handleToggleBattleSkill}
@@ -3203,6 +3311,7 @@ export default function App() {
         onSelectCharacter={handleSelectCharacter}
         onTogglePartyMember={handleTogglePartyMember}
         onCreateCharacter={handleCreateCharacter}
+        onRenameCharacter={handleRenameCharacter}
         onDeleteCharacter={handleDeleteCharacter}
         onOpenPvpPoc={handleOpenPvpPoc}
       />

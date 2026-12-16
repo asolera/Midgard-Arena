@@ -1,6 +1,11 @@
 import { ITEMS_DB, MAPS_DB, MONSTERS_DB, WORLD_MAP_URL, getBaseFirstJob, isTranscendentJob, isTranscendentSecondJob } from './database';
 import { drawRoComposedHero, preloadRoHeroBinaryAssets } from './roFormats/roCharacterRenderer';
-import { drawRoOfficialRing, drawRoParticle2Frame } from './roFormats/roEffectSprites';
+import {
+  drawRoOfficialCastCylinder,
+  drawRoOfficialEffectTex,
+  drawRoOfficialRing,
+  drawRoParticle2Frame,
+} from './roFormats/roEffectSprites';
 import {
   HeroActMotion,
   classifyMonsterArchetype,
@@ -932,6 +937,7 @@ export function drawRpgHeroSprite(
     elementEndow?: RoElement;
     afterimageAlpha?: number;
     baseLevel?: number;
+    hasSight?: boolean;
   }
 ): void {
   const { scale, pose } = params;
@@ -1004,6 +1010,55 @@ export function drawRpgHeroSprite(
     ctx.restore();
   }
 
+  // Helper to draw authentic Classic RO Mage Sight orbiting fireball (back & front depth passes!)
+  const drawSightOrbPass = (pass: 'back' | 'front') => {
+    if (!params.hasSight || pose === 'dead') return;
+    const t = params.animTime;
+    const baseAngle = t * 4.2;
+    const rx = 31 * scale;
+    const ry = 10.5 * scale;
+    const centerY = sy - 35 * scale;
+
+    // 4 trailing fiery embers + main blazing Sight orb
+    for (let k = 4; k >= 0; k--) {
+      const ang = baseAngle - k * 0.28;
+      const sinA = Math.sin(ang);
+      const isFront = sinA >= 0;
+      if ((pass === 'front' && !isFront) || (pass === 'back' && isFront)) continue;
+
+      const ox = sx + Math.cos(ang) * rx;
+      const oy = centerY + sinA * ry - Math.sin(t * 9 + k) * 1.8 * scale;
+      const depthScale = 0.82 + (sinA + 1) * 0.14;
+      const trailFade = k === 0 ? 1 : 0.72 - k * 0.14;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glowR = (k === 0 ? 20 : 12 - k * 1.6) * scale * depthScale;
+      const grad = ctx.createRadialGradient(ox, oy, glowR * 0.1, ox, oy, glowR);
+      grad.addColorStop(0, `rgba(255, 252, 224, ${(0.95 * trailFade).toFixed(3)})`);
+      grad.addColorStop(0.38, `rgba(251, 146, 60, ${(0.78 * trailFade).toFixed(3)})`);
+      grad.addColorStop(0.75, `rgba(239, 68, 68, ${(0.36 * trailFade).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ox, oy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (k === 0) {
+        const fireSz = 30 * scale * depthScale;
+        drawRoOfficialEffectTex(ctx, 'fire.bmp', ox, oy - 3 * scale, fireSz, fireSz, t * 2.2, 0.96, true);
+        const starSz = 22 * scale * depthScale;
+        drawRoOfficialEffectTex(ctx, 'star01.bmp', ox, oy, starSz, starSz, -t * 3.4, 0.85, true, '#fef08a');
+      } else {
+        const emberSz = (16 - k * 2.2) * scale * depthScale;
+        drawRoOfficialEffectTex(ctx, 'fire.bmp', ox, oy, emberSz, emberSz, t * 2 + k, trailFade * 0.78, true);
+      }
+    }
+  };
+
+  drawSightOrbPass('back');
+
   // Ornate roBrowser-style Ground Casting Magic Circle + Luminous Vertical Pillar (Back Layer)
   const castColors = (() => {
     const el = (params.casting?.element ?? 'fire').toLowerCase();
@@ -1054,31 +1109,49 @@ export function drawRpgHeroSprite(
         ? Math.min(1, params.casting.elapsed / params.casting.duration)
         : 0.5;
     const pulse = 0.9 + Math.sin(t * 9) * 0.1;
-    const pillarW = 34 * scale * pulse;
+    const pillarW = 36 * scale * pulse;
     const pillarH = 145 * scale;
     const castRingTint =
       params.casting.element === 'water'
         ? '#38bdf8'
         : params.casting.element === 'fire'
           ? '#f97316'
-          : params.casting.element === 'ghost' || params.casting.element === 'shadow'
-            ? '#a855f7'
-            : '#fde047';
+          : params.casting.element === 'wind'
+            ? '#5eead4'
+            : params.casting.element === 'ghost' || params.casting.element === 'shadow'
+              ? '#a855f7'
+              : params.casting.element === 'poison'
+                ? '#4ade80'
+                : '#fde047';
 
-    // 1. Official RO magic_target.tga rotating ground casting circle
-    drawRoCastingCircle(ctx, sx, sy + 1 * scale, 36 * scale, params.casting.element, t, castPct);
+    // 1. Official RO magic_target.tga + lockon128.tga rotating ground casting circle
+    drawRoCastingCircle(ctx, sx, sy + 1 * scale, 40 * scale, params.casting.element, t, castPct);
 
-    // 2. Subtle translucent vertical back-glow (strictly behind sprite so hero is never bleached!)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const vFade = ctx.createLinearGradient(sx, sy + 4 * scale, sx, sy - pillarH);
-    vFade.addColorStop(0, castColors.mid);
-    vFade.addColorStop(0.55, 'rgba(255, 245, 200, 0.12)');
-    vFade.addColorStop(1, 'rgba(255, 245, 200, 0)');
-    ctx.fillStyle = vFade;
-    ctx.globalAlpha = (0.2 + castPct * 0.12) * pulse;
-    ctx.fillRect(sx - pillarW * 0.5, sy - pillarH, pillarW, pillarH + 4 * scale);
-    ctx.restore();
+    // 2. Official RO EF_BEGINSPELL 3D casting cylinders (BACK semicircle behind hero)
+    const drewCastCylinder = drawRoOfficialCastCylinder(
+      ctx,
+      sx,
+      sy + 1 * scale,
+      scale,
+      params.casting.element,
+      t,
+      castPct,
+      'back'
+    );
+
+    if (!drewCastCylinder) {
+      // Seamless fallback vertical back-glow while official ring_*.tga assets stream
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const vFade = ctx.createLinearGradient(sx, sy + 4 * scale, sx, sy - pillarH);
+      vFade.addColorStop(0, castColors.mid);
+      vFade.addColorStop(0.55, 'rgba(255, 245, 200, 0.14)');
+      vFade.addColorStop(1, 'rgba(255, 245, 200, 0)');
+      ctx.fillStyle = vFade;
+      ctx.globalAlpha = (0.28 + castPct * 0.16) * pulse;
+      ctx.fillRect(sx - pillarW * 0.5, sy - pillarH, pillarW, pillarH + 4 * scale);
+      ctx.restore();
+    }
 
     // 3. Authentic RO rising energy ring behind the caster
     const risePhase = (t * 1.15) % 1;
@@ -1090,7 +1163,7 @@ export function drawRpgHeroSprite(
       (11 - risePhase * 3) * scale,
       t * 2.4,
       castRingTint,
-      Math.sin(risePhase * Math.PI) * 0.55
+      Math.sin(risePhase * Math.PI) * 0.58
     );
   }
 
@@ -1112,6 +1185,7 @@ export function drawRpgHeroSprite(
     combatStance: true,
     animTime: params.animTime,
     poseProgress,
+    castElapsed: params.casting?.elapsed,
     facing: params.facing,
     hitFlash: params.hitFlash,
     sx,
@@ -1241,18 +1315,52 @@ export function drawRpgHeroSprite(
     }
   }
 
-  // Subtle official RO rising casting sparks (keeps character pixel-art crisp!)
+  // Front pass of Classic RO Mage Sight orbiting fireball!
+  drawSightOrbPass('front');
+
+  // Official RO EF_BEGINSPELL front cylinder wrap + spiraling rising casting sparks!
   if (params.casting && params.casting.duration > 0 && pose !== 'dead') {
     const t = params.animTime;
     const pct = Math.min(1, params.casting.elapsed / params.casting.duration);
+    const sparkTint =
+      params.casting.element === 'water'
+        ? '#38bdf8'
+        : params.casting.element === 'fire'
+          ? '#fb923c'
+          : params.casting.element === 'wind'
+            ? '#5eead4'
+            : params.casting.element === 'ghost' || params.casting.element === 'shadow'
+              ? '#c084fc'
+              : params.casting.element === 'poison'
+                ? '#4ade80'
+                : '#fde047';
 
-    for (let i = 0; i < 4; i++) {
-      const phase = (t * 1.55 + i * 0.25) % 1;
-      const angle = i * 1.57 + t * 2.2;
-      const wx = sx + Math.cos(angle) * 20 * scale;
-      const wy = sy - 6 * scale - phase * 76 * scale;
-      const wAlpha = Math.sin(phase * Math.PI) * 0.62;
-      drawRoParticle2Frame(ctx, wx, wy, (5 + (1 - phase) * 3) * scale, t * 3 + i, i * 3, wAlpha, 1, 2);
+    // Front semicircle of official RO ring_*.tga & alpha_down.tga 3D casting cylinders
+    drawRoOfficialCastCylinder(
+      ctx,
+      sx,
+      sy + 1 * scale,
+      scale,
+      params.casting.element,
+      t,
+      pct,
+      'front'
+    );
+
+    // Spiraling official RO particle2.spr + star01.bmp rising casting motes
+    for (let i = 0; i < 6; i++) {
+      const phase = (t * 1.45 + i * (1 / 6)) % 1;
+      const angle = i * ((Math.PI * 2) / 6) + t * 2.4;
+      const orbitR = (22 + (i % 2) * 7 - phase * 5) * scale;
+      const wx = sx + Math.cos(angle) * orbitR;
+      const wy = sy - 4 * scale - phase * 82 * scale + Math.sin(angle) * 6 * scale;
+      const wAlpha = Math.sin(phase * Math.PI) * 0.78;
+      if (i % 2 === 0) {
+        drawRoParticle2Frame(ctx, wx, wy, (5.5 + (1 - phase) * 3.5) * scale, t * 3 + i, i * 3, wAlpha, 1, 2);
+      } else {
+        const starSz = (11 + (1 - phase) * 6) * scale;
+        drawRoOfficialEffectTex(ctx, 'star01.bmp', wx, wy, starSz, starSz, t * 2.5 + i, wAlpha * 0.85, true, sparkTint);
+      }
     }
 
     // Cast Skill Callout + Crisp Classic RO Green Cast Bar above head
@@ -1378,19 +1486,80 @@ export function drawRpgMonsterSprite(
 
   ctx.save();
 
-  // Soft two-tier ground shadow (reacts to slime bounce & flyer altitude!)
-  const isMassiveMob =
-    params.mobId === 1040 ||
-    params.mobId === 1278 ||
-    params.mobId === 1366 ||
-    params.mobId === 1065 ||
-    params.mobId === 1086 ||
-    params.mobId === 1190 ||
-    Boolean(params.isMvp);
+  const fps = params.mobId === 1063 ? 11 : params.mobId === 1008 ? 6 : 6.5;
+  const isMvpMob = Boolean(
+    params.isMvp ||
+      mobDef?.behavior.includes('MVP Boss') ||
+      mobDef?.behavior.includes('MVP')
+  );
+  const isMiniBossMob = Boolean(
+    params.isEliteOrMvp || mobDef?.behavior.includes('Mini-Boss')
+  );
+
+  // Authentic RO proportional scaling relative to player characters (~92px tall at roScale 1.34).
+  // Monster sprite sheets are stored at native Gravity RO pixel resolution, so scaling near
+  // ~1.14x–1.28x with size-aware caps keeps Small/Medium/Large/MVP monsters true to RO proportions.
+  const MONSTER_TARGET_HEIGHT_OVERRIDES: Record<number, number> = {
+    1052: 132, // Rocker (tall antennae/violin — body matches hero height)
+    1058: 132, // Metaller
+    1088: 144, // Vocal (Mini-Boss Rocker)
+    1026: 118, // Munak (humanoid + tall hat)
+    1188: 110, // Bongun (humanoid + tall hat)
+    1016: 104, // Archer Skeleton (humanoid)
+    1086: 94,  // Golden Thief Bug (wide low-slung MVP beetle)
+    1040: 142, // Golem
+    1278: 152, // Stalactic Golem
+    1366: 144, // Lava Golem
+    1065: 156, // Strouf
+    1190: 146, // Orc Lord (MVP)
+    1087: 154, // Orc Hero (MVP)
+    1059: 86,  // Mistress (Small MVP Bee Queen)
+    1090: 102, // Mastering (giant Poring Mini-Boss)
+  };
+
+  let baseScale = 1.15;
+  if (sheet && sheet.img.complete && sheet.img.naturalWidth > 0 && sheet.cellH > 0) {
+    const overrideH = MONSTER_TARGET_HEIGHT_OVERRIDES[params.mobId];
+    if (overrideH !== undefined) {
+      baseScale = overrideH / sheet.cellH;
+    } else if (params.mobId === 1031) {
+      // Poporing: classic slime proportion
+      baseScale = 1.12;
+    } else if (params.mobId === 1002 || params.mobId === 1113 || params.mobId === 1242) {
+      // Poring, Drops, Marin: classic iconic slime proportion (~46px)
+      baseScale = 1.18;
+    } else {
+      const mobSize = mobDef?.size ?? 'Medium';
+      const isBossScale = isMvpMob || isMiniBossMob;
+      if (mobSize === 'Small') {
+        const natScale = isBossScale ? 1.22 : 1.14;
+        const maxH = isBossScale ? 94 : 82;
+        const targetH = Math.max(28, Math.min(maxH, sheet.cellH * natScale));
+        baseScale = targetH / sheet.cellH;
+      } else if (mobSize === 'Large') {
+        const natScale = isMvpMob ? 1.3 : isMiniBossMob ? 1.26 : 1.24;
+        const maxH = isMvpMob ? 162 : isMiniBossMob ? 152 : 146;
+        const minH = 74; // Keep wide low-slung Large beasts (Savage, Argiope, Argos) substantial
+        const targetH = Math.max(minH, Math.min(maxH, sheet.cellH * natScale));
+        baseScale = targetH / sheet.cellH;
+      } else {
+        // Medium monsters (humanoids, wolves, orcs, undead, medium insects/plants)
+        const natScale = isMvpMob ? 1.26 : isMiniBossMob ? 1.22 : 1.18;
+        const maxH = isMvpMob ? 142 : isMiniBossMob ? 132 : 124;
+        const targetH = Math.max(42, Math.min(maxH, sheet.cellH * natScale));
+        baseScale = targetH / sheet.cellH;
+      }
+    }
+  }
+  const drawScale = baseScale * scale;
+  const estDrawW = sheet && sheet.cellW > 0 ? sheet.cellW * drawScale : 44 * scale;
+  const estDrawH = sheet && sheet.cellH > 0 ? sheet.cellH * drawScale : 54 * scale;
+
+  // Soft two-tier ground shadow (reacts to sprite width, slime bounce & flyer altitude!)
   const shadowAlpha = params.alive ? 0.42 : Math.max(0, 0.42 * (1 - deathElapsed / 0.52));
   if (shadowAlpha > 0.01) {
-    const shRx = (isMassiveMob ? 25 : 15.5) * scale * mobAct.shadowScale;
-    const shRy = (isMassiveMob ? 9.5 : 6.2) * scale * mobAct.shadowScale;
+    const shRx = Math.max(14 * scale, Math.min(44 * scale, estDrawW * 0.36)) * mobAct.shadowScale;
+    const shRy = Math.max(5.5 * scale, Math.min(14 * scale, shRx * 0.36));
     const shGrad = ctx.createRadialGradient(sx, sy + 2 * scale, shRx * 0.15, sx, sy + 2 * scale, shRx);
     shGrad.addColorStop(0, `rgba(10, 14, 12, ${shadowAlpha.toFixed(3)})`);
     shGrad.addColorStop(0.65, `rgba(10, 14, 12, ${(shadowAlpha * 0.45).toFixed(3)})`);
@@ -1405,88 +1574,6 @@ export function drawRpgMonsterSprite(
   if (params.alive && (params.isMvp || params.isEliteOrMvp)) {
     drawRoMvpAura(ctx, sx, sy + 1 * scale, params.animTime, Boolean(params.isMvp), scale);
   }
-
-  const fps = params.mobId === 1063 ? 11 : params.mobId === 1008 ? 6 : 6.5;
-  let baseScale = 1.12;
-  if (sheet && sheet.img.complete && sheet.img.naturalWidth > 0) {
-    if (params.mobId === 1040) {
-      // Golem (Large stone colossus — towers over heroes!)
-      baseScale = 116 / sheet.cellH;
-    } else if (params.mobId === 1278) {
-      // Stalactic Golem (Massive cave colossus)
-      baseScale = 128 / sheet.cellH;
-    } else if (params.mobId === 1366) {
-      // Lava Golem (Massive magma colossus)
-      baseScale = 122 / sheet.cellH;
-    } else if (params.mobId === 1190) {
-      // Orc Lord (Large MVP)
-      baseScale = 118 / sheet.cellH;
-    } else if (params.mobId === 1065) {
-      // Strouf (Large tall sea-lord of Byalan F5)
-      baseScale = 104 / sheet.cellH;
-    } else if (params.mobId === 1264) {
-      // Merman (Tall Byalan warrior)
-      baseScale = 90 / sheet.cellH;
-    } else if (params.mobId === 1308) {
-      // Panzer Goblin (Tall armored goblin)
-      baseScale = 92 / sheet.cellH;
-    } else if (params.mobId === 1280) {
-      // Goblin Steamrider (Large jetpack goblin)
-      baseScale = 86 / sheet.cellH;
-    } else if (params.mobId === 1059) {
-      // Mistress (MVP Bee Queen)
-      baseScale = 78 / sheet.cellH;
-    } else if (params.mobId === 1215) {
-      // Stem Worm (Tall Mjolnir worm)
-      baseScale = 82 / sheet.cellH;
-    } else if (params.mobId === 1213) {
-      // High Orc (Large fierce orc)
-      baseScale = 98 / sheet.cellH;
-    } else if (params.mobId === 1189) {
-      // Orc Archer (Tall humanoid orc archer)
-      baseScale = 94 / sheet.cellH;
-    } else if (params.mobId === 1023) {
-      // Orc Warrior (Medium humanoid orc)
-      baseScale = 84 / sheet.cellH;
-    } else if (params.mobId === 1273) {
-      // Orc Lady (Medium humanoid orc)
-      baseScale = 82 / sheet.cellH;
-    } else if (params.mobId === 1152 || params.mobId === 1153) {
-      // Orc Skeleton & Orc Zombie (Medium humanoid undead)
-      baseScale = 78 / sheet.cellH;
-    } else if (params.mobId === 1052) {
-      // Rocker: slightly larger/taller than player character (~104px vs ~86px hero)
-      baseScale = 104 / sheet.cellH;
-    } else if (params.mobId === 1088) {
-      // Vocal (Rocker Mini-Boss): slightly larger than Rocker
-      baseScale = 114 / sheet.cellH;
-    } else if (params.mobId === 1031) {
-      // Poporing: slightly smaller than default slime scale
-      baseScale = 0.88;
-    } else if (params.mobId === 1118) {
-      // Flora (Large carnivorous plant)
-      baseScale = 86 / sheet.cellH;
-    } else if (params.mobId === 1155) {
-      // Petite (Medium flying dragon)
-      baseScale = 78 / sheet.cellH;
-    } else if (params.mobId === 1139) {
-      // Mantis (Medium praying mantis)
-      baseScale = 74 / sheet.cellH;
-    } else if (params.mobId === 1100) {
-      // Argos (Large spider)
-      baseScale = 64 / sheet.cellH;
-    } else if (params.mobId === 1086) {
-      // Golden Thief Bug (Large MVP Boss!)
-      baseScale = 86 / sheet.cellH;
-    } else if (params.mobId === 1014 || params.mobId === 1077) {
-      // Spore & Poison Spore (Medium mushrooms)
-      baseScale = 56 / sheet.cellH;
-    } else {
-      const maxTargetH = 52;
-      baseScale = sheet.cellH > maxTargetH ? maxTargetH / sheet.cellH : 1.12;
-    }
-  }
-  const drawScale = baseScale * scale;
   const flip = params.facing === 1 ? -1 : 1;
 
   // 1. Main Monster Body with archetype-aware ACT kinematics & smooth death dissolve
@@ -1613,7 +1700,13 @@ export function drawRpgMonsterSprite(
     if (params.poisoned) {
       ctx.fillStyle = 'rgba(192, 132, 252, 0.85)';
       ctx.beginPath();
-      ctx.arc(sx + Math.sin(params.animTime * 5) * 14 * scale, sy - 42 * scale, 3 * scale, 0, Math.PI * 2);
+      ctx.arc(
+        sx + Math.sin(params.animTime * 5) * 14 * scale,
+        sy - Math.max(36 * scale, estDrawH * 0.72),
+        3 * scale,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
     }
     if (params.stunned) {
@@ -1621,7 +1714,13 @@ export function drawRpgMonsterSprite(
         const a = params.animTime * 6 + (i * Math.PI * 2) / 3;
         ctx.fillStyle = '#fde047';
         ctx.beginPath();
-        ctx.arc(sx + Math.cos(a) * 14 * scale, sy - 56 * scale + Math.sin(a) * 4 * scale, 3 * scale, 0, Math.PI * 2);
+        ctx.arc(
+          sx + Math.cos(a) * 14 * scale,
+          sy - Math.max(48 * scale, estDrawH * 0.96) + Math.sin(a) * 4 * scale,
+          3 * scale,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
       }
     }

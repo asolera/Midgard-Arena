@@ -69,7 +69,11 @@ import {
   preloadRpgAssets,
 } from './rpgSprites';
 import { getRoHeroAttackHitFraction, preloadRoHeroBinaryAssets } from './roFormats/roCharacterRenderer';
-import { preloadRoOfficialEffectTextures, preloadRoParticleEffects } from './roFormats/roEffectSprites';
+import {
+  drawRoOfficialLockOn,
+  preloadRoOfficialEffectTextures,
+  preloadRoParticleEffects,
+} from './roFormats/roEffectSprites';
 import {
   flushRoBinaryStrEffects,
   preloadCommonRoStrEffects,
@@ -226,6 +230,7 @@ interface RoDamageNumber {
   y: number;
   vx: number;
   vy: number;
+  offsetX?: number;
   offsetY: number;
   elapsed: number;
   duration: number;
@@ -535,7 +540,7 @@ export class PveAutoBattleEngine {
     delay: number;
     isCrit: boolean;
     visualDmg: number;
-    sfx?: 'crit' | 'sword' | 'slash' | 'arrow' | 'hitTaken';
+    sfx?: 'crit' | 'sword' | 'slash' | 'arrow' | 'hitTaken' | 'double1' | 'double2';
   }[] = [];
 
   constructor(
@@ -1220,6 +1225,10 @@ export class PveAutoBattleEngine {
           roAudio.playSwordSlash();
         } else if (pf.sfx === 'slash') {
           roAudio.playSlash(false);
+        } else if (pf.sfx === 'double1') {
+          roAudio.playDoubleAttackHit(1);
+        } else if (pf.sfx === 'double2') {
+          roAudio.playDoubleAttackHit(2);
         } else if (pf.sfx === 'arrow') {
           roAudio.playArrow();
         } else if (pf.sfx === 'hitTaken') {
@@ -1270,7 +1279,7 @@ export class PveAutoBattleEngine {
         if (f.targetUid) {
           const m = this.monsters.find((mob) => mob.uid === f.targetUid);
           if (m) {
-            f.x = m.x + (f.style === 'callout' ? 0 : (Math.random() - 0.5) * 0.12);
+            f.x = m.x + (f.offsetX !== undefined ? f.offsetX : f.style === 'callout' ? 0 : (Math.random() - 0.5) * 0.12);
             f.y = m.y;
           }
         }
@@ -2476,7 +2485,7 @@ export class PveAutoBattleEngine {
         bonusHit: 10,
         matkBonusPct: 6,
       });
-      roAudio.playBuff();
+      roAudio.playSight();
       this.vfx.push({ type: 'buffAura', variant: 'focus', x: h.x, y: h.y, color: '#fb923c', elapsed: 0, duration: 0.68 });
       return;
     }
@@ -3448,14 +3457,14 @@ export class PveAutoBattleEngine {
 
     // Physical Offensive Skills
     if (skillId === 'sm_bash') {
-      roAudio.playSlash(true);
+      roAudio.playBash();
       const hasFatal = (h.char.skills.sm_fatalblow ?? 0) > 0;
       const mult = (100 + lv * 30 + (hasFatal ? 10 : 0)) / 100;
       const el: RoElement = h.buffs.fireEndowTimer > 0 ? 'fire' : 'neutral';
       const res = calculatePlayerPhysicalDamage(h.derived, target.def, mult, el, lv * 5, 0, target.provokeDefCut, false);
       this.vfx.push({
         type: 'bashSlash',
-        strName: 'bowling',
+        strName: 'bash',
         x: target.x,
         y: target.y,
         targetUid: target.uid,
@@ -3788,13 +3797,13 @@ export class PveAutoBattleEngine {
       roAudio.playCrit();
       const mult = (120 + lv * 20) / 100;
       const res = this.calcHeroPhys(h, target, mult, atkEl, 999, 0, true, true, true);
-      this.vfx.push({ type: 'bashSlash', strName: 'bowling', x: target.x, y: target.y, targetUid: target.uid, color: '#ffffff', elapsed: 0, duration: 0.36, seed: -h.facing });
+      this.vfx.push({ type: 'bashSlash', strName: 'bash', x: target.x, y: target.y, targetUid: target.uid, color: '#ffffff', elapsed: 0, duration: 0.36, seed: -h.facing });
       this.applyDamageToMonster(h, target, res.damage, 'crit', 0);
       return;
     }
 
     if (skillId === 'kn_bowlingbash') {
-      roAudio.playMagnumBreak();
+      roAudio.playBowlingBash();
       this.shakeIntensity = Math.max(this.shakeIntensity, 6.5);
       this.vfx.push({ type: 'bashSlash', strName: 'bowling', x: target.x, y: target.y, targetUid: target.uid, color: '#fbbf24', radius: 3.5, elapsed: 0, duration: 0.62, seed: Math.random() * 6 });
       const mult = (100 + lv * 40) / 100;
@@ -5614,8 +5623,44 @@ export class PveAutoBattleEngine {
       this.applyDamageToMonster(h, target, per, 'skill', basicHitDelay + 0.08);
       this.applyDamageToMonster(h, target, per, 'skill', basicHitDelay + 0.16);
     } else if (isDouble) {
-      this.applyDamageToMonster(h, target, res.damage, 'skill', basicHitDelay, hitSfx);
-      this.applyDamageToMonster(h, target, res.damage, 'skill', basicHitDelay + 0.09);
+      // Classic RO Thief Double Attack: two distinct staggered yellow hits with separate slash VFX, hit flashes & dagger SFX!
+      const hit1Delay = basicHitDelay;
+      const hit2Delay = basicHitDelay + 0.14;
+      this.vfx.push({
+        type: 'bashSlash',
+        strName: 'double',
+        x: target.x,
+        y: target.y,
+        targetUid: target.uid,
+        color: '#fde047',
+        elapsed: 0,
+        duration: 0.24,
+        delay: hit1Delay,
+        seed: h.facing,
+      });
+      this.vfx.push({
+        type: 'bashSlash',
+        strName: 'double',
+        x: target.x,
+        y: target.y,
+        targetUid: target.uid,
+        color: '#fef08a',
+        elapsed: 0,
+        duration: 0.24,
+        delay: hit2Delay,
+        seed: -h.facing,
+      });
+      this.applyDamageToMonster(h, target, res.damage, 'skill', hit1Delay, 'double1', {
+        offsetX: -0.36,
+        offsetY: 14,
+        vx: -0.45,
+      });
+      this.applyDamageToMonster(h, target, res.damage, 'skill', hit2Delay, 'double2', {
+        offsetX: 0.38,
+        offsetY: -22,
+        vx: 0.45,
+        allowDeadVisual: true,
+      });
     } else {
       this.applyDamageToMonster(h, target, res.damage, res.isCrit ? 'crit' : 'normal', basicHitDelay, hitSfx);
     }
@@ -5700,9 +5745,11 @@ export class PveAutoBattleEngine {
     dmg: number,
     style: 'normal' | 'skill' | 'crit' | 'poison',
     delay: number,
-    sfx?: 'crit' | 'sword' | 'slash'
+    sfx?: 'crit' | 'sword' | 'slash' | 'double1' | 'double2',
+    visualOpts?: { offsetX?: number; offsetY?: number; vx?: number; allowDeadVisual?: boolean }
   ): void {
-    if (!mob.alive) return;
+    const isOverkillVisualOnly = !mob.alive;
+    if (isOverkillVisualOnly && !visualOpts?.allowDeadVisual) return;
 
     // Apply offensive Card multipliers (Race × Element × Size × Crit Damage) + Priest Lex Aeterna 2x!
     let finalDmg = dmg;
@@ -5724,17 +5771,19 @@ export class PveAutoBattleEngine {
           )
         );
       }
-      if (mob.lexAeterna) {
+      if (!isOverkillVisualOnly && mob.lexAeterna) {
         mob.lexAeterna = false;
         finalDmg = Math.round(finalDmg * 2);
         this.spawnText('Lex Aeterna 2×!', mob.x, mob.y, 'callout', delay);
       }
     }
 
-    const actual = Math.min(mob.hp, Math.max(1, finalDmg));
-    mob.hp -= actual;
+    const actual = isOverkillVisualOnly ? 0 : Math.min(mob.hp, Math.max(1, finalDmg));
+    if (!isOverkillVisualOnly) {
+      mob.hp -= actual;
+    }
     if (delay > 0.02) {
-      mob.pendingVisualDmg += actual;
+      if (actual > 0) mob.pendingVisualDmg += actual;
       this.pendingHitFlashes.push({
         mobUid: mob.uid,
         delay,
@@ -5746,10 +5795,14 @@ export class PveAutoBattleEngine {
       if (sfx === 'crit') roAudio.playCrit();
       else if (sfx === 'sword') roAudio.playSwordSlash();
       else if (sfx === 'slash') roAudio.playSlash(false);
+      else if (sfx === 'double1') roAudio.playDoubleAttackHit(1);
+      else if (sfx === 'double2') roAudio.playDoubleAttackHit(2);
       mob.hitFlash = 0.16;
-      mob.pose = 'hurt';
-      mob.poseTimer = 0.22;
-      mob.poseDuration = 0.22;
+      if (!isOverkillVisualOnly) {
+        mob.pose = 'hurt';
+        mob.poseTimer = 0.22;
+        mob.poseDuration = 0.22;
+      }
       if (this.dustPuffs.length < 56) {
         this.dustPuffs.push({
           x: mob.x + (Math.random() - 0.5) * 0.2,
@@ -5821,7 +5874,7 @@ export class PveAutoBattleEngine {
       this.shakeIntensity = Math.max(this.shakeIntensity, 4);
     }
 
-    this.spawnText(`${finalDmg}`, mob.x, mob.y, style, delay, mob.uid);
+    this.spawnText(`${finalDmg}`, mob.x, mob.y, style, delay, mob.uid, visualOpts);
 
     // Classic RO expanding white impact aura ring + glowing light orbs!
     if (style !== 'poison') {
@@ -6258,15 +6311,29 @@ export class PveAutoBattleEngine {
     y: number,
     style: RoDamageNumber['style'],
     delay = 0,
-    targetUid?: string
+    targetUid?: string,
+    opts?: { offsetX?: number; offsetY?: number; vx?: number }
   ): void {
     const baseOffsetY =
-      style === 'callout' ? -136 : style === 'loot' ? -124 : -98 - delay * 160;
+      (style === 'callout' ? -136 : style === 'loot' ? -124 : -98 - delay * 120) +
+      (opts?.offsetY ?? 0);
+    const offsetX =
+      opts?.offsetX !== undefined
+        ? opts.offsetX
+        : style === 'callout'
+          ? 0
+          : (Math.random() - 0.5) * 0.45;
     this.dmgNumbers.push({
       text,
-      x: x + (style === 'callout' ? 0 : (Math.random() - 0.5) * 0.45),
+      x: x + offsetX,
       y,
-      vx: style === 'callout' || style === 'loot' ? 0 : (Math.random() - 0.5) * 1.15,
+      offsetX: opts?.offsetX,
+      vx:
+        opts?.vx !== undefined
+          ? opts.vx
+          : style === 'callout' || style === 'loot'
+            ? 0
+            : (Math.random() - 0.5) * 1.15,
       vy:
         style === 'callout' || style === 'loot'
           ? -24
@@ -6449,7 +6516,7 @@ export class PveAutoBattleEngine {
     });
 
     const lead = memberReports[0];
-    const mapProgressGained = victory ? totalKilled * 10 : 0;
+    const mapProgressGained = victory ? totalKilled : 0;
     const explorationGained =
       victory && totalKilled > 0 ? Math.max(1, Math.round(rawScaledExploration)) : 0;
     return {
@@ -6594,6 +6661,7 @@ export class PveAutoBattleEngine {
         const mp = this.cellToScreen(mob.x, mob.y);
         const pulse = 0.22 + Math.sin(this.visualTime * 7 + 1) * 0.08;
         drawRoIsometricCellHighlight(ctx, mp.x, mp.y, mp.scale, 'rgba(248, 113, 113, 0.85)', pulse);
+        drawRoOfficialLockOn(ctx, mp.x, mp.y + 1 * mp.scale, 34 * mp.scale, '#f87171', this.visualTime, 0.72);
       }
     }
 
@@ -6691,6 +6759,7 @@ export class PveAutoBattleEngine {
             elementEndow: activeEndow,
             afterimageAlpha: highSpeedAfterimage,
             baseLevel: hero.char.baseLevel,
+            hasSight: hero.activeEffects.some((e) => e.id === 'mg_sight' && e.remaining > 0),
             buffGlow:
               hero.buffs.fireEndowTimer > 0
                 ? 'rgba(249, 115, 22, 0.8)'
@@ -6857,7 +6926,7 @@ export class PveAutoBattleEngine {
           activeSpellFlash = { color: '#fb923c', alpha: (1 - t / 0.32) * 0.16 };
         }
       } else if (v.type === 'bashSlash') {
-        drawRoBashSlashStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 1, v.color, v.strName ?? 'bowling');
+        drawRoBashSlashStr(ctx, pos.x, pos.y, t, pos.scale, v.seed ?? 1, v.color, v.strName ?? 'bash');
       } else if (v.type === 'provoke') {
         const queued = queueRoBinaryStrEffect({
           strName: 'provoke',

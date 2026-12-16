@@ -93,7 +93,10 @@ import {
   getItemCategoryNameClass,
   getItemCategoryStaticSurfaceClass,
 } from './itemCategoryStyles';
+import { ItemDetailModal } from './ItemDetailModal';
+import { ItemSearchModal } from './ItemSearchModal';
 import { MapSearchModal } from './MapSearchModal';
+import { MonsterDetailModal } from './MonsterDetailModal';
 import { MonsterSpritePreview } from './MonsterSpritePreview';
 import { ActiveRpgWindow } from './RpgWindows';
 import { TutorialTargetId } from './WorldMapTutorial';
@@ -120,6 +123,7 @@ interface WorldMapHubProps {
   onUnlockMap: (mapId: string, cost: number) => void;
   onTravelToMap: (mapId: string) => void;
   onToggleFavoriteMap: (mapId: string) => void;
+  onToggleFavoriteItem: (itemId: number) => void;
   onOpenNpc: (npcId: PronteraNpcId) => void;
   onToggleSit: (charId: string) => void;
   onStandAllParty: () => void;
@@ -184,6 +188,7 @@ export function WorldMapHub({
   onUnlockMap,
   onTravelToMap,
   onToggleFavoriteMap,
+  onToggleFavoriteItem,
   onOpenNpc,
   onToggleSit,
   onStandAllParty,
@@ -211,6 +216,12 @@ export function WorldMapHub({
   const [audioSnap, setAudioSnap] = useState(() => roAudio.getSettings());
   const [showMapSearch, setShowMapSearch] = useState(false);
   const [mapSearchInitialId, setMapSearchInitialId] = useState<string | null>(null);
+  const [showItemSearch, setShowItemSearch] = useState(false);
+  const [inspectedItemModal, setInspectedItemModal] = useState<{
+    itemId: number;
+    dropRatePct?: number;
+    extraNote?: string;
+  } | null>(null);
   const [showFavoritesPopover, setShowFavoritesPopover] = useState(false);
   const [mobileTab, setMobileTab] = useState<'map' | 'info' | 'shop'>('map');
   const [showMonsters, setShowMonsters] = useState(true);
@@ -529,7 +540,6 @@ export function WorldMapHub({
       : 0;
   const isInventoryFull = weightPct >= 95 || weightInfo.remainingWeight === 0;
 
-  const inspectedMob = inspectMobId ? MONSTERS_DB[inspectMobId] : null;
   const inspectedEntry = inspectMobId
     ? (account.bestiary[inspectMobId] ?? {
         mobId: inspectMobId,
@@ -538,10 +548,6 @@ export function WorldMapHub({
         discoveredDrops: [],
       })
     : null;
-  const inspectedSpawnWeight = inspectMobId
-    ? activeSpawnWeights.find((s) => s.mobId === inspectMobId)?.weight ?? 0
-    : 0;
-  const inspectedSpawnLabel = formatSpawnPct(inspectedSpawnWeight, totalSpawnWeight);
 
   return (
     <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0e0c0a] text-[#f5efe6]">
@@ -876,13 +882,14 @@ export function WorldMapHub({
             </button>
           )}
 
-          {/* Quick Map Search (Lupa) & Quick Favorites Popover — accessible from any mobile tab or desktop */}
+          {/* Quick Map Search (Lupa), Item Search (Lupa) & Quick Favorites Popover — accessible from any mobile tab or desktop */}
           <div className="relative flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 roAudio.playUiOpen();
                 setShowFavoritesPopover(false);
+                setShowItemSearch(false);
                 setMapSearchInitialId(null);
                 setShowMapSearch(true);
               }}
@@ -892,6 +899,22 @@ export function WorldMapHub({
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Mapas</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                roAudio.playUiOpen();
+                setShowFavoritesPopover(false);
+                setShowMapSearch(false);
+                setShowItemSearch(true);
+              }}
+              aria-label="Pesquisar itens, equipamentos e cartas"
+              title="Pesquisar itens, equipamentos, cartas e favoritos"
+              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-sky-400/60 bg-[#14202b] px-2 text-[11px] font-extrabold text-sky-200 transition hover:border-sky-300 hover:bg-[#1b2c3b] cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">Itens</span>
             </button>
 
             {(() => {
@@ -1857,11 +1880,25 @@ export function WorldMapHub({
                     setShowMapSearch(true);
                   }}
                   aria-label="Pesquisar mapas, monstros ou itens"
-                  title="Pesquisar mapas, monstros ou itens"
+                  title="Pesquisar mapas"
                   className="flex h-7 items-center justify-center gap-1 rounded border border-[#f5d999]/75 bg-[#312415] px-2 text-[10px] font-extrabold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#42301b] cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Buscar</span>
+                  <span className="hidden sm:inline">Mapas</span>
+                </button>
+                <button
+                  type="button"
+                  data-map-control="true"
+                  onClick={() => {
+                    roAudio.playUiOpen();
+                    setShowItemSearch(true);
+                  }}
+                  aria-label="Pesquisar itens, equipamentos e cartas"
+                  title="Pesquisar itens"
+                  className="flex h-7 items-center justify-center gap-1 rounded border border-sky-400/65 bg-[#152431] px-2 text-[10px] font-extrabold text-sky-200 transition hover:border-sky-300 hover:bg-[#1e3345] cursor-pointer"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Itens</span>
                 </button>
                 <button
                   type="button"
@@ -2208,29 +2245,6 @@ export function WorldMapHub({
                   )}
                 </button>
               )}
-
-              {isDungeon && currentMap.parentMapId && (() => {
-                const parentMapDef = MAPS_DB[currentMap.parentMapId];
-                return (
-                  <button
-                    disabled={isTraveling}
-                    onClick={() => onTravelToMap(currentMap.parentMapId!)}
-                    aria-label={`Sair para ${parentMapDef?.name ?? currentMap.parentMapId}`}
-                    title={`Sair para ${parentMapDef?.name ?? currentMap.parentMapId} (${currentMap.parentMapId})`}
-                    className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-purple-400/75 bg-purple-950/85 px-3 py-2 text-purple-100 transition hover:bg-purple-900/85 disabled:opacity-50 cursor-pointer sm:px-4 sm:py-3"
-                  >
-                    <DoorOpen className="h-5 w-5 shrink-0 text-purple-300 sm:h-4 sm:w-4" />
-                    <span className="hidden flex-wrap items-baseline justify-center gap-1 sm:flex">
-                      <span className="text-xs font-extrabold uppercase tracking-wider">
-                        Sair para {parentMapDef?.name ?? currentMap.parentMapId}
-                      </span>
-                      <span className="font-mono-num text-[9.5px] font-normal text-purple-300/75">
-                        ({currentMap.parentMapId})
-                      </span>
-                    </span>
-                  </button>
-                );
-              })()}
 
               {jobChangeReadyChar && (
                 <button
@@ -2632,7 +2646,7 @@ export function WorldMapHub({
                       <span className="font-semibold text-[#cbb89a]">
                         {isActiveInferno
                           ? `Desafio (${MAP_DIFFICULTY_META[activeDifficulty].label})`
-                          : `Progresso (${MAP_DIFFICULTY_META[activeDifficulty].label})`}
+                          : `Monstros Derrotados (${MAP_DIFFICULTY_META[activeDifficulty].label})`}
                       </span>
                       <span
                         className={`font-mono-num font-bold ${
@@ -2648,8 +2662,8 @@ export function WorldMapHub({
                             ? 'Concluído ✓ (1/1)'
                             : '0 / 1 Vitória (Única)'
                           : isActiveDiffCompleted
-                            ? `Concluído ★ (${activeDiffGoal}/${activeDiffGoal})`
-                            : `${activeDiffProgress} / ${activeDiffGoal} (${activeDiffPct}%)`}
+                            ? `Concluído ★ (${activeDiffGoal}/${activeDiffGoal} monstros)`
+                            : `${activeDiffProgress} / ${activeDiffGoal} monstros (${activeDiffPct}%)`}
                       </span>
                     </div>
                     <div className="mt-1 h-2 w-full overflow-hidden rounded bg-[#251d16]">
@@ -3387,219 +3401,62 @@ export function WorldMapHub({
         </div>
       </footer>
 
-      {/* ==================== MONSTER INFO MODAL (WITH MAP SPAWN PROBABILITY!) ==================== */}
-      {inspectedMob && inspectedEntry && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
-          onClick={() => setInspectMobId(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-lg border-2 border-[#c8a15a]/80 bg-[#1a1511] shadow-2xl sm:max-h-[86vh]"
-          >
-            {/* Header */}
-            <div
-              className={`flex items-center justify-between border-b px-5 py-3 ${
-                isEliteOrMvpMonster(inspectedMob)
-                  ? 'border-red-500/55 bg-gradient-to-r from-[#341114] to-[#1d0c0e]'
-                  : 'border-[#c8a15a]/40 bg-gradient-to-r from-[#2e2318] to-[#1f1710]'
-              }`}
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3
-                    className={`font-display text-lg font-extrabold ${
-                      isEliteOrMvpMonster(inspectedMob)
-                        ? 'text-[#ff2d2d] drop-shadow-[0_0_8px_rgba(255,36,36,0.6)]'
-                        : 'text-[#fff4de]'
-                    }`}
-                  >
-                    {inspectedMob.name}
-                  </h3>
-                  {isEliteOrMvpMonster(inspectedMob) && (
-                    <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow">
-                      {inspectedMob.behavior.includes('MVP') ? 'MVP' : 'ELITE / MINI-BOSS'}
-                    </span>
-                  )}
-                </div>
-                <div className="font-mono-num text-[11px] text-[#bfa986]">
-                  ID {inspectedMob.id} • {inspectedMob.element.toUpperCase()} {inspectedMob.elementLevel} •{' '}
-                  {inspectedMob.race} • {inspectedMob.size}
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  roAudio.playUiClose();
-                  setInspectMobId(null);
-                }}
-                className="rounded border border-[#c8a15a]/40 bg-[#251c14] p-1 text-[#e2cfa9] hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* ==================== MONSTER INFO MODAL (CLICKABLE DROPS & MAPS!) ==================== */}
+      <MonsterDetailModal
+        mobId={inspectMobId}
+        selectedChar={selectedChar}
+        expRate={expRate}
+        dropRate={dropRate}
+        bestiaryEntry={inspectedEntry}
+        onSelectItem={(itemId, effRate, extraNote) => {
+          setInspectMobId(null);
+          setInspectedItemModal({
+            itemId,
+            dropRatePct: effRate,
+            extraNote,
+          });
+        }}
+        onSelectMap={(mapId) => {
+          setInspectMobId(null);
+          setInspectedItemModal(null);
+          setMapSearchInitialId(mapId);
+          setShowMapSearch(true);
+        }}
+        onClose={() => setInspectMobId(null)}
+      />
 
-            <div className="space-y-4 p-5">
-              {/* Top: Sprite + Core Stats + Map Spawn Probability */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                <div className="flex flex-col items-center justify-center rounded border border-[#c8a15a]/30 bg-[#130f0c] p-3 sm:col-span-4">
-                  <MonsterSpritePreview mobId={inspectedMob.id} size={82} animated />
-                  <div className="mt-2 w-full rounded bg-emerald-600 py-0.5 text-center font-mono-num text-xs font-extrabold text-white">
-                    HP {inspectedMob.hp}
-                  </div>
-                  <div className="mt-1.5 text-[11px] text-[#a79579]">
-                    Derrotados: <strong className="text-white">{inspectedEntry.defeatedCount}</strong>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded border border-[#c8a15a]/25 bg-[#130f0c] p-3.5 text-xs sm:col-span-8">
-                  <div className="flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">Level</span>
-                    <span className="font-mono-num font-bold text-white">{inspectedMob.level}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">
-                      Chance ({MAP_DIFFICULTY_META[activeDifficulty].label})
-                    </span>
-                    <span className="font-mono-num font-extrabold text-emerald-400">
-                      {inspectedSpawnLabel}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">ATK</span>
-                    <span className="font-mono-num font-bold text-white">
-                      {inspectedMob.atkMin} ~ {inspectedMob.atkMax}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">DEF / MDEF</span>
-                    <span className="font-mono-num font-bold text-white">
-                      {inspectedMob.def} / {inspectedMob.mdef}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">EXP ({expRate}x)</span>
-                    <span className="font-mono-num font-bold text-[#fde68a]">
-                      {Math.round(inspectedMob.baseExp * expRate)} Base /{' '}
-                      {Math.round(inspectedMob.jobExp * expRate)} Job
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">100% HIT Req</span>
-                    <span className="font-mono-num font-bold text-white">
-                      {inspectedMob.level + inspectedMob.stats.agi + 20}
-                    </span>
-                  </div>
-                  <div className="col-span-2 flex justify-between border-b border-[#c8a15a]/15 pb-1">
-                    <span className="text-[#9e8c70]">95% FLEE Req</span>
-                    <span className="font-mono-num font-bold text-white">
-                      {inspectedMob.level + inspectedMob.stats.dex + 75}
-                    </span>
-                  </div>
-                  <div className="col-span-2 pt-1 text-[11px] text-[#c7b597]">
-                    AI: <span className="text-[#f0c774]">{inspectedMob.behavior.join(', ')}</span> •{' '}
-                    STR {inspectedMob.stats.str} AGI {inspectedMob.stats.agi} VIT{' '}
-                    {inspectedMob.stats.vit} INT {inspectedMob.stats.int} DEX{' '}
-                    {inspectedMob.stats.dex} LUK {inspectedMob.stats.luk}
-                  </div>
-                </div>
-              </div>
-
-              {/* Elemental Damage Table */}
-              <div>
-                <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
-                  Tabela Elemental ({inspectedMob.element.toUpperCase()} {inspectedMob.elementLevel})
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 text-center text-[11px] sm:grid-cols-5">
-                  {ELEMENTS_ORDER.map((el) => {
-                    const pct = Math.round(
-                      getPreRenewalElementMult(el.id, inspectedMob.element, inspectedMob.elementLevel) *
-                        100
-                    );
-                    const color =
-                      pct > 100
-                        ? 'text-emerald-400 font-extrabold'
-                        : pct < 100
-                          ? 'text-red-400 font-bold'
-                          : 'text-[#d5c4a7]';
-                    return (
-                      <div
-                        key={el.id}
-                        className="rounded border border-[#c8a15a]/20 bg-[#130f0c] px-2 py-1.5"
-                      >
-                        <div className="text-[10px] text-[#9b896f]">{el.label}</div>
-                        <div className={`font-mono-num ${color}`}>{pct}%</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Drops Table (Uses live effective dropRate; all revealed when Admin Mode is ON!) */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
-                    Drops (Rate {dropRate}x Ativo)
-                  </span>
-                  <span className="text-[10px] text-[#97856b]">
-                    {adminMode
-                      ? `${inspectedMob.drops.length}/${inspectedMob.drops.length} revelados (Admin)`
-                      : `${inspectedEntry.discoveredDrops.length}/${inspectedMob.drops.length} revelados`}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {[...inspectedMob.drops]
-                    .sort((a, b) => {
-                      if (b.baseRate !== a.baseRate) return b.baseRate - a.baseRate;
-                      return (ITEMS_DB[a.itemId]?.name ?? '').localeCompare(
-                        ITEMS_DB[b.itemId]?.name ?? ''
-                      );
-                    })
-                    .map((d) => {
-                      const item = ITEMS_DB[d.itemId];
-                      const revealed = adminMode || inspectedEntry.discoveredDrops.includes(d.itemId);
-                      const effectiveRate = Math.min(100, d.baseRate * dropRate);
-                      const surfaceCls =
-                        revealed && item
-                          ? getItemCategoryStaticSurfaceClass(item.category)
-                          : 'border-[#c8a15a]/25 bg-[#130f0c]';
-                      const nameCls =
-                        revealed && item
-                          ? getItemCategoryNameClass(item.category)
-                          : 'text-[#fff4de]';
-
-                      return (
-                        <div
-                          key={d.itemId}
-                          className={`flex items-center justify-between rounded border px-3 py-2 ${surfaceCls}`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {revealed && item ? (
-                              <img
-                                src={item.icon}
-                                alt={item.name}
-                                className="h-5 w-5 shrink-0 [image-rendering:pixelated]"
-                              />
-                            ) : (
-                              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#221b14] text-[10px] font-bold text-[#7c6c56]">
-                                ?
-                              </div>
-                            )}
-                            <span className={`truncate text-xs font-bold ${nameCls}`}>
-                              {revealed && item ? item.name : 'Item Desconhecido'}
-                            </span>
-                          </div>
-                          <span className="font-mono-num ml-2 shrink-0 text-[11px] font-semibold text-[#f0c774]">
-                            {effectiveRate < 1 ? effectiveRate.toFixed(2) : effectiveRate.toFixed(1)}%
-                          </span>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ==================== ITEM DETAIL MODAL (FROM HUB MONSTER DROPS) ==================== */}
+      <ItemDetailModal
+        itemId={inspectedItemModal?.itemId ?? null}
+        dropRatePct={inspectedItemModal?.dropRatePct}
+        dropRate={dropRate}
+        extraNote={inspectedItemModal?.extraNote}
+        isFavorite={
+          inspectedItemModal
+            ? (account.favoriteItems ?? []).includes(inspectedItemModal.itemId)
+            : false
+        }
+        onToggleFavorite={onToggleFavoriteItem}
+        currentMapId={account.currentMapId}
+        unlockedMaps={account.unlockedMaps}
+        isTraveling={isTraveling}
+        onTravelToMap={(mapId) => {
+          setInspectedItemModal(null);
+          setInspectMobId(null);
+          onTravelToMap(mapId);
+        }}
+        onSelectMap={(mapId) => {
+          setInspectedItemModal(null);
+          setInspectMobId(null);
+          setMapSearchInitialId(mapId);
+          setShowMapSearch(true);
+        }}
+        onSelectMonster={(mobId) => {
+          setInspectedItemModal(null);
+          setInspectMobId(mobId);
+        }}
+        onClose={() => setInspectedItemModal(null)}
+      />
 
       {/* ==================== QUICK ASPD POTIONS MODAL (CONCENTRATION / AWAKENING / BERSERK) ==================== */}
       {showAspdPotionsModal && (() => {
@@ -4145,6 +4002,23 @@ export function WorldMapHub({
         onTravelToMap={onTravelToMap}
         onUnlockMap={onUnlockMap}
         onToggleFavoriteMap={onToggleFavoriteMap}
+        onToggleFavoriteItem={onToggleFavoriteItem}
+      />
+      <ItemSearchModal
+        open={showItemSearch}
+        account={account}
+        selectedChar={selectedChar}
+        expRate={expRate}
+        dropRate={dropRate}
+        isTraveling={isTraveling}
+        onClose={() => setShowItemSearch(false)}
+        onToggleFavoriteItem={onToggleFavoriteItem}
+        onTravelToMap={onTravelToMap}
+        onOpenMapDetail={(mapId) => {
+          setShowItemSearch(false);
+          setMapSearchInitialId(mapId);
+          setShowMapSearch(true);
+        }}
       />
     </div>
   );

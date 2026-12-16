@@ -31,6 +31,7 @@ export function createInitialAccountState(): AccountState {
     unlockedPartySlots: 1,
     selectedCharId: null,
     currentMapId: 'prt_fild08',
+    lastVisitedMapId: null,
     unlockedMaps: ['prt_fild08'],
     savedMapId: 'prt_fild08',
     firstBattleCompleted: false,
@@ -39,6 +40,7 @@ export function createInitialAccountState(): AccountState {
     mapDifficultyProgress: {
       prt_fild08: { easy: 0, medium: 0, hard: 0, insane: 0, inferno1: 0, inferno2: 0 },
     },
+    mapProgressUnit: 'kills',
     mapCompletedDifficulties: {},
     mapClaimedMasteryRewards: {},
     selectedMapDifficulty: { prt_fild08: 'easy' },
@@ -53,6 +55,7 @@ export function createInitialAccountState(): AccountState {
     },
     worldHotbar: Array.from({ length: 10 }, () => null),
     favoriteMaps: [],
+    favoriteItems: [],
   };
 }
 
@@ -160,19 +163,51 @@ export function loadAccountState(): AccountState {
       d === 'inferno1' ||
       d === 'inferno2';
 
+    const isLegacyPointsUnit = parsed.mapProgressUnit !== 'kills';
+
     for (const mapId of allMapIds) {
       const mapDef = MAPS_DB[mapId];
       if (!mapDef || mapDef.isTown) continue;
       const savedProg = parsed.mapDifficultyProgress?.[mapId];
+      const completedSet = new Set<MapDifficulty>(
+        Array.isArray(parsed.mapCompletedDifficulties?.[mapId])
+          ? parsed.mapCompletedDifficulties[mapId].filter(isValidDiff)
+          : []
+      );
+      const easyGoal = getMapDifficultyGoal(mapId, 'easy');
+      const medGoal = getMapDifficultyGoal(mapId, 'medium');
+      const hardGoal = getMapDifficultyGoal(mapId, 'hard');
+      const insaneGoal = getMapDifficultyGoal(mapId, 'insane');
+
+      const normalizeProg = (raw: number, goal: number, diff: MapDifficulty): number => {
+        const clean = Math.max(0, Math.floor(raw));
+        if (!isLegacyPointsUnit) return clean;
+        const converted = Math.floor(clean / 10);
+        if (completedSet.has(diff)) return Math.max(goal, converted);
+        return goal > 1 ? Math.min(goal - 1, converted) : converted;
+      };
+
       const legacyVal = Math.max(0, Math.floor(mergedMapExploration[mapId] ?? 0));
-      const easyVal =
-        typeof savedProg?.easy === 'number' ? Math.max(0, Math.floor(savedProg.easy)) : legacyVal;
-      const mediumVal =
-        typeof savedProg?.medium === 'number' ? Math.max(0, Math.floor(savedProg.medium)) : 0;
-      const hardVal =
-        typeof savedProg?.hard === 'number' ? Math.max(0, Math.floor(savedProg.hard)) : 0;
-      const insaneVal =
-        typeof savedProg?.insane === 'number' ? Math.max(0, Math.floor(savedProg.insane)) : 0;
+      const easyVal = normalizeProg(
+        typeof savedProg?.easy === 'number' ? savedProg.easy : legacyVal,
+        easyGoal,
+        'easy'
+      );
+      const mediumVal = normalizeProg(
+        typeof savedProg?.medium === 'number' ? savedProg.medium : 0,
+        medGoal,
+        'medium'
+      );
+      const hardVal = normalizeProg(
+        typeof savedProg?.hard === 'number' ? savedProg.hard : 0,
+        hardGoal,
+        'hard'
+      );
+      const insaneVal = normalizeProg(
+        typeof savedProg?.insane === 'number' ? savedProg.insane : 0,
+        insaneGoal,
+        'insane'
+      );
       const inferno1Val =
         typeof savedProg?.inferno1 === 'number' ? Math.max(0, Math.floor(savedProg.inferno1)) : 0;
       const inferno2Val =
@@ -187,15 +222,6 @@ export function loadAccountState(): AccountState {
         inferno2: inferno2Val,
       };
 
-      const completedSet = new Set<MapDifficulty>(
-        Array.isArray(parsed.mapCompletedDifficulties?.[mapId])
-          ? parsed.mapCompletedDifficulties[mapId].filter(isValidDiff)
-          : []
-      );
-      const easyGoal = getMapDifficultyGoal(mapId, 'easy');
-      const medGoal = getMapDifficultyGoal(mapId, 'medium');
-      const hardGoal = getMapDifficultyGoal(mapId, 'hard');
-      const insaneGoal = getMapDifficultyGoal(mapId, 'insane');
       if (easyGoal > 0 && easyVal >= easyGoal) completedSet.add('easy');
       if (medGoal > 0 && mediumVal >= medGoal && completedSet.has('easy')) completedSet.add('medium');
       if (hardGoal > 0 && hardVal >= hardGoal && completedSet.has('medium')) completedSet.add('hard');
@@ -245,6 +271,11 @@ export function loadAccountState(): AccountState {
     };
 
     const currentMapId = remapLegacyMapId(parsed.currentMapId);
+    const rawLastVisited =
+      typeof parsed.lastVisitedMapId === 'string' && parsed.lastVisitedMapId.length > 0
+        ? remapLegacyMapId(parsed.lastVisitedMapId)
+        : null;
+    const lastVisitedMapId = rawLastVisited && MAPS_DB[rawLastVisited] ? rawLastVisited : null;
     const unlockedMaps = Array.isArray(parsed.unlockedMaps)
       ? Array.from(
           new Set([
@@ -457,6 +488,7 @@ export function loadAccountState(): AccountState {
       ...base,
       ...parsed,
       currentMapId,
+      lastVisitedMapId,
       characters: normalizedChars,
       inventory: sanitizedInventory,
       partyIds,
@@ -468,6 +500,7 @@ export function loadAccountState(): AccountState {
       bestiary: { ...base.bestiary, ...(parsed.bestiary ?? {}) },
       mapExploration: mergedMapExploration,
       mapDifficultyProgress,
+      mapProgressUnit: 'kills',
       mapCompletedDifficulties,
       mapClaimedMasteryRewards,
       selectedMapDifficulty,
@@ -482,6 +515,15 @@ export function loadAccountState(): AccountState {
                 .filter((id): id is string => typeof id === 'string')
                 .map((id) => remapLegacyMapId(id))
                 .filter((id) => Boolean(MAPS_DB[id]))
+            )
+          )
+        : [],
+      favoriteItems: Array.isArray(parsed.favoriteItems)
+        ? Array.from(
+            new Set(
+              parsed.favoriteItems.filter(
+                (id): id is number => typeof id === 'number' && Boolean(ITEMS_DB[id])
+              )
             )
           )
         : [],

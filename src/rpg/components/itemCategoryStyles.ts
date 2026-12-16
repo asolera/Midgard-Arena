@@ -48,3 +48,15 @@ export function getItemCategoryNameClass(category: ItemCategory): string {
       return 'text-[#fff4de]';
   }
 }
+
+/**
+ * Formats an item name with its slot count without duplicating `[N]` when the
+ * database item name already ends with a slot suffix (e.g. `Gakkung Bow [1]`,
+ * `Damascus [2]`, `Clip [1]`).
+ */
+export function formatItemName(item: { name: string; slots?: number }): string {
+  if (!item.slots || item.slots <= 0) return item.name;
+  if (/\[\d+\]\s*$/.test(item.name)) return item.name;
+  return `${item.name} [${item.slots}]`;
+}
+

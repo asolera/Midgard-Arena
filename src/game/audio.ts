@@ -32,6 +32,8 @@ type SfxId =
   | 'attack_dagger'
   | 'hit_dagger'
   | 'bash'
+  | 'bowling_bash'
+  | 'sight'
   | 'magnum'
   | 'provoke'
   | 'endure'
@@ -74,6 +76,8 @@ const SFX_URLS: Record<SfxId, string> = {
   attack_dagger: './assets/audio/sfx/attack_dagger.wav',
   hit_dagger: './assets/audio/sfx/hit_dagger.wav',
   bash: './assets/audio/sfx/bash.wav',
+  bowling_bash: './assets/audio/sfx/bowling_bash.wav',
+  sight: './assets/audio/sfx/sight.wav',
   magnum: './assets/audio/sfx/magnum.wav',
   provoke: './assets/audio/sfx/provoke.wav',
   endure: './assets/audio/sfx/endure.wav',
@@ -609,6 +613,29 @@ class ROAudioEngine {
       rateJitter: 0.04,
       delaySec: 0.04,
     });
+  }
+
+  public playBash(): void {
+    this.playSample('bash', { key: 'bash', minGapMs: 60, gain: 0.72, rate: 1.0, rateJitter: 0.03 });
+  }
+
+  public playBowlingBash(): void {
+    this.playSample('bowling_bash', { key: 'bowlingBash', minGapMs: 90, gain: 0.76, rate: 1.0, rateJitter: 0.03 });
+  }
+
+  public playSight(): void {
+    this.playSample('sight', { key: 'sight', minGapMs: 120, gain: 0.64, rate: 1.0 });
+  }
+
+  public playDoubleAttackHit(hitIndex: 1 | 2): void {
+    // Authentic RO Double Attack: two rapid, distinct dagger strikes (zero minGap suppression!)
+    if (hitIndex === 1) {
+      this.playSample('attack_dagger', { minGapMs: 0, gain: 0.42, rate: 1.04 });
+      this.playSample('hit_dagger', { minGapMs: 0, gain: 0.58, rate: 1.0, delaySec: 0.015 });
+    } else {
+      this.playSample('attack_dagger', { minGapMs: 0, gain: 0.44, rate: 1.15 });
+      this.playSample('hit_dagger', { minGapMs: 0, gain: 0.62, rate: 1.13, delaySec: 0.015 });
+    }
   }
 
   public playMagnumBreak(): void {

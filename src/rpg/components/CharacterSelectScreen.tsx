@@ -3,6 +3,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Pencil,
   Plus,
   Shield,
   Sparkles,
@@ -10,6 +11,7 @@ import {
   Trash2,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import {
   HAIR_COLORS,
@@ -35,6 +37,7 @@ interface CharacterSelectScreenProps {
     hairColor: HairColorId;
     baseStats: BaseStats;
   }) => void;
+  onRenameCharacter: (charId: string, newName: string) => { ok: boolean; error?: string };
   onDeleteCharacter: (charId: string) => void;
   onOpenPvpPoc: () => void;
 }
@@ -116,12 +119,16 @@ export function CharacterSelectScreen({
   onSelectCharacter,
   onTogglePartyMember,
   onCreateCharacter,
+  onRenameCharacter,
   onDeleteCharacter,
   onOpenPvpPoc,
 }: CharacterSelectScreenProps) {
   const [creating, setCreating] = useState(initialCreating || account.characters.length === 0);
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [renamingCharId, setRenamingCharId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   // Character creation form state
   const [name, setName] = useState('');
@@ -622,10 +629,91 @@ export function CharacterSelectScreen({
                       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
                         <div>
                           <div className="text-[10px] uppercase text-[#98866a]">Personagem</div>
-                          <div className="font-bold text-[#fff5e2]">
-                            {selectedChar.name}{' '}
-                            <span className="text-[#f0c774]">({JOB_META[selectedChar.job].name})</span>
-                          </div>
+                          {renamingCharId === selectedChar.id ? (
+                            <div className="mt-0.5 flex flex-col gap-1">
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={renameDraft}
+                                  maxLength={16}
+                                  autoFocus
+                                  onChange={(e) => {
+                                    setRenameDraft(e.target.value);
+                                    setRenameError(null);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      const res = onRenameCharacter(selectedChar.id, renameDraft);
+                                      if (res.ok) {
+                                        setRenamingCharId(null);
+                                        setRenameError(null);
+                                      } else {
+                                        setRenameError(res.error ?? 'Nome inválido.');
+                                      }
+                                    } else if (e.key === 'Escape') {
+                                      setRenamingCharId(null);
+                                      setRenameError(null);
+                                    }
+                                  }}
+                                  className="w-36 rounded border border-[#f0c774] bg-[#1b1510] px-2 py-0.5 text-xs font-bold text-[#fff8ec] outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  title="Salvar nome"
+                                  onClick={() => {
+                                    const res = onRenameCharacter(selectedChar.id, renameDraft);
+                                    if (res.ok) {
+                                      setRenamingCharId(null);
+                                      setRenameError(null);
+                                    } else {
+                                      setRenameError(res.error ?? 'Nome inválido.');
+                                    }
+                                  }}
+                                  className="rounded border border-emerald-400/70 bg-emerald-950/80 p-1 text-emerald-200 hover:brightness-110 cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Cancelar"
+                                  onClick={() => {
+                                    setRenamingCharId(null);
+                                    setRenameError(null);
+                                  }}
+                                  className="rounded border border-[#c8a15a]/40 bg-[#231b14] p-1 text-[#dfd0b4] hover:text-white cursor-pointer"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                              {renameError && (
+                                <span className="text-[10px] font-semibold text-red-400">
+                                  {renameError}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 font-bold text-[#fff5e2]">
+                              <span>
+                                {selectedChar.name}{' '}
+                                <span className="text-[#f0c774]">
+                                  ({JOB_META[selectedChar.job].name})
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                title="Renomear personagem"
+                                onClick={() => {
+                                  setRenamingCharId(selectedChar.id);
+                                  setRenameDraft(selectedChar.name);
+                                  setRenameError(null);
+                                }}
+                                className="rounded border border-[#c8a15a]/35 bg-[#201912] p-1 text-[#d6c29f] transition hover:border-[#f0c774] hover:text-[#fff4de] cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <div>
                           <div className="text-[10px] uppercase text-[#98866a]">HP / SP</div>

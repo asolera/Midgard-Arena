@@ -718,7 +718,7 @@ export function drawRoVermilionStr(
   }
 }
 
-/** Authentic Classic RO Bash / Pierce / Brandish / Bowling / Sonic Blow heavy slash (.STR!) */
+/** Authentic Classic RO Bash (Swordman) & Pierce / Brandish / Bowling (.STR) heavy slashes */
 export function drawRoBashSlashStr(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -727,47 +727,104 @@ export function drawRoBashSlashStr(
   scale: number,
   dir: number,
   color: string,
-  strName: string = 'bowling'
+  strName?: string
 ): void {
   const cx = x;
   const cy = y - 28 * scale;
   const fade = Math.max(0, 1 - t);
 
-  const queued = queueRoBinaryStrEffect({
-    strName,
-    x,
-    y: y + 2 * scale,
-    progress: t,
-    scale: scale * 0.86,
-    alpha: 0.98,
-  });
-
-  if (queued) {
-    if (t < 0.42) {
-      drawRoStrSpark(ctx, cx, cy, (30 + t * 18) * scale, 0.4 + t * 0.5, '#fffbeb', (1 - t / 0.42) * 0.75);
+  // Only queue Knight-class .STR files (bowling, pierce, brandish) when explicitly requested — NEVER for Swordman Bash!
+  if (strName && strName !== 'bash' && strName !== 'double') {
+    const queued = queueRoBinaryStrEffect({
+      strName,
+      x,
+      y: y + 2 * scale,
+      progress: t,
+      scale: scale * 0.86,
+      alpha: 0.98,
+    });
+    if (queued) {
+      if (t < 0.42) {
+        drawRoStrSpark(ctx, cx, cy, (30 + t * 18) * scale, 0.4 + t * 0.5, '#fffbeb', (1 - t / 0.42) * 0.75);
+      }
+      return;
     }
+  }
+
+  if (strName === 'double') {
+    // Crisp Thief Double Attack dagger slash flash (compact, sharp diagonal cut)
+    const slashFade = Math.max(0, 1 - t * 1.15);
+    drawRoStrSpark(ctx, cx, cy, (22 + t * 14) * scale, dir * 0.8 + t * 1.4, '#fef08a', slashFade * 0.9);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = slashFade;
+    ctx.translate(cx, cy);
+    ctx.scale(dir >= 0 ? 1 : -1, 1);
+    ctx.strokeStyle = color || '#fde047';
+    ctx.lineWidth = Math.max(2, (7 - t * 5) * scale);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-20 * scale, -18 * scale);
+    ctx.quadraticCurveTo(4 * scale, -2 * scale, 22 * scale, 18 * scale);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.2, (3 - t * 2) * scale);
+    ctx.beginPath();
+    ctx.moveTo(-16 * scale, -15 * scale);
+    ctx.quadraticCurveTo(4 * scale, -2 * scale, 18 * scale, 15 * scale);
+    ctx.stroke();
+    ctx.restore();
     return;
   }
 
-  drawRoStrRing(ctx, cx, cy, (18 + t * 34) * scale, (16 + t * 30) * scale, dir * t * 1.5, color || '#fde047', fade * 0.72);
-  drawRoStrSpark(ctx, cx, cy, (38 + t * 26) * scale, 0.4 + t * 0.5, '#fffbeb', fade * 0.96);
+  // Authentic Swordman Bash: heavy crimson-gold overhead sword cleave + radiant impact burst
+  const ease = 1 - (1 - t) * (1 - t);
+  const slashAlpha = t < 0.15 ? t / 0.15 : Math.max(0, 1 - (t - 0.15) / 0.85);
+  const mainColor = color || '#f97316';
+
+  drawRoStrRing(ctx, cx, cy + 4 * scale, (16 + ease * 36) * scale, (12 + ease * 26) * scale, dir * t * 1.4, mainColor, slashAlpha * 0.72);
+  drawRoStrSpark(ctx, cx, cy, (36 + ease * 24) * scale, 0.35 + t * 0.6, '#fffbeb', slashAlpha * 0.98);
+  drawRoOfficialEffectTex(ctx, 'star01.bmp', cx, cy, (42 + ease * 28) * scale, (42 + ease * 28) * scale, dir * (0.4 + t * 1.2), slashAlpha * 0.86, true, '#fde047');
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = fade;
+  ctx.globalAlpha = slashAlpha;
   ctx.translate(cx, cy);
   ctx.scale(dir >= 0 ? 1 : -1, 1);
-  ctx.strokeStyle = color || '#fbbf24';
-  ctx.lineWidth = Math.max(2, (12 - t * 8) * scale);
+
+  // Outer fiery crimson-amber cleave arc
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = Math.max(3, (15 - t * 10) * scale);
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(-8 * scale, 4 * scale, 35 * scale, -1.32, 0.82);
+  ctx.arc(-10 * scale, 4 * scale, 38 * scale, -1.45, 0.92);
   ctx.stroke();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.5, (5 - t * 3.5) * scale);
+
+  // Mid golden crescent arc
+  ctx.strokeStyle = mainColor;
+  ctx.lineWidth = Math.max(2.2, (10 - t * 6.8) * scale);
   ctx.beginPath();
-  ctx.arc(-8 * scale, 4 * scale, 35 * scale, -1.15, 0.65);
+  ctx.arc(-8 * scale, 4 * scale, 36 * scale, -1.35, 0.82);
   ctx.stroke();
+
+  // White-hot sword edge highlight
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1.5, (4.8 - t * 3.4) * scale);
+  ctx.beginPath();
+  ctx.arc(-7 * scale, 4 * scale, 35 * scale, -1.18, 0.68);
+  ctx.stroke();
+
+  // Heavy downward slash cross-flash on impact
+  if (t < 0.45) {
+    const impA = (1 - t / 0.45) * 0.95;
+    ctx.globalAlpha = impA;
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(2, (5.5 - t * 8) * scale);
+    ctx.beginPath();
+    ctx.moveTo(-24 * scale, -26 * scale);
+    ctx.lineTo(24 * scale, 22 * scale);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

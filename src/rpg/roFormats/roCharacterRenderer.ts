@@ -346,6 +346,8 @@ export interface RoComposedHeroParams {
   combatStance?: boolean;
   animTime: number;
   poseProgress: number; // 0..1 for one-shot poses (attack, hurt)
+  /** Elapsed time (seconds) in active spell casting so SKILL pose raises arms cleanly and holds! */
+  castElapsed?: number;
   facing: 1 | -1;
   hitFlash: number;
   sx: number;
@@ -528,7 +530,17 @@ export function drawRoComposedHero(
     const fps = 1000 / Math.max(55, Math.min(130, bodyAction.delayMs));
     frameIdx = Math.floor(params.animTime * fps) % frameCount;
   } else if (params.pose === 'cast') {
-    frameIdx = Math.floor(params.animTime * 8) % frameCount;
+    if (params.castElapsed !== undefined && frameCount >= 2) {
+      // Raise into the official RO SKILL casting stance cleanly, then gently breathe on the final 2 chanting frames
+      const windup = Math.floor(params.castElapsed * 10);
+      if (windup < frameCount - 1) {
+        frameIdx = windup;
+      } else {
+        frameIdx = frameCount - 2 + (Math.floor(params.castElapsed * 4.2) % 2);
+      }
+    } else {
+      frameIdx = Math.min(frameCount - 1, Math.max(0, Math.floor(params.poseProgress * frameCount)));
+    }
   } else {
     // Smooth RO combat breathing / idle cadence
     const delaySec = Math.max(0.11, Math.min(0.28, bodyAction.delayMs / 1000));

@@ -369,6 +369,18 @@ export function getStatUpgradeCost(currentStat: number): number {
   return Math.floor((currentStat - 1) / 10) + 2;
 }
 
+// Total Status Points invested across all 6 base stats (exact inverse of getStatUpgradeCost)
+export function calcRefundableStatPoints(baseStats: BaseStats): number {
+  let refunded = 0;
+  for (const key of STAT_KEYS) {
+    const cur = Math.max(1, Math.floor(baseStats[key] ?? 1));
+    for (let v = 1; v < cur; v++) {
+      refunded += getStatUpgradeCost(v);
+    }
+  }
+  return refunded;
+}
+
 // Returns true ONLY if the character has enough Stat Points to actually upgrade at least 1 base stat
 export function canSpendStatPoints(char: PlayerCharacter): boolean {
   if (char.statPoints <= 0) return false;

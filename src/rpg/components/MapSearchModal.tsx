@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownNarrowWide,
   ArrowLeft,
   ArrowRight,
+  ArrowUpNarrowWide,
   Building2,
   CheckCircle2,
   Compass,
   DoorOpen,
   Heart,
+  History,
   Lock,
   MapPin,
   Search,
@@ -34,6 +37,7 @@ import {
 } from '../formulas';
 import { AccountState, ItemDef, MapDef, MonsterDef, PlayerCharacter, RoElement } from '../types';
 import { ItemDetailModal } from './ItemDetailModal';
+import { MonsterDetailModal } from './MonsterDetailModal';
 import {
   getItemCategoryNameClass,
   getItemCategorySurfaceClass,
@@ -53,6 +57,7 @@ interface MapSearchModalProps {
   onTravelToMap: (mapId: string) => void;
   onUnlockMap: (mapId: string, cost: number) => void;
   onToggleFavoriteMap: (mapId: string) => void;
+  onToggleFavoriteItem?: (itemId: number) => void;
 }
 
 interface IndexedMapEntry {
@@ -249,9 +254,11 @@ export function MapSearchModal({
   onTravelToMap,
   onUnlockMap,
   onToggleFavoriteMap,
+  onToggleFavoriteItem,
 }: MapSearchModalProps) {
   const [query, setQuery] = useState('');
   const [listFilter, setListFilter] = useState<'all' | 'favorites' | 'unlocked'>('all');
+  const [mapSort, setMapSort] = useState<'recommended' | 'level_asc' | 'level_desc'>('recommended');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [inspectedMobId, setInspectedMobId] = useState<number | null>(null);
@@ -270,18 +277,22 @@ export function MapSearchModal({
     () => new Set(account.favoriteMaps ?? []),
     [account.favoriteMaps]
   );
+  const favoriteItemsSet = useMemo(
+    () => new Set(account.favoriteItems ?? []),
+    [account.favoriteItems]
+  );
   const unlockedSet = useMemo(
     () => new Set(account.unlockedMaps),
     [account.unlockedMaps]
   );
 
-  // Reset pagination when query/filter changes or modal opens
+  // Reset pagination when query/filter/sort changes or modal opens
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
     if (listScrollRef.current) {
       listScrollRef.current.scrollTop = 0;
     }
-  }, [query, listFilter, open]);
+  }, [query, listFilter, mapSort, open]);
 
   // Sync initialMapId & reset nested modals when opening/closing
   useEffect(() => {
@@ -340,7 +351,6 @@ export function MapSearchModal({
       isUnlocked: boolean;
       isFavorite: boolean;
       matchedMobs: string[];
-      matchedDrops: { itemId: number; name: string; icon: string; ratePct: number }[];
       matchRank: number;
     }[] = [];
 
@@ -360,7 +370,6 @@ export function MapSearchModal({
           isUnlocked,
           isFavorite,
           matchedMobs: [],
-          matchedDrops: [],
           matchRank: 0,
         });
         continue;
@@ -370,33 +379,45 @@ export function MapSearchModal({
       const matchedMobs = entry.mobs
         .filter((m) => m.nameNorm.includes(q))
         .map((m) => m.mob.name);
-      const matchedDrops = entry.drops
-        .filter((d) => d.nameNorm.includes(q))
-        .map((d) => ({
-          itemId: d.item.id,
-          name: d.item.name,
-          icon: d.item.icon,
-          ratePct: Math.min(100, d.maxBaseRate * dropRate),
-        }));
 
-      if (mapHit || matchedMobs.length > 0 || matchedDrops.length > 0) {
+      if (mapHit || matchedMobs.length > 0) {
         const exactMap =
           normalizeText(entry.map.id) === q || normalizeText(entry.map.name) === q;
-        const matchRank = exactMap ? 3 : mapHit ? 2 : matchedMobs.length > 0 ? 1 : 0;
+        const matchRank = exactMap ? 3 : mapHit ? 2 : 1;
         list.push({
           entry,
           evalInfo,
           isUnlocked,
           isFavorite,
           matchedMobs,
-          matchedDrops,
           matchRank,
         });
       }
     }
 
     list.sort((a, b) => {
-      // When searching, prioritize direct matches first
+      // Explicit level sorting modes (combat maps ordered by level; towns placed cleanly after)
+      if (mapSort === 'level_asc' || mapSort === 'level_desc') {
+        const aTown = a.entry.map.isTown ? 1 : 0;
+        const bTown = b.entry.map.isTown ? 1 : 0;
+        if (aTown !== bTown) return aTown - bTown;
+        if (aTown === 1 && bTown === 1) {
+          return a.entry.map.name.localeCompare(b.entry.map.name);
+        }
+        const dir = mapSort === 'level_asc' ? 1 : -1;
+        if (a.evalInfo.avgMobLevel !== b.evalInfo.avgMobLevel) {
+          return (a.evalInfo.avgMobLevel - b.evalInfo.avgMobLevel) * dir;
+        }
+        if (a.evalInfo.minMobLevel !== b.evalInfo.minMobLevel) {
+          return (a.evalInfo.minMobLevel - b.evalInfo.minMobLevel) * dir;
+        }
+        if (a.evalInfo.maxMobLevel !== b.evalInfo.maxMobLevel) {
+          return (a.evalInfo.maxMobLevel - b.evalInfo.maxMobLevel) * dir;
+        }
+        return a.entry.map.name.localeCompare(b.entry.map.name);
+      }
+
+      // Default ('recommended'): When searching, prioritize direct matches first
       if (q && a.matchRank !== b.matchRank) {
         return b.matchRank - a.matchRank;
       }
@@ -431,7 +452,7 @@ export function MapSearchModal({
     });
 
     return list;
-  }, [mapIndex, query, listFilter, selectedChar.baseLevel, dropRate, unlockedSet, favoriteSet]);
+  }, [mapIndex, query, listFilter, mapSort, selectedChar.baseLevel, unlockedSet, favoriteSet]);
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -549,8 +570,6 @@ export function MapSearchModal({
     );
   };
 
-  const inspectedMob = inspectedMobId !== null ? MONSTERS_DB[inspectedMobId] ?? null : null;
-
   return (
     <div
       role="dialog"
@@ -617,7 +636,7 @@ export function MapSearchModal({
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar por mapa, monstro ou item (ex: Poring, Carta, Payon, Glast Heim...)"
+                  placeholder="Buscar por mapa ou monstro (ex: Poring, Payon, Glast Heim, prt_fild08...)"
                   className="min-h-[44px] w-full rounded-lg border border-[#c8a15a]/50 bg-[#110d09] py-2.5 pr-10 pl-10 text-sm text-[#fff5e2] placeholder-[#8c7b62] transition focus:border-[#fef08a] focus:outline-none"
                 />
                 {query && (
@@ -686,11 +705,54 @@ export function MapSearchModal({
                   </button>
                 </div>
 
-                {!query && (
-                  <span className="text-[10.5px] text-[#a8967a]">
-                    Liberados primeiro em cada faixa · 100% EXP até ±10 níveis
-                  </span>
-                )}
+                {/* Sort Controls */}
+                <div className="flex flex-wrap items-center gap-1 rounded-md bg-[#110d09] p-0.5 text-[11px]">
+                  <span className="px-1.5 text-[10px] font-bold text-[#8f7e65]">Ordenar:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      roAudio.playUiTab();
+                      setMapSort('recommended');
+                    }}
+                    className={`rounded px-2 py-1 font-bold transition cursor-pointer ${
+                      mapSort === 'recommended'
+                        ? 'bg-[#2c2216] text-[#fef08a]'
+                        : 'text-[#a59378] hover:text-[#e6d5b8]'
+                    }`}
+                  >
+                    Mais Adequado
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      roAudio.playUiTab();
+                      setMapSort('level_asc');
+                    }}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-1 font-bold transition cursor-pointer ${
+                      mapSort === 'level_asc'
+                        ? 'bg-[#2c2216] text-[#fef08a]'
+                        : 'text-[#a59378] hover:text-[#e6d5b8]'
+                    }`}
+                  >
+                    <ArrowUpNarrowWide className="h-3 w-3" />
+                    <span>Nível ↑</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      roAudio.playUiTab();
+                      setMapSort('level_desc');
+                    }}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-1 font-bold transition cursor-pointer ${
+                      mapSort === 'level_desc'
+                        ? 'bg-[#2c2216] text-[#fef08a]'
+                        : 'text-[#a59378] hover:text-[#e6d5b8]'
+                    }`}
+                  >
+                    <ArrowDownNarrowWide className="h-3 w-3" />
+                    <span>Nível ↓</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -710,6 +772,130 @@ export function MapSearchModal({
               }}
               className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4"
             >
+              {/* Last Visited Map Pinned Banner (shown at top when opening Map Search) */}
+              {!query.trim() && (() => {
+                const lastMapId =
+                  account.lastVisitedMapId && MAPS_DB[account.lastVisitedMapId]
+                    ? account.lastVisitedMapId
+                    : account.currentMapId && MAPS_DB[account.currentMapId]
+                      ? account.currentMapId
+                      : null;
+                if (!lastMapId) return null;
+                const lastEntry = mapIndex.find((e) => e.map.id === lastMapId);
+                if (!lastEntry) return null;
+                const lastMap = lastEntry.map;
+                const lastIsHere = account.currentMapId === lastMap.id;
+                const lastIsUnlocked = account.unlockedMaps.includes(lastMap.id);
+                const lastEval = evaluateMapLevelMatch(lastMap.id, selectedChar.baseLevel);
+                const lastSt = getLevelStatusStyle(lastEval.status);
+
+                return (
+                  <div className="mb-3 rounded-lg border border-sky-400/45 bg-gradient-to-r from-[#131d2b] via-[#151822] to-[#17120e] p-2.5 shadow-[0_0_16px_rgba(56,189,248,0.12)]">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-300">
+                        <History className="h-3.5 w-3.5" />
+                        {account.lastVisitedMapId && MAPS_DB[account.lastVisitedMapId]
+                          ? 'Último Mapa Visitado'
+                          : 'Mapa Atual'}
+                      </span>
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${lastSt.borderClass} ${lastSt.bgClass} ${lastSt.textClass}`}
+                      >
+                        {lastEval.shortLabel}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          roAudio.playUiClick();
+                          setSelectedMapId(lastMap.id);
+                          setDropFilter('all');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            roAudio.playUiClick();
+                            setSelectedMapId(lastMap.id);
+                            setDropFilter('all');
+                          }
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                      >
+                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded border border-sky-400/50 bg-[#0a0806]">
+                          <img
+                            src={lastMap.minimapUrl}
+                            alt={`Minimapa ${lastMap.name}`}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-extrabold text-[#fff4de]">
+                              {lastMap.name}
+                            </span>
+                            <span className="font-mono-num shrink-0 rounded bg-[#231b14] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#cbb89a]">
+                              {lastMap.id}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-[#b4c4d8]">
+                            {lastMap.isTown
+                              ? 'Cidade Segura'
+                              : lastEntry.mobs.length > 0
+                                ? `Nv. ${lastEval.minMobLevel}${
+                                    lastEval.maxMobLevel !== lastEval.minMobLevel
+                                      ? `–${lastEval.maxMobLevel}`
+                                      : ''
+                                  } · ${lastEntry.mobs
+                                    .slice(0, 3)
+                                    .map((m) => m.mob.name)
+                                    .join(', ')}`
+                                : lastMap.subtitle}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            roAudio.playUiClick();
+                            setSelectedMapId(lastMap.id);
+                            setDropFilter('all');
+                          }}
+                          className="rounded border border-[#c8a15a]/45 bg-[#201912] px-2.5 py-1.5 text-[11px] font-bold text-[#f3e1bd] transition hover:border-[#f0c774] cursor-pointer"
+                        >
+                          Detalhes
+                        </button>
+                        {lastIsHere ? (
+                          <span className="inline-flex items-center gap-1 rounded border border-[#fde047]/60 bg-[#2e2411] px-2.5 py-1.5 text-[11px] font-extrabold text-[#fef08a]">
+                            <MapPin className="h-3.5 w-3.5" />
+                            Você está aqui
+                          </span>
+                        ) : lastIsUnlocked ? (
+                          <button
+                            type="button"
+                            disabled={isTraveling}
+                            onClick={() => {
+                              onTravelToMap(lastMap.id);
+                              onClose();
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-sky-400/75 bg-gradient-to-b from-sky-600 to-sky-800 px-3 py-1.5 text-[11px] font-extrabold text-white shadow transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                            Voltar ao Mapa
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {visibleMaps.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   {listFilter === 'favorites' && !query ? (
@@ -729,14 +915,14 @@ export function MapSearchModal({
                         Nenhum mapa encontrado para "{query}"
                       </p>
                       <p className="mt-1 text-xs text-[#9b896e]">
-                        Tente buscar pelo nome de um mapa, código (ex: prt_fild08), monstro ou item dropado.
+                        Tente buscar pelo nome de um mapa, código (ex: prt_fild08) ou monstro.
                       </p>
                     </>
                   )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {visibleMaps.map(({ entry, evalInfo, isUnlocked, isFavorite, matchedMobs, matchedDrops }) => {
+                  {visibleMaps.map(({ entry, evalInfo, isUnlocked, isFavorite, matchedMobs }) => {
                     const { map } = entry;
                     const isHere = account.currentMapId === map.id;
                     const st = getLevelStatusStyle(evalInfo.status);
@@ -885,32 +1071,6 @@ export function MapSearchModal({
                                     {matchedMobs.slice(0, 3).join(', ')}
                                     {matchedMobs.length > 3 ? ` +${matchedMobs.length - 3}` : ''}
                                   </span>
-                                </div>
-                              )}
-                              {matchedDrops.length > 0 && (
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                  <span className="text-[#9b896e]">Drops:</span>
-                                  {matchedDrops.slice(0, 2).map((d) => (
-                                    <span
-                                      key={d.itemId}
-                                      className="inline-flex items-center gap-1 font-semibold text-emerald-300"
-                                    >
-                                      <img
-                                        src={d.icon}
-                                        alt=""
-                                        className="h-3.5 w-3.5 [image-rendering:pixelated]"
-                                      />
-                                      <span className="truncate max-w-[130px]">{d.name}</span>
-                                      <span className="font-mono-num text-[10px] text-[#fde68a]">
-                                        ({formatPct(d.ratePct)})
-                                      </span>
-                                    </span>
-                                  ))}
-                                  {matchedDrops.length > 2 && (
-                                    <span className="text-[#9b896e]">
-                                      +{matchedDrops.length - 2}
-                                    </span>
-                                  )}
                                 </div>
                               )}
                             </div>
@@ -1334,236 +1494,57 @@ export function MapSearchModal({
         )}
       </div>
 
-      {/* ==================== POPUP: MONSTER DETAILS & DROPS ==================== */}
-      {inspectedMob && (() => {
-        const pen = getExpLevelPenaltyInfo(selectedChar.baseLevel, inspectedMob.level);
-        const rawBaseExp = Math.round(inspectedMob.baseExp * expRate);
-        const rawJobExp = Math.round(inspectedMob.jobExp * expRate);
-        const effBaseExp = Math.round(rawBaseExp * pen.mult);
-        const effJobExp = Math.round(rawJobExp * pen.mult);
-        const isBoss = isEliteOrMvpMonster(inspectedMob);
-
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Detalhes de ${inspectedMob.name}`}
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4"
-            onClick={() => {
-              roAudio.playUiClose();
-              setInspectedMobId(null);
-            }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border-2 border-[#d4b06b] bg-[#18130e] text-[#f5efe6] shadow-2xl"
-            >
-              {/* Monster Header */}
-              <div className="flex items-start justify-between gap-3 border-b border-[#c8a15a]/35 bg-[#221a12] px-4 py-3.5">
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-[#c8a15a]/45 bg-[#100c09]">
-                    <MonsterSpritePreview
-                      mobId={inspectedMob.id}
-                      animated={true}
-                      size={76}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <h3
-                      className={`font-display text-lg font-extrabold leading-tight ${
-                        isBoss ? 'text-red-300' : 'text-[#fff4de]'
-                      }`}
-                    >
-                      {inspectedMob.behavior.includes('MVP')
-                        ? '[MVP] '
-                        : isBoss
-                          ? '[ELITE] '
-                          : ''}
-                      {inspectedMob.name}
-                    </h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#cbb89a]">
-                      <span className="font-mono-num font-bold text-[#fde68a]">
-                        Lv {inspectedMob.level}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{inspectedMob.race}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{inspectedMob.size}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-amber-200">
-                        {ELEMENT_LABELS[inspectedMob.element]} {inspectedMob.elementLevel}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    roAudio.playUiClose();
-                    setInspectedMobId(null);
-                  }}
-                  aria-label="Fechar detalhes do monstro"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#c8a15a]/40 bg-[#16110c] text-[#d6be93] transition hover:border-[#fef08a] hover:text-white cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Monster Body */}
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-                {/* Core Combat Stats */}
-                <dl className="grid grid-cols-2 gap-2.5 rounded-lg border border-[#c8a15a]/25 bg-[#120e0b] p-3 font-mono-num sm:grid-cols-3">
-                  <div>
-                    <dt className="font-sans text-[10px] text-[#9b896e]">HP</dt>
-                    <dd className="text-sm font-extrabold text-emerald-300">
-                      {inspectedMob.hp.toLocaleString()}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-sans text-[10px] text-[#9b896e]">ATK</dt>
-                    <dd className="text-sm font-extrabold text-red-300">
-                      {inspectedMob.atkMin}–{inspectedMob.atkMax}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-sans text-[10px] text-[#9b896e]">DEF / MDEF</dt>
-                    <dd className="text-sm font-extrabold text-[#fff4de]">
-                      {inspectedMob.def} / {inspectedMob.mdef}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-sans text-[10px] text-[#9b896e]">Base EXP</dt>
-                    <dd className="text-sm font-extrabold text-[#fde68a]">
-                      {effBaseExp.toLocaleString()}
-                      {pen.hasPenalty && (
-                        <span className="ml-1 text-[10px] font-normal text-[#9b896e] line-through">
-                          {rawBaseExp.toLocaleString()}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-sans text-[10px] text-[#9b896e]">Job EXP</dt>
-                    <dd className="text-sm font-extrabold text-sky-300">
-                      {effJobExp.toLocaleString()}
-                      {pen.hasPenalty && (
-                        <span className="ml-1 text-[10px] font-normal text-[#9b896e] line-through">
-                          {rawJobExp.toLocaleString()}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-sans text-[10px] text-[#9b896e]">EXP p/ {selectedChar.name}</dt>
-                    <dd
-                      className={`text-sm font-extrabold ${
-                        pen.hasPenalty ? 'text-amber-300' : 'text-emerald-300'
-                      }`}
-                    >
-                      {pen.pct}%
-                    </dd>
-                  </div>
-                </dl>
-
-                {/* Penalty Notice */}
-                <div
-                  className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[11px] ${
-                    pen.hasPenalty
-                      ? 'border-amber-400/40 bg-amber-950/30 text-amber-200'
-                      : 'border-emerald-400/35 bg-emerald-950/25 text-emerald-200'
-                  }`}
-                >
-                  {pen.hasPenalty ? (
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
-                  )}
-                  <span>
-                    {selectedChar.name} (Lv {selectedChar.baseLevel}) vs {inspectedMob.name} (Lv{' '}
-                    {inspectedMob.level}): <strong>{pen.label}</strong>
-                  </span>
-                </div>
-
-                {/* Monster Drops */}
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#f0c774]">
-                      Drops do Monstro ({inspectedMob.drops.length})
-                    </h4>
-                    <span className="font-mono-num text-[10.5px] text-[#9b896e]">
-                      Taxa {dropRate}x
-                    </span>
-                  </div>
-
-                  {inspectedMob.drops.length === 0 ? (
-                    <p className="text-xs text-[#9b896e]">Este monstro não possui drops cadastrados.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {[...inspectedMob.drops]
-                        .sort((a, b) => {
-                          if (b.baseRate !== a.baseRate) return b.baseRate - a.baseRate;
-                          return (ITEMS_DB[a.itemId]?.name ?? '').localeCompare(
-                            ITEMS_DB[b.itemId]?.name ?? ''
-                          );
-                        })
-                        .map((drop) => {
-                          const item = ITEMS_DB[drop.itemId];
-                          if (!item) return null;
-                          const effRate = Math.min(100, drop.baseRate * dropRate);
-                          const isCard = item.category === 'card';
-                          return (
-                            <button
-                              key={`${inspectedMob.id}_${drop.itemId}`}
-                              type="button"
-                              onClick={() => {
-                                roAudio.playUiOpen();
-                                setInspectedItem({
-                                  itemId: item.id,
-                                  dropRatePct: effRate,
-                                  extraNote: `Drop de ${inspectedMob.name} (Lv ${inspectedMob.level}).`,
-                                });
-                              }}
-                              className={`flex min-h-[42px] w-full items-center justify-between gap-2.5 rounded-md border px-3 py-1.5 text-left transition cursor-pointer ${getItemCategorySurfaceClass(
-                                item.category
-                              )}`}
-                            >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <img
-                                  src={item.icon}
-                                  alt={item.name}
-                                  referrerPolicy="no-referrer"
-                                  className="h-5 w-5 shrink-0 object-contain [image-rendering:pixelated]"
-                                />
-                                <span
-                                  className={`truncate text-xs font-bold ${getItemCategoryNameClass(
-                                    item.category
-                                  )}`}
-                                >
-                                  {isCard && <Sparkles className="mr-1 inline h-3 w-3 text-fuchsia-300" />}
-                                  {item.name}
-                                </span>
-                              </div>
-                              <span className="font-mono-num shrink-0 text-xs font-extrabold text-[#fde68a]">
-                                {formatPct(effRate)}
-                              </span>
-                            </button>
-                          );
-                        })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* ==================== POPUP: MONSTER DETAILS, DROPS & MAPS ==================== */}
+      <MonsterDetailModal
+        mobId={inspectedMobId}
+        selectedChar={selectedChar}
+        expRate={expRate}
+        dropRate={dropRate}
+        bestiaryEntry={inspectedMobId !== null ? account.bestiary[inspectedMobId] : null}
+        onSelectItem={(itemId, effRate, extraNote) => {
+          setInspectedMobId(null);
+          setInspectedItem({
+            itemId,
+            dropRatePct: effRate,
+            extraNote,
+          });
+        }}
+        onSelectMap={(mapId) => {
+          setInspectedMobId(null);
+          setInspectedItem(null);
+          setSelectedMapId(mapId);
+          setDropFilter('all');
+        }}
+        onClose={() => setInspectedMobId(null)}
+      />
 
       {/* ==================== POPUP: ITEM DETAILS ==================== */}
       <ItemDetailModal
         itemId={inspectedItem?.itemId ?? null}
         dropRatePct={inspectedItem?.dropRatePct}
+        dropRate={dropRate}
         extraNote={inspectedItem?.extraNote}
+        isFavorite={inspectedItem ? favoriteItemsSet.has(inspectedItem.itemId) : false}
+        onToggleFavorite={onToggleFavoriteItem}
+        currentMapId={account.currentMapId}
+        unlockedMaps={account.unlockedMaps}
+        isTraveling={isTraveling}
+        onTravelToMap={(mapId) => {
+          setInspectedItem(null);
+          setInspectedMobId(null);
+          onTravelToMap(mapId);
+          onClose();
+        }}
+        onSelectMap={(mapId) => {
+          setInspectedItem(null);
+          setInspectedMobId(null);
+          setSelectedMapId(mapId);
+          setDropFilter('all');
+        }}
+        onSelectMonster={(mobId) => {
+          setInspectedItem(null);
+          setInspectedMobId(mobId);
+        }}
         onClose={() => setInspectedItem(null)}
       />
     </div>

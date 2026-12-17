@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Compass, Gift, MapPin, Sparkles, X } from 'lucide-react';
 import { PvpPocMode } from './components/PvpPocMode';
 import { roAudio } from './game/audio';
+import { AchievementsModal } from './rpg/components/AchievementsModal';
+import { ArenaBattleView, ArenaCompletionResult } from './rpg/components/ArenaBattleView';
+import { ArenaModal } from './rpg/components/ArenaModal';
 import { CharacterSelectScreen } from './rpg/components/CharacterSelectScreen';
 import { GameLoadingScreen } from './rpg/components/GameLoadingScreen';
 import { HeroSpritePreview } from './rpg/components/HeroSpritePreview';
@@ -21,7 +24,11 @@ import {
   TutorialTargetId,
   WorldMapTutorial,
 } from './rpg/components/WorldMapTutorial';
+import { evaluateAllAchievements } from './rpg/achievements';
+import { ARENA_TIERS, getArenaTierDef, isArenaTierUnlocked } from './rpg/arena';
+import { ArenaBattleReport } from './rpg/arenaEngine';
 import {
+  CARD_COMPOUND_LABELS,
   CARD_EFFECTS_DB,
   cardsEqual,
   doesCardFitEquipSlot,
@@ -45,7 +52,6 @@ import {
   REBIRTH_ZENY_COST,
   SKILLS_DB,
   STARTER_ARCHER_ARROWS,
-  findMapRoute,
   getAverageMapMobLevel,
   getBaseFirstJob,
   getFirstJobOptions,
@@ -103,6 +109,7 @@ import {
   JobTier,
   MapDifficulty,
   MapMasteryEarned,
+  MAX_ACCOUNT_CHARACTERS,
   PartyMemberBattleReport,
   PlayerCharacter,
   PronteraNpcId,
@@ -110,7 +117,7 @@ import {
   TacticalMode,
 } from './rpg/types';
 
-type AppScreen = 'CHAR_SELECT' | 'WORLD_MAP' | 'PVE_BATTLE' | 'PVP_POC';
+type AppScreen = 'CHAR_SELECT' | 'WORLD_MAP' | 'PVE_BATTLE' | 'ARENA_BATTLE' | 'PVP_POC';
 
 function addInventoryItems(
   inv: InventoryEntry[],
@@ -212,13 +219,19 @@ export default function App() {
   const [travelingState, setTravelingState] = useState<{
     fromMapId: string;
     targetMapId: string;
-    route: string[];
-    hops: number;
     startedAt: number;
     durationMs: number;
     progressPct: number;
   } | null>(null);
-  const [openedBoxResult, setOpenedBoxResult] = useState<MysteryBoxRollResult | null>(null);
+  const [openedBoxResult, setOpenedBoxResult] = useState<
+    (MysteryBoxRollResult & { isNewCard?: boolean }) | null
+  >(null);
+  const [showAchievements, setShowAchievements] = useState(false);
+  const [showArenaModal, setShowArenaModal] = useState(false);
+  const [arenaModalInitialTier, setArenaModalInitialTier] = useState<number | null>(null);
+  const [activeArenaTier, setActiveArenaTier] = useState<number>(1);
+  const [arenaBattleKey, setArenaBattleKey] = useState<number>(0);
+  const [arenaPartySnapshot, setArenaPartySnapshot] = useState<PlayerCharacter[]>([]);
   const searchingEncounterRef = useRef(searchingEncounter);
   searchingEncounterRef.current = searchingEncounter;
   const travelingStateRef = useRef(travelingState);
@@ -291,7 +304,11 @@ export default function App() {
   const handleAdminSetZeny = useCallback((nextZeny: number) => {
     if (!Number.isFinite(nextZeny)) return;
     const safe = Math.max(0, Math.min(999_999_999, Math.floor(nextZeny)));
-    setAccount((prev) => ({ ...prev, zeny: safe }));
+    setAccount((prev) => ({
+      ...prev,
+      zeny: safe,
+      maxZenyHeld: Math.max(prev.maxZenyHeld ?? 0, safe),
+    }));
   }, []);
 
   const handleAdminUnlockAllMaps = useCallback(() => {
@@ -313,6 +330,9 @@ export default function App() {
     setAccount(fresh);
     setOpenWindows([]);
     setActiveNpc(null);
+    setShowAchievements(false);
+    setShowArenaModal(false);
+    setArenaModalInitialTier(null);
     setSearchingEncounter(null);
     setTravelingState(null);
     setOpenedBoxResult(null);
@@ -377,9 +397,12 @@ export default function App() {
       );
       roAudio.unlock();
       roAudio.playRewardClaim();
+      const nextZeny = prev.zeny + reward.zeny;
       return {
         ...prev,
-        zeny: prev.zeny + reward.zeny,
+        zeny: nextZeny,
+        maxZenyHeld: Math.max(prev.maxZenyHeld ?? 0, nextZeny),
+        totalZenyEarned: (prev.totalZenyEarned ?? 0) + reward.zeny,
         inventory: nextInv,
         mapClaimedMasteryRewards: {
           ...prev.mapClaimedMasteryRewards,
@@ -387,6 +410,180 @@ export default function App() {
         },
       };
     });
+  }, []);
+
+  const handleClaimAchievement = useCallback((achievementId: string) => {
+    roAudio.unlock();
+    roAudio.playRewardClaim();
+    setAccount((prev) => {
+      const summary = evaluateAllAchievements(prev);
+      const found = summary.items.find((it) => it.def.id === achievementId);
+      if (!found || !found.claimable) return prev;
+      const nextClaimed = Array.from(new Set([...(prev.claimedAchievements ?? []), achievementId]));
+      return {
+        ...prev,
+        achievementPoints: (prev.achievementPoints ?? 0) + found.def.points,
+        claimedAchievements: nextClaimed,
+      };
+    });
+  }, []);
+
+  const handleClaimAllAchievements = useCallback(() => {
+    roAudio.unlock();
+    roAudio.playLevelUp();
+    setAccount((prev) => {
+      const summary = evaluateAllAchievements(prev);
+      const claimables = summary.items.filter((it) => it.claimable);
+      if (claimables.length === 0) return prev;
+      const totalPts = claimables.reduce((sum, it) => sum + it.def.points, 0);
+      const nextClaimed = Array.from(
+        new Set([...(prev.claimedAchievements ?? []), ...claimables.map((it) => it.def.id)])
+      );
+      return {
+        ...prev,
+        achievementPoints: (prev.achievementPoints ?? 0) + totalPts,
+        claimedAchievements: nextClaimed,
+      };
+    });
+  }, []);
+
+  const handleBuyAchievementShopItem = useCallback(
+    (itemId: number, costAp: number, openImmediately = false): boolean => {
+      const item = ITEMS_DB[itemId];
+      if (!item || costAp < 0) return false;
+      const latest = accountRef.current;
+      const effectiveCost = adminModeRef.current ? 0 : costAp;
+      if ((latest.achievementPoints ?? 0) < effectiveCost) return false;
+
+      const shouldOpenNow = openImmediately && isMysteryBoxItem(itemId);
+      if (!shouldOpenNow) {
+        const w = computeTotalAccountWeight(latest);
+        if (w.currentWeight + item.weight > w.maxWeight) {
+          return false;
+        }
+      }
+
+      roAudio.unlock();
+
+      if (shouldOpenNow) {
+        const rolled = rollMysteryBoxItem(itemId);
+        if (!rolled) return false;
+        const rolledDef = ITEMS_DB[rolled.itemId];
+        const isCardRoll = rolledDef?.category === 'card';
+        const prevCards = new Set(latest.discoveredCardIds ?? []);
+        const isNewCard = isCardRoll && !prevCards.has(rolled.itemId);
+
+        if (rolled.rarity === 'treasure') roAudio.playLevelUp();
+        else if (rolled.rarity === 'rare') roAudio.playRewardClaim();
+        else roAudio.playEquip();
+
+        setAccount((prev) => {
+          if ((prev.achievementPoints ?? 0) < effectiveCost) return prev;
+          const nextInv = addInventoryItems(prev.inventory, rolled.itemId, rolled.quantity);
+          const nextDiscovered = isCardRoll
+            ? Array.from(new Set([...(prev.discoveredCardIds ?? []), rolled.itemId]))
+            : prev.discoveredCardIds ?? [];
+          return {
+            ...prev,
+            achievementPoints: (prev.achievementPoints ?? 0) - effectiveCost,
+            inventory: nextInv,
+            boxesOpened: (prev.boxesOpened ?? 0) + 1,
+            discoveredCardIds: nextDiscovered,
+          };
+        });
+        setOpenedBoxResult({ ...rolled, isNewCard });
+        return true;
+      }
+
+      roAudio.playCoin();
+      setAccount((prev) => {
+        if ((prev.achievementPoints ?? 0) < effectiveCost) return prev;
+        const w = computeTotalAccountWeight(prev);
+        if (w.currentWeight + item.weight > w.maxWeight) return prev;
+        return {
+          ...prev,
+          achievementPoints: (prev.achievementPoints ?? 0) - effectiveCost,
+          inventory: addInventoryItems(prev.inventory, itemId, 1),
+        };
+      });
+      return true;
+    },
+    []
+  );
+
+  const handleStartArenaMatch = useCallback(
+    (tier: number) => {
+      const latest = accountRef.current;
+      const tierDef = getArenaTierDef(tier);
+      if (!tierDef) return;
+      if (!isArenaTierUnlocked(tier, latest.arenaClearedTiers, adminModeRef.current)) return;
+
+      const byId = new Map(latest.characters.map((c) => [c.id, c]));
+      const activeParty = latest.partyIds
+        .slice(0, latest.unlockedPartySlots)
+        .map((id) => byId.get(id))
+        .filter((c): c is PlayerCharacter => Boolean(c));
+      if (activeParty.length === 0) return;
+
+      roAudio.unlock();
+      closeAllWindows();
+      setActiveNpc(null);
+      setShowAchievements(false);
+      setShowArenaModal(false);
+      setSearchingEncounter(null);
+      setTravelingState(null);
+      setArenaPartySnapshot(activeParty);
+      setActiveArenaTier(tier);
+      setArenaBattleKey((k) => k + 1);
+      setScreen('ARENA_BATTLE');
+    },
+    [closeAllWindows]
+  );
+
+  const handleArenaComplete = useCallback((report: ArenaBattleReport): ArenaCompletionResult => {
+    const latest = accountRef.current;
+    const tierDef = getArenaTierDef(report.tier);
+    const prevCleared = latest.arenaClearedTiers ?? [];
+    const isFirstClear = Boolean(report.victory && tierDef && !prevCleared.includes(report.tier));
+    const firstClearReward = isFirstClear && tierDef ? tierDef.rewards : null;
+    const unlockedNextTier =
+      isFirstClear && report.tier < ARENA_TIERS.length ? report.tier + 1 : null;
+
+    setAccount((prev) => {
+      const curCleared = prev.arenaClearedTiers ?? [];
+      const shouldGrantReward = Boolean(
+        report.victory && tierDef && !curCleared.includes(report.tier)
+      );
+
+      let nextInv = prev.inventory;
+      let nextZeny = prev.zeny;
+      let nextAp = prev.achievementPoints ?? 0;
+      let nextCleared = curCleared;
+
+      if (shouldGrantReward && tierDef) {
+        nextCleared = Array.from(new Set([...curCleared, report.tier])).sort((a, b) => a - b);
+        nextZeny += tierDef.rewards.zeny;
+        nextAp += tierDef.rewards.achievementPoints;
+        for (const it of tierDef.rewards.items) {
+          nextInv = addInventoryItems(nextInv, it.itemId, it.quantity);
+        }
+      }
+
+      return {
+        ...prev,
+        zeny: nextZeny,
+        maxZenyHeld: Math.max(prev.maxZenyHeld ?? 0, nextZeny),
+        totalZenyEarned:
+          (prev.totalZenyEarned ?? 0) + (shouldGrantReward && tierDef ? tierDef.rewards.zeny : 0),
+        achievementPoints: nextAp,
+        inventory: nextInv,
+        arenaClearedTiers: nextCleared,
+        arenaTotalWins: (prev.arenaTotalWins ?? 0) + (report.victory ? 1 : 0),
+        arenaTotalMatches: (prev.arenaTotalMatches ?? 0) + 1,
+      };
+    });
+
+    return { firstClearReward, unlockedNextTier };
   }, []);
 
   // Targeted startup asset preloading with initial loading screen (avoids mobile jank on boot)
@@ -584,15 +781,18 @@ export default function App() {
     }) => {
       const novice = createNoviceCharacter(params);
       setAccount((prev) => {
+        if (prev.characters.length >= MAX_ACCOUNT_CHARACTERS) return prev;
         const nextPartyIds =
           prev.partyIds.length < prev.unlockedPartySlots
             ? [...prev.partyIds, novice.id]
             : prev.partyIds;
+        const nextPlayedJobs = Array.from(new Set([...(prev.playedJobs ?? []), novice.job]));
         return {
           ...prev,
           characters: [...prev.characters, novice],
           partyIds: nextPartyIds,
           selectedCharId: novice.id,
+          playedJobs: nextPlayedJobs,
         };
       });
       setCharSelectOpenCreate(false);
@@ -982,13 +1182,18 @@ export default function App() {
     if (!item || item.category !== 'usable') return;
     roAudio.unlock();
 
-    // Old Blue Box (603) & Old Violet Box (617): open for a random Pre-Renewal item!
+    // Old Blue Box (603), Old Violet Box (617) & Old Card Album (616): open for a random Pre-Renewal item/card!
     if (isMysteryBoxItem(itemId)) {
       const currentEntry = accountRef.current.inventory.find((e) => e.itemId === itemId);
       if (!currentEntry || currentEntry.quantity <= 0) return;
 
       const rolled = rollMysteryBoxItem(itemId);
       if (!rolled) return;
+
+      const rolledDef = ITEMS_DB[rolled.itemId];
+      const isCardRoll = rolledDef?.category === 'card';
+      const isNewCard =
+        isCardRoll && !(accountRef.current.discoveredCardIds ?? []).includes(rolled.itemId);
 
       if (rolled.rarity === 'treasure') roAudio.playLevelUp();
       else if (rolled.rarity === 'rare') roAudio.playRewardClaim();
@@ -999,12 +1204,17 @@ export default function App() {
         if (!entry || entry.quantity <= 0) return prev;
         let nextInv = removeInventoryItem(prev.inventory, itemId, 1);
         nextInv = addInventoryItems(nextInv, rolled.itemId, rolled.quantity);
+        const nextDiscovered = isCardRoll
+          ? Array.from(new Set([...(prev.discoveredCardIds ?? []), rolled.itemId]))
+          : prev.discoveredCardIds ?? [];
         return {
           ...prev,
           inventory: nextInv,
+          boxesOpened: (prev.boxesOpened ?? 0) + 1,
+          discoveredCardIds: nextDiscovered,
         };
       });
-      setOpenedBoxResult(rolled);
+      setOpenedBoxResult({ ...rolled, isNewCard });
       return;
     }
 
@@ -1290,10 +1500,14 @@ export default function App() {
         );
         if (!entry || entry.quantity <= 0) return prev;
         const sellQty = Math.min(entry.quantity, quantity);
+        const earned = unitSellPrice * sellQty;
+        const nextZeny = prev.zeny + earned;
         return {
           ...prev,
           inventory: removeInventoryItem(prev.inventory, itemId, sellQty, targetRef, targetCards),
-          zeny: prev.zeny + unitSellPrice * sellQty,
+          zeny: nextZeny,
+          maxZenyHeld: Math.max(prev.maxZenyHeld ?? 0, nextZeny),
+          totalZenyEarned: (prev.totalZenyEarned ?? 0) + earned,
         };
       });
     },
@@ -1445,15 +1659,11 @@ export default function App() {
       });
       return;
     }
-    const route = findMapRoute(latest.currentMapId, targetMapId);
-    const hops = Math.max(1, route.length - 1);
-    const range = getTravelDurationRangeSec(hops);
+    const range = getTravelDurationRangeSec(1);
     const durationMs = Math.round((range.min + Math.random() * (range.max - range.min)) * 1000);
     setTravelingState({
       fromMapId: latest.currentMapId,
       targetMapId,
-      route,
-      hops,
       startedAt: Date.now(),
       durationMs,
       progressPct: 0,
@@ -1871,6 +2081,7 @@ export default function App() {
           zeny: prev.zeny - cfg.zenyCost,
           inventory: nextInv,
           characters: nextChars,
+          maxRefineAchieved: Math.max(prev.maxRefineAchieved ?? 0, success ? nextRefine : 0),
         };
       });
 
@@ -2006,11 +2217,17 @@ export default function App() {
         reborn.hp = d.maxHp;
         reborn.sp = d.maxSp;
 
+        const nextPlayedJobs: RpgJobClass[] = Array.from(
+          new Set<RpgJobClass>([...(prev.playedJobs ?? []), target.job, 'high_novice'])
+        );
         return {
           ...prev,
           zeny: prev.zeny - rebirthCost,
           characters: prev.characters.map((c) => (c.id === charId ? reborn : c)),
           inventory: nextInv,
+          playedJobs: nextPlayedJobs,
+          totalRebirths: (prev.totalRebirths ?? 0) + 1,
+          reachedNormal99: true,
         };
       }
 
@@ -2080,10 +2297,14 @@ export default function App() {
       updated.hp = d.maxHp;
       updated.sp = d.maxSp;
 
+      const nextPlayedJobs = Array.from(
+        new Set([...(prev.playedJobs ?? []), newJob, getBaseFirstJob(newJob)])
+      );
       return {
         ...prev,
         characters: prev.characters.map((c) => (c.id === charId ? updated : c)),
         inventory: nextInv,
+        playedJobs: nextPlayedJobs,
       };
     });
     openOrFocusWindow(didRebirth ? 'status' : 'skills');
@@ -2546,6 +2767,17 @@ export default function App() {
             ? prev.savedMapId
             : prev.currentMapId;
 
+        const nextZeny = Math.max(0, prev.zeny + rawReport.zenyGained);
+        const droppedCards = rawReport.drops
+          .filter((d) => ITEMS_DB[d.itemId]?.category === 'card')
+          .map((d) => d.itemId);
+        const nextDiscoveredCardIds =
+          droppedCards.length > 0
+            ? Array.from(new Set([...(prev.discoveredCardIds ?? []), ...droppedCards]))
+            : prev.discoveredCardIds ?? [];
+        const anyNormal99 = nextChars.some((c) => c.baseLevel >= 99 && !isTranscendentJob(c.job));
+        const anyTrans99 = nextChars.some((c) => c.baseLevel >= 99 && isTranscendentJob(c.job));
+
         return {
           ...prev,
           currentMapId: nextCurrentMapId,
@@ -2562,7 +2794,12 @@ export default function App() {
           mapDifficultyProgress: nextMapDifficultyProgress,
           mapCompletedDifficulties: nextMapCompletedDifficulties,
           inventory: nextInv,
-          zeny: Math.max(0, prev.zeny + rawReport.zenyGained),
+          zeny: nextZeny,
+          maxZenyHeld: Math.max(prev.maxZenyHeld ?? 0, nextZeny),
+          totalZenyEarned: (prev.totalZenyEarned ?? 0) + Math.max(0, rawReport.zenyGained),
+          discoveredCardIds: nextDiscoveredCardIds,
+          reachedNormal99: Boolean(prev.reachedNormal99 || anyNormal99),
+          reachedTrans99: Boolean(prev.reachedTrans99 || anyTrans99),
           bestiary: nextBestiary,
         };
       });
@@ -2728,6 +2965,7 @@ export default function App() {
 
   const travelingOverlay = travelingState
     ? (() => {
+        const fromMap = MAPS_DB[travelingState.fromMapId] ?? currentMap;
         const targetMap = MAPS_DB[travelingState.targetMapId] ?? currentMap;
         const remainingSec = Math.max(
           0.1,
@@ -2748,9 +2986,6 @@ export default function App() {
                   <span className="font-display truncate text-xs font-bold tracking-widest text-emerald-100">
                     VIAJANDO PARA {targetMap.id.toUpperCase()}
                   </span>
-                  <span className="font-mono-num shrink-0 rounded bg-emerald-950/90 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                    {travelingState.hops} {travelingState.hops === 1 ? 'mapa' : 'mapas'}
-                  </span>
                 </div>
                 <button
                   onClick={handleCancelTravel}
@@ -2762,35 +2997,15 @@ export default function App() {
               </div>
 
               <div className="p-4 text-center sm:p-5">
-                {/* Full Shortest-Path Route Breadcrumbs */}
-                <div className="mb-3 rounded border border-[#c8a15a]/25 bg-[#120e0b] px-3 py-2">
-                  <div className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[#9b896e]">
-                    Rota Percorrida
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px]">
-                    {travelingState.route.map((mapId, idx) => {
-                      const mDef = MAPS_DB[mapId];
-                      const isStart = idx === 0;
-                      const isEnd = idx === travelingState.route.length - 1;
-                      return (
-                        <span key={`${mapId}_${idx}`} className="inline-flex items-center gap-1.5">
-                          <span
-                            title={mDef?.name ?? mapId}
-                            className={`rounded border px-2 py-0.5 font-bold ${
-                              isEnd
-                                ? 'border-emerald-400/75 bg-emerald-950/75 text-emerald-200'
-                                : isStart
-                                  ? 'border-[#c8a15a]/45 bg-[#1f1812] text-[#f3e1be]'
-                                  : 'border-[#c8a15a]/25 bg-[#16110d] text-[#a79579]'
-                            }`}
-                          >
-                            {mDef?.name ?? mapId}
-                          </span>
-                          {!isEnd && <ArrowRight className="h-3 w-3 shrink-0 text-emerald-400" />}
-                        </span>
-                      );
-                    })}
-                  </div>
+                {/* Direct Origin -> Destination Indicator */}
+                <div className="mb-3 flex flex-wrap items-center justify-center gap-2 rounded border border-[#c8a15a]/25 bg-[#120e0b] px-3 py-2 text-[11px]">
+                  <span className="rounded border border-[#c8a15a]/45 bg-[#1f1812] px-2 py-0.5 font-bold text-[#f3e1be]">
+                    {fromMap.name}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span className="rounded border border-emerald-400/75 bg-emerald-950/75 px-2 py-0.5 font-bold text-emerald-200">
+                    {targetMap.name}
+                  </span>
                 </div>
 
                 {/* Traveling Party Sprites */}
@@ -2944,6 +3159,8 @@ export default function App() {
         const rolledItem = ITEMS_DB[openedBoxResult.itemId];
         if (!boxItem || !rolledItem) return null;
         const isViolet = openedBoxResult.boxId === 617;
+        const isCardAlbum = openedBoxResult.boxId === 616;
+        const cardEffect = rolledItem.category === 'card' ? CARD_EFFECTS_DB[rolledItem.id] : null;
         const remainingBoxes =
           account.inventory.find((e) => e.itemId === openedBoxResult.boxId)?.quantity ?? 0;
 
@@ -2952,27 +3169,37 @@ export default function App() {
           { label: string; badge: string; ring: string; glow: string }
         > = {
           common: {
-            label: 'Comum',
+            label: isCardAlbum ? 'Carta Comum' : 'Comum',
             badge: 'border-slate-400/50 bg-slate-800/75 text-slate-200',
             ring: 'border-[#c8a15a]/45',
             glow: 'from-slate-500/10 to-transparent',
           },
           uncommon: {
-            label: 'Incomum',
+            label: isCardAlbum ? 'Carta Incomum' : 'Incomum',
             badge: 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200',
             ring: 'border-emerald-400/60',
             glow: 'from-emerald-500/15 to-transparent',
           },
           rare: {
-            label: 'Raro',
-            badge: isViolet
-              ? 'border-fuchsia-400/70 bg-purple-950/85 text-fuchsia-200'
-              : 'border-sky-400/70 bg-sky-950/85 text-sky-200',
-            ring: isViolet ? 'border-fuchsia-400/75' : 'border-sky-400/75',
-            glow: isViolet ? 'from-fuchsia-500/20 to-transparent' : 'from-sky-500/20 to-transparent',
+            label: isCardAlbum ? 'Carta Rara' : 'Raro',
+            badge: isCardAlbum
+              ? 'border-amber-300/80 bg-amber-950/85 text-amber-200'
+              : isViolet
+                ? 'border-fuchsia-400/70 bg-purple-950/85 text-fuchsia-200'
+                : 'border-sky-400/70 bg-sky-950/85 text-sky-200',
+            ring: isCardAlbum
+              ? 'border-amber-300/80'
+              : isViolet
+                ? 'border-fuchsia-400/75'
+                : 'border-sky-400/75',
+            glow: isCardAlbum
+              ? 'from-amber-400/20 to-transparent'
+              : isViolet
+                ? 'from-fuchsia-500/20 to-transparent'
+                : 'from-sky-500/20 to-transparent',
           },
           treasure: {
-            label: 'Tesouro!',
+            label: isCardAlbum ? 'Carta MVP / Lendária!' : 'Tesouro!',
             badge: 'border-amber-300/85 bg-amber-950/90 text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.35)]',
             ring: 'border-amber-300/85',
             glow: 'from-amber-400/25 to-transparent',
@@ -2991,14 +3218,20 @@ export default function App() {
             <div
               onClick={(e) => e.stopPropagation()}
               className={`w-full max-w-md overflow-hidden rounded-xl border-2 bg-gradient-to-b from-[#1e1713] to-[#120d0a] shadow-[0_24px_60px_rgba(0,0,0,0.85)] ${
-                isViolet ? 'border-purple-400/75' : 'border-sky-400/75'
+                isCardAlbum
+                  ? 'border-amber-300/85'
+                  : isViolet
+                    ? 'border-purple-400/75'
+                    : 'border-sky-400/75'
               }`}
             >
               <div
                 className={`flex items-center justify-between border-b px-4 py-2.5 ${
-                  isViolet
-                    ? 'border-purple-400/35 bg-gradient-to-r from-[#2e1640] via-[#3c1c54] to-[#261136]'
-                    : 'border-sky-400/35 bg-gradient-to-r from-[#132944] via-[#1a3a5e] to-[#0f2036]'
+                  isCardAlbum
+                    ? 'border-amber-400/40 bg-gradient-to-r from-[#3b2509] via-[#59380f] to-[#2e1c07]'
+                    : isViolet
+                      ? 'border-purple-400/35 bg-gradient-to-r from-[#2e1640] via-[#3c1c54] to-[#261136]'
+                      : 'border-sky-400/35 bg-gradient-to-r from-[#132944] via-[#1a3a5e] to-[#0f2036]'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -3009,10 +3242,12 @@ export default function App() {
                   />
                   <div>
                     <div className="font-cinzel text-xs font-bold tracking-wider text-white">
-                      {boxItem.name} Aberta!
+                      {isCardAlbum ? `${boxItem.name} Aberto!` : `${boxItem.name} Aberta!`}
                     </div>
                     <div className="text-[10px] text-white/70">
-                      Tabela Clássica Pre-Renewal
+                      {isCardAlbum
+                        ? 'Sorteio de Cartas Clássicas Pre-Renewal'
+                        : 'Tabela Clássica Pre-Renewal'}
                     </div>
                   </div>
                 </div>
@@ -3029,13 +3264,18 @@ export default function App() {
               </div>
 
               <div className={`relative bg-gradient-to-b ${rs.glow} px-5 py-5 text-center`}>
-                <div className="mb-3 flex items-center justify-center">
+                <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5">
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${rs.badge}`}
                   >
                     <Sparkles className="h-3 w-3" />
                     {rs.label}
                   </span>
+                  {openedBoxResult.isNewCard && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-950/90 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200">
+                      Nova Carta na Coleção!
+                    </span>
+                  )}
                 </div>
 
                 <div
@@ -3056,7 +3296,16 @@ export default function App() {
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-xs leading-relaxed text-[#cbb89a]">
+                {cardEffect && (
+                  <div className="mt-2 rounded-lg border border-amber-400/35 bg-[#1b140d] px-3 py-2 text-left text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <span>Carta de Equipamento</span>
+                      <span>{CARD_COMPOUND_LABELS[cardEffect.compoundSlot]}</span>
+                    </div>
+                    <div className="mt-1 font-medium text-[#f5e7cb]">{cardEffect.summary}</div>
+                  </div>
+                )}
+                <div className="mt-1.5 text-xs leading-relaxed text-[#cbb89a]">
                   {rolledItem.description}
                 </div>
                 <div className="mt-2.5 text-[11px] text-emerald-300/90">
@@ -3070,13 +3319,16 @@ export default function App() {
                         handleUseItem(selectedChar?.id ?? '', openedBoxResult.boxId);
                       }}
                       className={`flex items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-extrabold text-white transition active:scale-[0.98] cursor-pointer ${
-                        isViolet
-                          ? 'border-purple-300/80 bg-gradient-to-b from-purple-700 to-purple-900 hover:brightness-115'
-                          : 'border-sky-300/80 bg-gradient-to-b from-sky-700 to-sky-900 hover:brightness-115'
+                        isCardAlbum
+                          ? 'border-amber-300/80 bg-gradient-to-b from-amber-600 to-amber-800 hover:brightness-115'
+                          : isViolet
+                            ? 'border-purple-300/80 bg-gradient-to-b from-purple-700 to-purple-900 hover:brightness-115'
+                            : 'border-sky-300/80 bg-gradient-to-b from-sky-700 to-sky-900 hover:brightness-115'
                       }`}
                     >
                       <Gift className="h-3.5 w-3.5" />
-                      Abrir Outra ({remainingBoxes} restante{remainingBoxes > 1 ? 's' : ''})
+                      {isCardAlbum ? 'Abrir Outro' : 'Abrir Outra'} ({remainingBoxes} restante
+                      {remainingBoxes > 1 ? 's' : ''})
                     </button>
                   )}
                   <button
@@ -3122,6 +3374,25 @@ export default function App() {
         <PvpPocMode onBackToRpg={() => setScreen(prevScreenBeforePvp)} />
         {loadingOverlay}
       </>
+    );
+  }
+
+  if (screen === 'ARENA_BATTLE' && arenaPartySnapshot.length > 0) {
+    const tierDef = getArenaTierDef(activeArenaTier) ?? ARENA_TIERS[0];
+    return (
+      <ArenaBattleView
+        key={`arena_${tierDef.tier}_${arenaBattleKey}`}
+        partyMembers={arenaPartySnapshot}
+        tierDef={tierDef}
+        onComplete={handleArenaComplete}
+        onRematch={() => handleStartArenaMatch(tierDef.tier)}
+        onChallengeNextTier={(nextTier) => handleStartArenaMatch(nextTier)}
+        onExitArena={() => {
+          setScreen('WORLD_MAP');
+          setArenaModalInitialTier(tierDef.tier);
+          setShowArenaModal(true);
+        }}
+      />
     );
   }
 
@@ -3212,6 +3483,8 @@ export default function App() {
             setTravelingState(null);
             closeAllWindows();
             setActiveNpc(null);
+            setShowAchievements(false);
+            setShowArenaModal(false);
             setTutorialOpen(false);
             setTutorialTargetId(null);
             setCharSelectOpenCreate(false);
@@ -3219,6 +3492,17 @@ export default function App() {
           }}
           onOpenPvpPoc={handleOpenPvpPoc}
           onOpenTutorial={handleOpenTutorial}
+          onOpenAchievements={() => {
+            setActiveNpc(null);
+            setShowArenaModal(false);
+            setShowAchievements(true);
+          }}
+          onOpenArena={() => {
+            setActiveNpc(null);
+            setShowAchievements(false);
+            setArenaModalInitialTier(null);
+            setShowArenaModal(true);
+          }}
           tutorialOpen={tutorialOpen}
           tutorialTargetId={tutorialTargetId}
         />
@@ -3273,6 +3557,7 @@ export default function App() {
           npcId={activeNpc}
           account={account}
           selectedChar={selectedChar}
+          adminMode={adminMode}
           onClose={() => setActiveNpc(null)}
           onSwitchChar={handleSwitchChar}
           onSaveRespawnPoint={handleSaveRespawnPoint}
@@ -3282,10 +3567,39 @@ export default function App() {
           onWithdrawStorage={handleWithdrawStorage}
           onKafraTeleport={handleKafraTeleport}
           onBuyItem={handleBuyItem}
+          onBuyAchievementShopItem={handleBuyAchievementShopItem}
+          onOpenAchievements={() => {
+            setActiveNpc(null);
+            setShowAchievements(true);
+          }}
           onEquipItem={handleEquipItem}
           onSellItem={handleSellItem}
           onRefineEquipment={handleRefineEquipment}
           onConvertRoughOre={handleConvertRoughOre}
+        />
+
+        <AchievementsModal
+          open={showAchievements}
+          account={account}
+          onClose={() => setShowAchievements(false)}
+          onClaimAchievement={handleClaimAchievement}
+          onClaimAllAchievements={handleClaimAllAchievements}
+          onOpenAchievementShop={() => {
+            setShowAchievements(false);
+            closeAllWindows();
+            setActiveNpc('achievement_master');
+          }}
+        />
+
+        <ArenaModal
+          open={showArenaModal}
+          account={account}
+          partyMembers={partyMembers}
+          adminMode={adminMode}
+          initialTier={arenaModalInitialTier}
+          onClose={() => setShowArenaModal(false)}
+          onStartArenaMatch={handleStartArenaMatch}
+          onOpenPartyWindow={() => openOrFocusWindow('party')}
         />
 
         {searchingOverlay}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Armchair,
@@ -35,6 +35,7 @@ import {
   Star,
   Swords,
   Trash2,
+  Trophy,
   Unlock,
   Users,
   Volume2,
@@ -46,6 +47,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { roAudio } from '../../game/audio';
+import { evaluateAllAchievements } from '../achievements';
 import {
   ALL_MAP_DIFFICULTIES,
   ASPD_POTION_IDS,
@@ -135,6 +137,8 @@ interface WorldMapHubProps {
   onBackToCharSelect: () => void;
   onOpenPvpPoc: () => void;
   onOpenTutorial: () => void;
+  onOpenAchievements: () => void;
+  onOpenArena: () => void;
   tutorialOpen?: boolean;
   tutorialTargetId?: TutorialTargetId | null;
 }
@@ -200,6 +204,8 @@ export function WorldMapHub({
   onBackToCharSelect,
   onOpenPvpPoc,
   onOpenTutorial,
+  onOpenAchievements,
+  onOpenArena,
   tutorialOpen = false,
   tutorialTargetId = null,
 }: WorldMapHubProps) {
@@ -222,7 +228,7 @@ export function WorldMapHub({
     dropRatePct?: number;
     extraNote?: string;
   } | null>(null);
-  const [showFavoritesPopover, setShowFavoritesPopover] = useState(false);
+  const achievementSummary = useMemo(() => evaluateAllAchievements(account), [account]);
   const [mobileTab, setMobileTab] = useState<'map' | 'info' | 'shop'>('map');
   const [showMonsters, setShowMonsters] = useState(true);
   const [showNpcs, setShowNpcs] = useState(true);
@@ -882,19 +888,18 @@ export function WorldMapHub({
             </button>
           )}
 
-          {/* Quick Map Search (Lupa), Item Search (Lupa) & Quick Favorites Popover — accessible from any mobile tab or desktop */}
+          {/* Quick Map Search (Lupa), Item Search (Lupa) & Achievements (Conquistas) — accessible from any mobile tab or desktop */}
           <div className="relative flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 roAudio.playUiOpen();
-                setShowFavoritesPopover(false);
                 setShowItemSearch(false);
                 setMapSearchInitialId(null);
                 setShowMapSearch(true);
               }}
-              aria-label="Pesquisar mapas, monstros e drops"
-              title="Pesquisar mapas, monstros ou itens dropados"
+              aria-label="Pesquisar mapas e monstros"
+              title="Pesquisar mapas e monstros"
               className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#f0c774]/65 bg-[#261d13] px-2 text-[11px] font-extrabold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#342718] cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
@@ -905,7 +910,6 @@ export function WorldMapHub({
               type="button"
               onClick={() => {
                 roAudio.playUiOpen();
-                setShowFavoritesPopover(false);
                 setShowMapSearch(false);
                 setShowItemSearch(true);
               }}
@@ -917,158 +921,54 @@ export function WorldMapHub({
               <span className="hidden md:inline">Itens</span>
             </button>
 
-            {(() => {
-              const favIds = (account.favoriteMaps ?? []).filter((id) => Boolean(MAPS_DB[id]));
-              return (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      roAudio.playUiClick();
-                      setShowFavoritesPopover((v) => !v);
-                    }}
-                    aria-label={`Mapas favoritos (${favIds.length})`}
-                    title="Acesso rápido aos mapas favoritos"
-                    className={`flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-extrabold transition cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5 ${
-                      showFavoritesPopover || favIds.length > 0
-                        ? 'border-rose-400/60 bg-[#2a151c] text-rose-200 hover:border-rose-300 hover:bg-[#381b25]'
-                        : 'border-[#c8a15a]/40 bg-[#1a140f] text-[#b9a78a] hover:border-rose-300/60 hover:text-rose-200'
-                    }`}
-                  >
-                    <Heart
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        favIds.length > 0 ? 'fill-rose-400 text-rose-300' : ''
-                      }`}
-                    />
-                    {favIds.length > 0 && (
-                      <span className="font-mono-num text-[10.5px]">{favIds.length}</span>
-                    )}
-                  </button>
+            <button
+              type="button"
+              onClick={() => {
+                roAudio.playUiOpen();
+                setShowMapSearch(false);
+                setShowItemSearch(false);
+                onOpenArena();
+              }}
+              aria-label={`Arena PvP (${(account.arenaClearedTiers ?? []).length}/10 níveis concluídos)`}
+              title={`Arena PvP 4v4 vs CPU — ${(account.arenaClearedTiers ?? []).length}/10 níveis vencidos`}
+              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-orange-400/70 bg-gradient-to-b from-[#3d1b12] to-[#24100b] px-2 text-[11px] font-extrabold text-orange-100 transition hover:border-orange-300 hover:brightness-115 cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5"
+            >
+              <Swords className="h-3.5 w-3.5 shrink-0 text-orange-300" />
+              <span className="hidden md:inline">Arena</span>
+            </button>
 
-                  {showFavoritesPopover && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-40"
-                        onClick={() => setShowFavoritesPopover(false)}
-                      />
-                      <div className="absolute top-[calc(100%+6px)] right-0 z-50 w-72 overflow-hidden rounded-lg border-2 border-[#d4b06b] bg-[#18120e] shadow-2xl sm:w-80">
-                        <div className="flex items-center justify-between border-b border-[#c8a15a]/30 bg-[#221a12] px-3 py-2">
-                          <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-200">
-                            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-300" />
-                            <span>Mapas Favoritos ({favIds.length})</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowFavoritesPopover(false)}
-                            aria-label="Fechar favoritos"
-                            className="rounded p-1 text-[#cbb89a] hover:text-white cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        {favIds.length === 0 ? (
-                          <div className="p-4 text-center text-xs text-[#a8967a]">
-                            <p className="font-bold text-[#e6d5b8]">Nenhum favorito salvo</p>
-                            <p className="mt-1 text-[11px]">
-                              Toque no coração no painel do mapa ou na busca de mapas para acesso rápido.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowFavoritesPopover(false);
-                                setMapSearchInitialId(null);
-                                setShowMapSearch(true);
-                              }}
-                              className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-[#f0c774]/60 bg-[#2c2115] px-3 py-1.5 text-[11px] font-bold text-[#fef08a] hover:bg-[#3a2b1b] cursor-pointer"
-                            >
-                              <Search className="h-3.5 w-3.5" />
-                              Explorar Mapas
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="max-h-72 divide-y divide-[#c8a15a]/15 overflow-y-auto">
-                            {favIds.map((favId) => {
-                              const fMap = MAPS_DB[favId];
-                              if (!fMap) return null;
-                              const isHere = account.currentMapId === favId;
-                              const isUnlocked = account.unlockedMaps.includes(favId);
-                              const fEval = !fMap.isTown
-                                ? evaluateMapLevelMatch(favId, selectedChar.baseLevel)
-                                : null;
-                              const cost = adminMode ? 0 : getMapUnlockCost(favId);
-                              return (
-                                <div
-                                  key={`fav_pop_${favId}`}
-                                  className="flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-[#221a12]"
-                                >
-                                  <button
-                                    type="button"
-                                    disabled={isHere || (isUnlocked && isTraveling)}
-                                    onClick={() => {
-                                      setShowFavoritesPopover(false);
-                                      if (isUnlocked) {
-                                        onTravelToMap(favId);
-                                      } else {
-                                        setMapSearchInitialId(favId);
-                                        setShowMapSearch(true);
-                                      }
-                                    }}
-                                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default cursor-pointer"
-                                  >
-                                    <img
-                                      src={fMap.minimapUrl}
-                                      alt=""
-                                      referrerPolicy="no-referrer"
-                                      className="h-9 w-9 shrink-0 rounded border border-[#c8a15a]/40 object-cover"
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1 truncate text-xs font-extrabold text-[#fff4de]">
-                                        {!isUnlocked && <Lock className="h-3 w-3 shrink-0 text-[#c8a15a]" />}
-                                        <span className="truncate">{fMap.name}</span>
-                                      </div>
-                                      <div className="flex items-center gap-1.5 text-[10px] text-[#a8967a]">
-                                        <span className="font-mono-num text-[#d6be93]">{fMap.id}</span>
-                                        {isHere ? (
-                                          <span className="font-bold text-emerald-300">· Atual</span>
-                                        ) : !isUnlocked ? (
-                                          <span className="font-mono-num text-amber-300">
-                                            · {adminMode ? 'Grátis' : `${cost} pts`}
-                                          </span>
-                                        ) : fEval ? (
-                                          <span
-                                            className={`font-mono-num font-semibold ${
-                                              fEval.hasPenalty ? 'text-amber-300' : 'text-emerald-300'
-                                            }`}
-                                          >
-                                            · {fEval.hasPenalty ? `~${fEval.weightedExpPct}% EXP` : '100% EXP'}
-                                          </span>
-                                        ) : (
-                                          <span className="text-sky-300">· Cidade</span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onToggleFavoriteMap(favId)}
-                                    aria-label={`Remover ${fMap.name} dos favoritos`}
-                                    title="Remover dos favoritos"
-                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-rose-300 hover:bg-rose-950/60 hover:text-rose-200 cursor-pointer"
-                                  >
-                                    <Heart className="h-3.5 w-3.5 fill-rose-400" />
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </>
-              );
-            })()}
+            <button
+              type="button"
+              onClick={() => {
+                roAudio.playUiOpen();
+                setShowMapSearch(false);
+                setShowItemSearch(false);
+                onOpenAchievements();
+              }}
+              aria-label={`Conquistas (${achievementSummary.claimableCount} disponíveis para resgatar)`}
+              title={
+                achievementSummary.claimableCount > 0
+                  ? `Conquistas — ${achievementSummary.claimableCount} recompensa(s) pronta(s) para resgatar! (${account.achievementPoints ?? 0} AP)`
+                  : `Conquistas (${achievementSummary.unlockedCount}/${achievementSummary.items.length}) · ${account.achievementPoints ?? 0} AP`
+              }
+              className={`relative flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2 text-[11px] font-extrabold transition cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5 ${
+                achievementSummary.claimableCount > 0
+                  ? 'border-amber-300/85 bg-gradient-to-b from-[#3d2911] to-[#26180a] text-[#fef08a] shadow-[0_0_12px_rgba(251,191,36,0.35)] hover:border-[#fef08a] hover:brightness-110'
+                  : 'border-[#c8a15a]/55 bg-[#201811] text-[#f3dfb8] hover:border-amber-300/75 hover:bg-[#2d2115] hover:text-[#fef08a]'
+              }`}
+            >
+              <Trophy
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  achievementSummary.claimableCount > 0 ? 'text-amber-300 animate-pulse' : 'text-amber-400/90'
+                }`}
+              />
+              <span className="hidden md:inline">Conquistas</span>
+              {achievementSummary.claimableCount > 0 && (
+                <span className="font-mono-num flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-black leading-none text-[#1c1208] shadow">
+                  {achievementSummary.claimableCount}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="font-mono-num shrink-0 rounded border border-[#c8a15a]/40 bg-[#14100c] px-2.5 py-1 text-[11px] font-bold text-[#fde68a] sm:px-3 sm:py-1.5 sm:text-xs">
@@ -1989,58 +1889,6 @@ export function WorldMapHub({
             data-tutorial-id="explore-action"
             className="w-full max-w-4xl shrink-0 space-y-2 rounded-lg border border-[#c8a15a]/40 bg-[#17120e] px-3.5 py-2.5 shadow-lg"
           >
-            {/* Quick-Access Favorite Maps Strip (1-tap jump!) */}
-            {(() => {
-              const favMaps = (account.favoriteMaps ?? [])
-                .map((id) => MAPS_DB[id])
-                .filter((m): m is NonNullable<typeof m> => Boolean(m));
-              if (favMaps.length === 0) return null;
-              return (
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  <span className="flex shrink-0 items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-rose-300">
-                    <Heart className="h-3 w-3 fill-rose-400 text-rose-300" />
-                    <span className="hidden sm:inline">Favoritos:</span>
-                  </span>
-                  {favMaps.map((fm) => {
-                    const isHere = account.currentMapId === fm.id;
-                    const isUnlocked = account.unlockedMaps.includes(fm.id);
-                    return (
-                      <button
-                        key={`fav_chip_${fm.id}`}
-                        type="button"
-                        disabled={isHere || (isUnlocked && isTraveling)}
-                        onClick={() => {
-                          if (isUnlocked) {
-                            onTravelToMap(fm.id);
-                          } else {
-                            roAudio.playUiOpen();
-                            setMapSearchInitialId(fm.id);
-                            setShowMapSearch(true);
-                          }
-                        }}
-                        title={
-                          isHere
-                            ? `Você já está em ${fm.name}`
-                            : isUnlocked
-                              ? `Viajar rapidamente para ${fm.name} (${fm.id})`
-                              : `Abrir detalhes e liberar ${fm.name} (${fm.id})`
-                        }
-                        className={`flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                          isHere
-                            ? 'border-[#fde047]/65 bg-[#2a2112] text-[#fef08a] cursor-default'
-                            : isUnlocked
-                              ? 'border-[#c8a15a]/40 bg-[#120e0b] text-[#f3e1be] hover:border-rose-300/70 hover:bg-[#241819] hover:text-white cursor-pointer'
-                              : 'border-[#8f7e65]/40 bg-[#120e0b] text-[#a8967a] hover:border-[#f0c774] hover:text-[#fef08a] cursor-pointer'
-                        }`}
-                      >
-                        {!isUnlocked && <Lock className="h-2.5 w-2.5 shrink-0 text-[#c8a15a]" />}
-                        <span>{fm.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })()}
             {archersMissingArrows.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/75 bg-gradient-to-r from-[#3a1f0b] via-[#4a260d] to-[#3a1f0b] px-3 py-2 text-xs text-amber-100 shadow">
                 <div className="flex items-center gap-2 min-w-0">

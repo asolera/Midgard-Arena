@@ -3,6 +3,7 @@ import {
   ALL_MAP_DIFFICULTIES,
   HAIR_COLORS,
   ITEMS_DB,
+  JOB_META,
   MAPS_DB,
   SKILLS_DB,
   getBaseFirstJob,
@@ -10,6 +11,7 @@ import {
   getJobTier,
   getMapDifficultyGoal,
   isMapDifficultyUnlocked,
+  isTranscendentJob,
 } from './database';
 import { computeRpgDerivedStats, isTwoHandedWeapon } from './formulas';
 import {
@@ -20,6 +22,7 @@ import {
   JobTier,
   MapDifficulty,
   PlayerCharacter,
+  RpgJobClass,
 } from './types';
 
 const STORAGE_KEY = 'midgard_ro_autobattler_v1';
@@ -56,6 +59,20 @@ export function createInitialAccountState(): AccountState {
     worldHotbar: Array.from({ length: 10 }, () => null),
     favoriteMaps: [],
     favoriteItems: [],
+    achievementPoints: 0,
+    claimedAchievements: [],
+    playedJobs: [],
+    totalRebirths: 0,
+    maxZenyHeld: 0,
+    totalZenyEarned: 0,
+    boxesOpened: 0,
+    discoveredCardIds: [],
+    maxRefineAchieved: 0,
+    reachedNormal99: false,
+    reachedTrans99: false,
+    arenaClearedTiers: [],
+    arenaTotalWins: 0,
+    arenaTotalMatches: 0,
   };
 }
 
@@ -484,6 +501,87 @@ export function loadAccountState(): AccountState {
       };
     });
 
+    // Backfill achievement progression from existing roster, inventory, storage & bestiary
+    const playedJobsSet = new Set<RpgJobClass>();
+    if (Array.isArray(parsed.playedJobs)) {
+      for (const j of parsed.playedJobs) {
+        if (typeof j === 'string' && JOB_META[j as RpgJobClass]) {
+          playedJobsSet.add(j as RpgJobClass);
+        }
+      }
+    }
+    let inferredRebirths = 0;
+    let reachedNormal99 = Boolean(parsed.reachedNormal99);
+    let reachedTrans99 = Boolean(parsed.reachedTrans99);
+    let maxRefineAchieved =
+      typeof parsed.maxRefineAchieved === 'number'
+        ? Math.max(0, Math.floor(parsed.maxRefineAchieved))
+        : 0;
+    const discoveredCardsSet = new Set<number>();
+    if (Array.isArray(parsed.discoveredCardIds)) {
+      for (const cid of parsed.discoveredCardIds) {
+        if (typeof cid === 'number' && ITEMS_DB[cid]?.category === 'card') {
+          discoveredCardsSet.add(cid);
+        }
+      }
+    }
+
+    for (const c of normalizedChars) {
+      playedJobsSet.add(c.job);
+      if (c.rebirthFromJob && JOB_META[c.rebirthFromJob]) {
+        playedJobsSet.add(c.rebirthFromJob);
+        playedJobsSet.add(getBaseFirstJob(c.rebirthFromJob));
+      }
+      const firstBase = getBaseFirstJob(c.job);
+      if (firstBase !== 'novice') playedJobsSet.add(firstBase);
+      const isTrans = isTranscendentJob(c.job);
+      if (isTrans) {
+        inferredRebirths += 1;
+        reachedNormal99 = true;
+        if (c.baseLevel >= 99) reachedTrans99 = true;
+      } else if (c.baseLevel >= 99) {
+        reachedNormal99 = true;
+      }
+      for (const refVal of Object.values(c.equippedRefines ?? {})) {
+        if (typeof refVal === 'number' && refVal > maxRefineAchieved) {
+          maxRefineAchieved = refVal;
+        }
+      }
+      for (const cardArr of Object.values(c.equippedCards ?? {})) {
+        for (const cid of cardArr ?? []) {
+          if (ITEMS_DB[cid]?.category === 'card') discoveredCardsSet.add(cid);
+        }
+      }
+    }
+    for (const invEntry of [...sanitizedInventory, ...storage]) {
+      if (ITEMS_DB[invEntry.itemId]?.category === 'card') {
+        discoveredCardsSet.add(invEntry.itemId);
+      }
+      if (typeof invEntry.refine === 'number' && invEntry.refine > maxRefineAchieved) {
+        maxRefineAchieved = invEntry.refine;
+      }
+      for (const cid of invEntry.cards ?? []) {
+        if (ITEMS_DB[cid]?.category === 'card') discoveredCardsSet.add(cid);
+      }
+    }
+    const mergedBestiary = { ...base.bestiary, ...(parsed.bestiary ?? {}) };
+    for (const bEntry of Object.values(mergedBestiary)) {
+      for (const dropId of bEntry?.discoveredDrops ?? []) {
+        if (ITEMS_DB[dropId]?.category === 'card') discoveredCardsSet.add(dropId);
+      }
+    }
+    const currentZeny = typeof parsed.zeny === 'number' ? Math.max(0, Math.floor(parsed.zeny)) : 0;
+    const maxZenyHeld = Math.max(
+      currentZeny,
+      typeof parsed.maxZenyHeld === 'number' ? Math.max(0, Math.floor(parsed.maxZenyHeld)) : 0
+    );
+    const totalZenyEarned = Math.max(
+      maxZenyHeld,
+      typeof parsed.totalZenyEarned === 'number'
+        ? Math.max(0, Math.floor(parsed.totalZenyEarned))
+        : 0
+    );
+
     return {
       ...base,
       ...parsed,
@@ -497,7 +595,7 @@ export function loadAccountState(): AccountState {
       unlockedMaps,
       savedMapId,
       storage,
-      bestiary: { ...base.bestiary, ...(parsed.bestiary ?? {}) },
+      bestiary: mergedBestiary,
       mapExploration: mergedMapExploration,
       mapDifficultyProgress,
       mapProgressUnit: 'kills',
@@ -527,6 +625,44 @@ export function loadAccountState(): AccountState {
             )
           )
         : [],
+      achievementPoints:
+        typeof parsed.achievementPoints === 'number'
+          ? Math.max(0, Math.floor(parsed.achievementPoints))
+          : 0,
+      claimedAchievements: Array.isArray(parsed.claimedAchievements)
+        ? Array.from(
+            new Set(parsed.claimedAchievements.filter((id): id is string => typeof id === 'string'))
+          )
+        : [],
+      playedJobs: Array.from(playedJobsSet),
+      totalRebirths: Math.max(
+        inferredRebirths,
+        typeof parsed.totalRebirths === 'number' ? Math.max(0, Math.floor(parsed.totalRebirths)) : 0
+      ),
+      maxZenyHeld,
+      totalZenyEarned,
+      boxesOpened:
+        typeof parsed.boxesOpened === 'number' ? Math.max(0, Math.floor(parsed.boxesOpened)) : 0,
+      discoveredCardIds: Array.from(discoveredCardsSet),
+      maxRefineAchieved,
+      reachedNormal99,
+      reachedTrans99,
+      arenaClearedTiers: Array.isArray(parsed.arenaClearedTiers)
+        ? Array.from(
+            new Set(
+              parsed.arenaClearedTiers
+                .filter((t): t is number => typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 10)
+            )
+          ).sort((a, b) => a - b)
+        : [],
+      arenaTotalWins:
+        typeof parsed.arenaTotalWins === 'number'
+          ? Math.max(0, Math.floor(parsed.arenaTotalWins))
+          : 0,
+      arenaTotalMatches:
+        typeof parsed.arenaTotalMatches === 'number'
+          ? Math.max(0, Math.floor(parsed.arenaTotalMatches))
+          : 0,
     };
   } catch {
     return createInitialAccountState();

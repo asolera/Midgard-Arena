@@ -22,7 +22,14 @@ import {
   PRT_FILD08_BG_URL,
 } from '../database';
 import { canSpendSkillPoints, canSpendStatPoints, computeRpgDerivedStats } from '../formulas';
-import { AccountState, BaseStats, Gender, HairColorId, PlayerCharacter } from '../types';
+import {
+  AccountState,
+  BaseStats,
+  Gender,
+  HairColorId,
+  MAX_ACCOUNT_CHARACTERS,
+  PlayerCharacter,
+} from '../types';
 import { HeroSpritePreview } from './HeroSpritePreview';
 
 interface CharacterSelectScreenProps {
@@ -42,7 +49,7 @@ interface CharacterSelectScreenProps {
   onOpenPvpPoc: () => void;
 }
 
-const MAX_ROSTER_SLOTS = 8;
+const MAX_ROSTER_SLOTS = MAX_ACCOUNT_CHARACTERS;
 const INITIAL_STAT_BUDGET = 30; // 6 stats starting at 1 = 6, plus 24 free points (each 1..9)
 
 const STAT_LIST: {

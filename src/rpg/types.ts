@@ -210,7 +210,15 @@ export interface MapDef {
   worldMapRect: { xPct: number; yPct: number; wPct: number; hPct: number };
 }
 
-export type PronteraNpcId = 'kafra' | 'tool_dealer' | 'weapon_dealer' | 'armor_dealer' | 'refiner';
+export const MAX_ACCOUNT_CHARACTERS = 15;
+
+export type PronteraNpcId =
+  | 'kafra'
+  | 'tool_dealer'
+  | 'weapon_dealer'
+  | 'armor_dealer'
+  | 'refiner'
+  | 'achievement_master';
 
 export interface SkillNodeDef {
   id: string;
@@ -398,6 +406,22 @@ export interface AccountState {
   worldHotbar?: (number | null)[];
   favoriteMaps?: string[];
   favoriteItems?: number[];
+  // Achievements & Collector Progression
+  achievementPoints?: number;
+  claimedAchievements?: string[];
+  playedJobs?: RpgJobClass[];
+  totalRebirths?: number;
+  maxZenyHeld?: number;
+  totalZenyEarned?: number;
+  boxesOpened?: number;
+  discoveredCardIds?: number[];
+  maxRefineAchieved?: number;
+  reachedNormal99?: boolean;
+  reachedTrans99?: boolean;
+  // PvP Arena (vs CPU) Progression
+  arenaClearedTiers?: number[];
+  arenaTotalWins?: number;
+  arenaTotalMatches?: number;
 }
 
 export interface BattleDroppedItem {

@@ -99,6 +99,7 @@ import {
   CombatMode,
   EquipSlot,
   JobTier,
+  MAX_ACCOUNT_CHARACTERS,
   PlayerCharacter,
   RpgJobClass,
   SkillNodeDef,
@@ -865,7 +866,7 @@ export function RpgWindows({
                   Pontos de Exploração disponíveis: {account.explorationPoints} pts
                 </div>
               </div>
-              {account.characters.length < 8 && (
+              {account.characters.length < MAX_ACCOUNT_CHARACTERS && (
                 <button
                   onClick={onGoCreateCharacter}
                   className="flex shrink-0 items-center gap-1.5 rounded border border-[#f5d999] bg-gradient-to-b from-[#b9822d] to-[#865817] px-3 py-1.5 text-xs font-bold text-[#fff8e7] transition hover:brightness-110 cursor-pointer"
@@ -1083,7 +1084,7 @@ export function RpgWindows({
             {/* Account Roster List */}
             <div>
               <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
-                Personagens da Conta ({account.characters.length}/8)
+                Personagens da Conta ({account.characters.length}/{MAX_ACCOUNT_CHARACTERS})
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {account.characters.map((c) => {
@@ -3628,20 +3629,24 @@ export function RpgWindows({
                                 }
                               }}
                               className={`rounded border px-3.5 py-2 text-xs font-bold text-white transition disabled:opacity-40 cursor-pointer ${
-                                item.id === 617
-                                  ? 'border-purple-300/80 bg-gradient-to-b from-purple-700 to-purple-950 hover:brightness-115 shadow-[0_0_12px_rgba(168,85,247,0.45)]'
-                                  : item.id === 603
-                                    ? 'border-sky-300/80 bg-gradient-to-b from-sky-700 to-blue-950 hover:brightness-115 shadow-[0_0_12px_rgba(56,189,248,0.45)]'
-                                    : 'border-emerald-400/70 bg-emerald-800 hover:bg-emerald-700'
+                                item.id === 616
+                                  ? 'border-amber-300/90 bg-gradient-to-b from-amber-600 to-amber-900 hover:brightness-115 shadow-[0_0_14px_rgba(251,191,36,0.45)]'
+                                  : item.id === 617
+                                    ? 'border-purple-300/80 bg-gradient-to-b from-purple-700 to-purple-950 hover:brightness-115 shadow-[0_0_12px_rgba(168,85,247,0.45)]'
+                                    : item.id === 603
+                                      ? 'border-sky-300/80 bg-gradient-to-b from-sky-700 to-blue-950 hover:brightness-115 shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                                      : 'border-emerald-400/70 bg-emerald-800 hover:bg-emerald-700'
                               }`}
                             >
-                              {isMysteryBoxItem(item.id)
-                                ? 'Abrir Caixa'
-                                : isDead
-                                  ? 'Morto (Aguarde)'
-                                  : item.aspdBonusPct
-                                    ? `Ativar em ${selectedChar.name}`
-                                    : `Usar em ${selectedChar.name}`}
+                              {item.id === 616
+                                ? 'Abrir Álbum'
+                                : isMysteryBoxItem(item.id)
+                                  ? 'Abrir Caixa'
+                                  : isDead
+                                    ? 'Morto (Aguarde)'
+                                    : item.aspdBonusPct
+                                      ? `Ativar em ${selectedChar.name}`
+                                      : `Usar em ${selectedChar.name}`}
                             </button>
                           )}
                           {item.category === 'equip' && equipCheck && (

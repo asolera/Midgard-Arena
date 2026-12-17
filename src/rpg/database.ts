@@ -183,7 +183,7 @@ export interface KafraTeleportDest {
 }
 
 export interface TownNpcDef {
-  id: 'kafra' | 'tool_dealer' | 'weapon_dealer' | 'armor_dealer' | 'refiner';
+  id: 'kafra' | 'tool_dealer' | 'weapon_dealer' | 'armor_dealer' | 'refiner' | 'achievement_master';
   name: string;
   role: string;
   greeting: string;
@@ -482,15 +482,27 @@ export const PAYON_NPCS: TownNpcDef[] = [
   },
 ];
 
+export const ACHIEVEMENT_MASTER_NPC: TownNpcDef = {
+  id: 'achievement_master',
+  name: 'Mestre das Conquistas',
+  role: 'Loja de Pontos de Conquista • Headgears, Caixas & Álbum de Cartas',
+  greeting:
+    'Saudações, colecionador de Midgard! Troque seus Pontos de Conquista por Headgears lendários, Old Blue Box, Old Violet Box e o cobiçado Old Card Album!',
+  spriteUrl: './src/assets/npcs/npc_kafra.png',
+};
+
 export function getTownNpcs(mapId: string): TownNpcDef[] {
-  if (mapId === 'izlude') return IZLUDE_NPCS;
-  if (mapId === 'geffen') return GEFFEN_NPCS;
-  if (mapId === 'morocc') return MORROC_NPCS;
-  if (mapId === 'payon') return PAYON_NPCS;
-  if (mapId === 'prontera') return PRONTERA_NPCS;
-  const ep11Town = EP11_MAPS[mapId];
-  if (ep11Town?.isTown) return buildEp11TownNpcs(mapId, ep11Town.name);
-  return PRONTERA_NPCS;
+  let base: TownNpcDef[];
+  if (mapId === 'izlude') base = IZLUDE_NPCS;
+  else if (mapId === 'geffen') base = GEFFEN_NPCS;
+  else if (mapId === 'morocc') base = MORROC_NPCS;
+  else if (mapId === 'payon') base = PAYON_NPCS;
+  else if (mapId === 'prontera') base = PRONTERA_NPCS;
+  else {
+    const ep11Town = EP11_MAPS[mapId];
+    base = ep11Town?.isTown ? buildEp11TownNpcs(mapId, ep11Town.name) : PRONTERA_NPCS;
+  }
+  return [...base, ACHIEVEMENT_MASTER_NPC];
 }
 
 export interface ItemNpcSeller {
@@ -1466,12 +1478,12 @@ export function getWeaponSizePenalty(weapon: string, size: 'Small' | 'Medium' | 
 // ==================== AUTHENTIC PRE-RENEWAL ITEM DATABASE ====================
 
 const PNG_ITEM_ICON_IDS = new Set([
-  518, 523, 526, 607, 608, 718, 719, 721, 722, 723, 939, 950, 951, 956, 960,
+  518, 523, 526, 607, 608, 616, 718, 719, 721, 722, 723, 939, 950, 951, 956, 960,
   961, 962, 963, 964, 965, 966, 967, 991, 992, 994, 995, 996, 997, 1016, 1023,
   1024, 1027, 1050, 1051, 1052, 1053, 1054, 1123, 1163, 1220, 1226, 1251, 1253,
   1256, 1355, 1360, 1407, 1410, 1460, 1517, 1520, 1550, 1551, 1611, 1616, 1718,
-  1801, 1803, 1807, 1901, 1905, 1950, 1954, 2213, 2214, 2236, 2264, 2280, 2285,
-  5035, 5058,
+  1801, 1803, 1807, 1901, 1905, 1950, 1954, 2202, 2213, 2214, 2234, 2236, 2256,
+  2258, 2264, 2280, 2281, 2285, 2286, 5002, 5013, 5022, 5035, 5058, 5094, 5171,
 ]);
 const icon = (id: number) =>
   PNG_ITEM_ICON_IDS.has(id)
@@ -2759,7 +2771,20 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   // === Expanded Midgard Adjacent Maps Drops, Equipment & Cards ===
   603: { id: 603, name: 'Old Blue Box', category: 'usable', icon: icon(603), weight: 20, sellPrice: 5000, description: 'Caixa azul antiga e misteriosa. Abra no Inventário para receber 1 item aleatório (tabela Pre-Renewal oficial).' },
   604: { id: 604, name: 'Dead Branch', category: 'etc', icon: icon(604), weight: 5, sellPrice: 2500, description: 'Galho seco impregnado de energia sombria de monstros.' },
+  616: { id: 616, name: 'Old Card Album', category: 'usable', icon: icon(616), weight: 5, sellPrice: 25000, description: 'Álbum ancestral selado contendo 1 carta aleatória de monstros de Rune-Midgard (com chance de cartas raras, Mini-Boss e MVP!). Abra no Inventário.' },
   617: { id: 617, name: 'Old Violet Box', category: 'usable', icon: icon(617), weight: 20, sellPrice: 12000, description: 'Caixa violeta raríssima repleta de equipamentos, chapéus e tesouros antigos. Abra no Inventário!' },
+  // === Exclusive & Classic Collector Headgears (Achievement Shop & Collector Treasures) ===
+  2202: { id: 2202, name: 'Sunglasses [1]', category: 'equip', icon: icon(2202), weight: 10, sellPrice: 5000, equipSlot: 'headMid', def: 0, slots: 1, reqLevel: 1, description: 'Óculos escuros estilosos com 1 slot para carta no espaço Meio da cabeça. Muito cobiçado por veteranos.' },
+  2234: { id: 2234, name: 'Tiara', category: 'equip', icon: icon(2234), weight: 40, sellPrice: 50000, equipSlot: 'headTop', def: 4, bonusStats: { int: 2 }, slots: 0, reqLevel: 45, description: 'Tiara real cravejada de safiras. DEF +4, INT +2.' },
+  2256: { id: 2256, name: 'Majestic Goat', category: 'equip', icon: icon(2256), weight: 80, sellPrice: 45000, equipSlot: 'headTop', def: 5, bonusStats: { str: 1 }, slots: 0, reqLevel: 30, description: 'Chifres imponentes inspirados no temível Baphomet. DEF +5, STR +1.' },
+  2258: { id: 2258, name: 'Spiky Band', category: 'equip', icon: icon(2258), weight: 100, sellPrice: 35000, equipSlot: 'headTop', def: 6, bonusStats: { str: 1 }, slots: 0, reqLevel: 30, description: 'Faixa reforçada com espinhos de aço de altíssima defesa física. DEF +6, STR +1.' },
+  2281: { id: 2281, name: 'Phantom of the Opera', category: 'equip', icon: icon(2281), weight: 20, sellPrice: 18000, equipSlot: 'headMid', def: 2, mdef: 2, slots: 0, reqLevel: 15, description: 'Máscara teatral misteriosa para o espaço Meio da cabeça. DEF +2, MDEF +2.' },
+  2286: { id: 2286, name: 'Elven Ears', category: 'equip', icon: icon(2286), weight: 10, sellPrice: 25000, equipSlot: 'headMid', def: 0, mdef: 2, bonusStats: { agi: 1, dex: 1 }, slots: 0, reqLevel: 20, description: 'Orelhas élficas delicadas usadas no espaço Meio da cabeça. MDEF +2, AGI +1, DEX +1.' },
+  5002: { id: 5002, name: 'Jewel Crown', category: 'equip', icon: icon(5002), weight: 60, sellPrice: 65000, equipSlot: 'headTop', def: 4, mdef: 3, bonusStats: { int: 2, luk: 1 }, slots: 0, reqLevel: 50, description: 'Coroa imperial adornada com joias raras de Rune-Midgard. DEF +4, MDEF +3, INT +2, LUK +1.' },
+  5013: { id: 5013, name: "Lord Kaho's Horn", category: 'equip', icon: icon(5013), weight: 10, sellPrice: 120000, equipSlot: 'headTop', def: 5, mdef: 10, bonusStats: { str: 5, int: 5, vit: 10, agi: 10, luk: 20 }, slots: 0, reqLevel: 70, description: 'Relíquia mítica dos Grandes Colecionadores de Midgard! DEF +5, MDEF +10, STR +5, INT +5, VIT +10, AGI +10, LUK +20.' },
+  5022: { id: 5022, name: 'Helm of Sun [1]', category: 'equip', icon: icon(5022), weight: 240, sellPrice: 90000, equipSlot: 'headTop', def: 4, bonusStats: { str: 3, int: 2 }, slots: 1, reqLevel: 60, description: 'Elmo dourado solar reservado a campeões de Midgard (1 Slot). DEF +4, STR +3, INT +2.' },
+  5094: { id: 5094, name: 'Orc Hero Helm', category: 'equip', icon: icon(5094), weight: 90, sellPrice: 75000, equipSlot: 'headTop', def: 5, bonusStats: { str: 2, vit: 1 }, slots: 0, reqLevel: 55, description: 'Elmo de batalha do lendário Orc Hero. DEF +5, STR +2, VIT +1.' },
+  5171: { id: 5171, name: 'Valkyrie Helm [1]', category: 'equip', icon: icon(5171), weight: 100, sellPrice: 100000, equipSlot: 'headTop', def: 5, mdef: 5, bonusStats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 }, slots: 1, reqLevel: 65, description: 'Elmo alado forjado em Valhalla (1 Slot). DEF +5, MDEF +5, Todos os Atributos +1.' },
   710: { id: 710, name: 'Illusion Flower', category: 'etc', icon: icon(710), weight: 1, sellPrice: 500, description: 'Flor rara de brilho ilusório colhida em campos encantados.' },
   717: { id: 717, name: 'Blue Gemstone', category: 'etc', icon: icon(717), weight: 3, buyPrice: 600, sellPrice: 300, description: 'Gema azul catalisadora usada em magias arcanas e sagradas (Sanctuary, Magnus Exorcismus, Resurrection).' },
   904: { id: 904, name: 'Scorpion Tail', category: 'etc', icon: icon(904), weight: 1, sellPrice: 62, description: 'Cauda venenosa de Escorpião do Deserto de Sograt.' },
@@ -10460,7 +10485,7 @@ export interface MysteryBoxRollResult {
 }
 
 export function isMysteryBoxItem(itemId: number): boolean {
-  return itemId === 603 || itemId === 617;
+  return itemId === 603 || itemId === 617 || itemId === 616;
 }
 
 const OBB_POOLS: Record<MysteryBoxRarity, { weight: number; items: number[] }> = {
@@ -10535,7 +10560,85 @@ const OPB_POOLS: Record<Exclude<MysteryBoxRarity, 'common'>, { weight: number; i
   },
 };
 
+let cachedOcaPools: Record<MysteryBoxRarity, number[]> | null = null;
+
+function getOldCardAlbumPools(): Record<MysteryBoxRarity, number[]> {
+  if (cachedOcaPools) return cachedOcaPools;
+  const pools: Record<MysteryBoxRarity, number[]> = {
+    common: [],
+    uncommon: [],
+    rare: [],
+    treasure: [],
+  };
+
+  // Determine each card's highest-level/boss source monster to sort into authentic rarity tiers
+  const cardSourceInfo = new Map<number, { maxLv: number; isMvp: boolean; isMini: boolean }>();
+  for (const mob of Object.values(MONSTERS_DB)) {
+    const isMvp = mob.behavior.includes('MVP Boss');
+    const isMini = !isMvp && isEliteOrMvpMonster(mob);
+    for (const drop of mob.drops) {
+      if (ITEMS_DB[drop.itemId]?.category !== 'card') continue;
+      const cur = cardSourceInfo.get(drop.itemId);
+      if (!cur) {
+        cardSourceInfo.set(drop.itemId, { maxLv: mob.level, isMvp, isMini });
+      } else {
+        if (mob.level > cur.maxLv) cur.maxLv = mob.level;
+        if (isMvp) cur.isMvp = true;
+        if (isMini) cur.isMini = true;
+      }
+    }
+  }
+
+  for (const item of Object.values(ITEMS_DB)) {
+    if (item.category !== 'card') continue;
+    const info = cardSourceInfo.get(item.id);
+    if (info?.isMvp) {
+      pools.treasure.push(item.id);
+    } else if (info?.isMini || (info && info.maxLv >= 65)) {
+      pools.rare.push(item.id);
+    } else if (info && info.maxLv >= 35) {
+      pools.uncommon.push(item.id);
+    } else {
+      pools.common.push(item.id);
+    }
+  }
+
+  cachedOcaPools = pools;
+  return pools;
+}
+
 export function rollMysteryBoxItem(boxId: number): MysteryBoxRollResult {
+  if (boxId === 616) {
+    const oca = getOldCardAlbumPools();
+    const rawOcaTiers: { rarity: MysteryBoxRarity; weight: number; items: number[] }[] = [
+      { rarity: 'common', weight: 42, items: oca.common },
+      { rarity: 'uncommon', weight: 35, items: oca.uncommon },
+      { rarity: 'rare', weight: 18, items: oca.rare },
+      { rarity: 'treasure', weight: 5, items: oca.treasure },
+    ];
+    const ocaTiers = rawOcaTiers.filter((t) => t.items.length > 0);
+    const totalWeight = ocaTiers.reduce((acc, t) => acc + t.weight, 0);
+    let r = Math.random() * totalWeight;
+    let chosen = ocaTiers[0];
+    for (const tier of ocaTiers) {
+      r -= tier.weight;
+      if (r <= 0) {
+        chosen = tier;
+        break;
+      }
+    }
+    const itemId =
+      chosen && chosen.items.length > 0
+        ? chosen.items[Math.floor(Math.random() * chosen.items.length)]
+        : 4001;
+    return {
+      boxId,
+      itemId,
+      quantity: 1,
+      rarity: chosen?.rarity ?? 'common',
+    };
+  }
+
   const isViolet = boxId === 617;
   const tierEntries: { rarity: MysteryBoxRarity; weight: number; items: number[] }[] = isViolet
     ? [

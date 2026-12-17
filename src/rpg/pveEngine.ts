@@ -505,6 +505,7 @@ export class PveAutoBattleEngine {
   private imgY = 0;
   private imgW = 1280;
   private imgH = 720;
+  private cameraZoom = 1;
   private cameraPanX = 0;
   private maxPanX = 0;
   private camTrackX = 0;
@@ -1127,16 +1128,25 @@ export class PveAutoBattleEngine {
     this.viewW = Math.max(1, w);
     this.viewH = Math.max(1, h);
     const aspect = 16 / 9;
+
+    // Pull the battle camera further back on mobile viewports (portrait & compact landscape)
+    // so more of the party, monsters, and RO battlefield remain visible at once.
+    let zoom = 1;
+    if (w < 768 && w < h) {
+      const portraitRatio = h / Math.max(1, w);
+      zoom = clamp(1.36 / portraitRatio, 0.62, 0.76);
+    } else if (h < 520 && w >= h) {
+      zoom = 0.76;
+    }
+    this.cameraZoom = zoom;
+
     if (w / Math.max(1, h) > aspect) {
-      this.imgW = w;
-      this.imgH = w / aspect;
-      this.maxPanX = 0;
-      this.cameraPanX = 0;
-      this.imgX = 0;
-      this.imgY = (h - this.imgH) * 0.5;
+      this.imgW = w * zoom;
+      this.imgH = (w / aspect) * zoom;
+      this.maxPanX = Math.max(0, (this.imgW - w) * 0.5);
     } else {
-      this.imgH = h;
-      this.imgW = h * aspect;
+      this.imgH = h * zoom;
+      this.imgW = this.imgH * aspect;
       this.maxPanX = Math.max(0, (this.imgW - w) * 0.5);
     }
 
@@ -1154,11 +1164,9 @@ export class PveAutoBattleEngine {
       this.cameraInitialized = true;
     }
 
-    if (w / Math.max(1, h) <= aspect) {
-      this.cameraPanX = clamp(this.cameraPanX, -this.maxPanX, this.maxPanX);
-      this.imgX = (w - this.imgW) * 0.5 + this.cameraPanX;
-      this.imgY = 0;
-    }
+    this.cameraPanX = this.maxPanX > 0 ? clamp(this.cameraPanX, -this.maxPanX, this.maxPanX) : 0;
+    this.imgX = (w - this.imgW) * 0.5 + this.cameraPanX;
+    this.imgY = (h - this.imgH) * 0.5;
 
     this.stageRect = getRoStageDrawRect(
       this.imgX,
@@ -6641,7 +6649,8 @@ export class PveAutoBattleEngine {
       this.stageRect,
       this.visualTime,
       stageOffsetX,
-      stageOffsetY
+      stageOffsetY,
+      this.cameraZoom
     );
 
     // 1.5 Authentic RO Isometric Ground Cell Highlights (casting hero aura tiles + targeted monster cursor)

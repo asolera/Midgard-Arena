@@ -90,20 +90,26 @@ export function drawRoBattleStageBackground(
   rect: { x: number; y: number; w: number; h: number },
   visualTime: number,
   camOffsetX = 0,
-  camOffsetY = 0
+  camOffsetY = 0,
+  camZoom = 1
 ): void {
   const biome = classifyRoMapBiome(mapId, isDungeon);
 
   // Primary path: Real Gravity RO 3D binary .GND + .RSW + .RSM isometric map!
-  const drew3D = drawRo3DMapStage(ctx, mapId, isDungeon, w, h, camOffsetX, camOffsetY, visualTime);
+  const drew3D = drawRo3DMapStage(ctx, mapId, isDungeon, w, h, camOffsetX, camOffsetY, visualTime, camZoom);
 
   if (!drew3D) {
     if (bgLoaded && bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
       ctx.save();
       ctx.imageSmoothingEnabled = true;
-      const fbX = Math.min(0, Math.max(w - rect.w, rect.x));
-      const fbY = Math.min(0, Math.max(h - rect.h, rect.y));
-      ctx.drawImage(bgImg, fbX, fbY, rect.w, rect.h);
+      const coverScale = Math.max(1, w / Math.max(1, rect.w), h / Math.max(1, rect.h));
+      const fbW = rect.w * coverScale;
+      const fbH = rect.h * coverScale;
+      const fbCx = rect.x + rect.w * 0.5;
+      const fbCy = rect.y + rect.h * 0.5;
+      const fbX = Math.min(0, Math.max(w - fbW, fbCx - fbW * 0.5));
+      const fbY = Math.min(0, Math.max(h - fbH, fbCy - fbH * 0.5));
+      ctx.drawImage(bgImg, fbX, fbY, fbW, fbH);
       ctx.restore();
     } else {
       const fallbackGrad = ctx.createLinearGradient(0, 0, 0, h);

@@ -1392,6 +1392,110 @@ export function PveBattleView({
                 </div>
               </div>
 
+              {/* Dropped Items + Current Shared Inventory Weight */}
+              <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-3.5">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
+                    Itens Obtidos ({finalReport.drops.filter((d) => !d.lostDueToWeight).length})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {finalReport.drops.some((d) => d.lostDueToWeight) && (
+                      <span className="rounded bg-red-900/80 px-2 py-0.5 text-[10px] font-bold text-red-200">
+                        Inventário Cheio — Drops Perdidos!
+                      </span>
+                    )}
+                    <span
+                      className={`font-mono-num flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${
+                        weightPct >= 90
+                          ? 'border-red-500/60 bg-red-950/75 text-red-200'
+                          : weightPct >= 50
+                            ? 'border-amber-400/50 bg-amber-950/60 text-amber-200'
+                            : 'border-[#c8a15a]/35 bg-[#1b1510] text-[#d5c3a4]'
+                      }`}
+                    >
+                      <Backpack className="h-3 w-3" />
+                      Peso: {currentWeight} / {maxWeight} ({weightPct}%)
+                    </span>
+                  </div>
+                </div>
+                <div className="mb-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#241c15]">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      weightPct >= 90
+                        ? 'bg-red-500'
+                        : weightPct >= 50
+                          ? 'bg-amber-400'
+                          : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${weightPct}%` }}
+                  />
+                </div>
+                {finalReport.drops.length === 0 ? (
+                  <p className="text-xs text-[#8c7b62]">Nenhum item dropou nesta batalha.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {finalReport.drops.map((d, idx) => {
+                      const item = ITEMS_DB[d.itemId];
+                      if (!item) return null;
+                      return (
+                        <button
+                          type="button"
+                          key={`${d.itemId}_${idx}`}
+                          onClick={() => {
+                            roAudio.playUiOpen();
+                            setInspectedDrop({
+                              itemId: d.itemId,
+                              quantity: d.quantity,
+                              extraNote: d.lostDueToWeight
+                                ? 'Este item foi perdido pois o inventário estava acima da capacidade de peso.'
+                                : d.stolen
+                                  ? 'Obtido via habilidade Furto (Steal).'
+                                  : undefined,
+                            });
+                          }}
+                          title={`Ver detalhes de ${item.name}`}
+                          className={`flex min-h-[38px] items-center gap-2 rounded border px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                            d.lostDueToWeight
+                              ? 'border-red-500/55 bg-[#261212] opacity-85 hover:border-red-400'
+                              : getItemCategorySurfaceClass(item.category)
+                          }`}
+                        >
+                          <img
+                            src={item.icon}
+                            alt={item.name}
+                            className={`h-5 w-5 [image-rendering:pixelated] ${
+                              d.lostDueToWeight ? 'grayscale' : ''
+                            }`}
+                          />
+                          <span
+                            className={`font-bold ${
+                              d.lostDueToWeight
+                                ? 'line-through text-red-300'
+                                : getItemCategoryNameClass(item.category)
+                            }`}
+                          >
+                            {item.name}
+                          </span>
+                          <span className="font-mono-num font-bold text-[#fde68a]">
+                            x{d.quantity}
+                          </span>
+                          {d.stolen && (
+                            <span className="text-[10px] font-bold text-purple-300">
+                              · Furto
+                            </span>
+                          )}
+                          {d.lostDueToWeight && (
+                            <span className="text-[10px] font-extrabold text-red-300">
+                              · Perdido
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* MAP DIFFICULTY PROGRESS BAR */}
               {finalReport.mapProgressSnapshot && finalReport.mapProgressSnapshot.goal > 0 && (() => {
                 const prog = finalReport.mapProgressSnapshot;
@@ -1833,110 +1937,6 @@ export function PveBattleView({
                     );
                   })}
                 </div>
-              </div>
-
-              {/* Dropped Items + Current Shared Inventory Weight */}
-              <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-3.5">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
-                    Itens Obtidos ({finalReport.drops.filter((d) => !d.lostDueToWeight).length})
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {finalReport.drops.some((d) => d.lostDueToWeight) && (
-                      <span className="rounded bg-red-900/80 px-2 py-0.5 text-[10px] font-bold text-red-200">
-                        Inventário Cheio — Drops Perdidos!
-                      </span>
-                    )}
-                    <span
-                      className={`font-mono-num flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${
-                        weightPct >= 90
-                          ? 'border-red-500/60 bg-red-950/75 text-red-200'
-                          : weightPct >= 50
-                            ? 'border-amber-400/50 bg-amber-950/60 text-amber-200'
-                            : 'border-[#c8a15a]/35 bg-[#1b1510] text-[#d5c3a4]'
-                      }`}
-                    >
-                      <Backpack className="h-3 w-3" />
-                      Peso: {currentWeight} / {maxWeight} ({weightPct}%)
-                    </span>
-                  </div>
-                </div>
-                <div className="mb-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#241c15]">
-                  <div
-                    className={`h-full transition-all duration-300 ${
-                      weightPct >= 90
-                        ? 'bg-red-500'
-                        : weightPct >= 50
-                          ? 'bg-amber-400'
-                          : 'bg-emerald-500'
-                    }`}
-                    style={{ width: `${weightPct}%` }}
-                  />
-                </div>
-                {finalReport.drops.length === 0 ? (
-                  <p className="text-xs text-[#8c7b62]">Nenhum item dropou nesta batalha.</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {finalReport.drops.map((d, idx) => {
-                      const item = ITEMS_DB[d.itemId];
-                      if (!item) return null;
-                      return (
-                        <button
-                          type="button"
-                          key={`${d.itemId}_${idx}`}
-                          onClick={() => {
-                            roAudio.playUiOpen();
-                            setInspectedDrop({
-                              itemId: d.itemId,
-                              quantity: d.quantity,
-                              extraNote: d.lostDueToWeight
-                                ? 'Este item foi perdido pois o inventário estava acima da capacidade de peso.'
-                                : d.stolen
-                                  ? 'Obtido via habilidade Furto (Steal).'
-                                  : undefined,
-                            });
-                          }}
-                          title={`Ver detalhes de ${item.name}`}
-                          className={`flex min-h-[38px] items-center gap-2 rounded border px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
-                            d.lostDueToWeight
-                              ? 'border-red-500/55 bg-[#261212] opacity-85 hover:border-red-400'
-                              : getItemCategorySurfaceClass(item.category)
-                          }`}
-                        >
-                          <img
-                            src={item.icon}
-                            alt={item.name}
-                            className={`h-5 w-5 [image-rendering:pixelated] ${
-                              d.lostDueToWeight ? 'grayscale' : ''
-                            }`}
-                          />
-                          <span
-                            className={`font-bold ${
-                              d.lostDueToWeight
-                                ? 'line-through text-red-300'
-                                : getItemCategoryNameClass(item.category)
-                            }`}
-                          >
-                            {item.name}
-                          </span>
-                          <span className="font-mono-num font-bold text-[#fde68a]">
-                            x{d.quantity}
-                          </span>
-                          {d.stolen && (
-                            <span className="text-[10px] font-bold text-purple-300">
-                              · Furto
-                            </span>
-                          )}
-                          {d.lostDueToWeight && (
-                            <span className="text-[10px] font-extrabold text-red-300">
-                              · Perdido
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             </div>
           </div>

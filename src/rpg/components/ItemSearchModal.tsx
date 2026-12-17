@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { roAudio } from '../../game/audio';
-import { CARD_EFFECTS_DB } from '../cards';
+import { CARD_EFFECTS_DB, CardCompoundSlot } from '../cards';
 import {
   ITEMS_DB,
   MONSTERS_DB,
@@ -50,6 +50,24 @@ type EquipSlotFilter =
   | 'accessory'
   | 'ammo';
 
+type WeaponSubFilter =
+  | 'all'
+  | 'dagger'
+  | 'sword_1h'
+  | 'sword_2h'
+  | 'spear'
+  | 'axe'
+  | 'mace'
+  | 'knuckle'
+  | 'katar'
+  | 'rod'
+  | 'book'
+  | 'bow'
+  | 'instrument'
+  | 'whip';
+
+type CardSlotFilter = 'all' | CardCompoundSlot;
+
 interface IndexedItemEntry {
   item: ItemDef;
   displayName: string;
@@ -60,6 +78,8 @@ interface IndexedItemEntry {
   topDropRate: number;
   npcCityCount: number;
   slotGroup: EquipSlotFilter | null;
+  weaponSubType: Exclude<WeaponSubFilter, 'all'> | null;
+  cardSlot: CardCompoundSlot | null;
 }
 
 const PAGE_SIZE = 24;
@@ -104,11 +124,94 @@ const EQUIP_SLOT_FILTER_DEFS: { id: EquipSlotFilter; label: string }[] = [
   { id: 'ammo', label: 'Munição' },
 ];
 
+const WEAPON_SUB_FILTER_DEFS: { id: WeaponSubFilter; label: string }[] = [
+  { id: 'all', label: 'Todas as Armas' },
+  { id: 'dagger', label: 'Adaga' },
+  { id: 'sword_1h', label: 'Espada 1M' },
+  { id: 'sword_2h', label: 'Espada 2M' },
+  { id: 'spear', label: 'Lança' },
+  { id: 'axe', label: 'Machado' },
+  { id: 'mace', label: 'Maça' },
+  { id: 'knuckle', label: 'Soqueira' },
+  { id: 'katar', label: 'Katar' },
+  { id: 'rod', label: 'Cajado' },
+  { id: 'book', label: 'Livro' },
+  { id: 'bow', label: 'Arco' },
+  { id: 'instrument', label: 'Instrumento' },
+  { id: 'whip', label: 'Chicote' },
+];
+
+const WEAPON_SUB_LABELS: Record<Exclude<WeaponSubFilter, 'all'>, string> = {
+  dagger: 'Adaga',
+  sword_1h: 'Espada 1M',
+  sword_2h: 'Espada 2M',
+  spear: 'Lança',
+  axe: 'Machado',
+  mace: 'Maça',
+  knuckle: 'Soqueira',
+  katar: 'Katar',
+  rod: 'Cajado',
+  book: 'Livro',
+  bow: 'Arco',
+  instrument: 'Instrumento',
+  whip: 'Chicote',
+};
+
+const CARD_SLOT_FILTER_DEFS: { id: CardSlotFilter; label: string }[] = [
+  { id: 'all', label: 'Todos os Slots' },
+  { id: 'weapon', label: 'Arma' },
+  { id: 'shield', label: 'Escudo' },
+  { id: 'armor', label: 'Armadura' },
+  { id: 'garment', label: 'Capa' },
+  { id: 'footgear', label: 'Calçado' },
+  { id: 'headgear', label: 'Cabeça' },
+  { id: 'accessory', label: 'Acessório' },
+];
+
+const CARD_SLOT_SHORT_LABELS: Record<CardCompoundSlot, string> = {
+  weapon: 'Arma',
+  shield: 'Escudo',
+  armor: 'Armadura',
+  garment: 'Capa',
+  footgear: 'Calçado',
+  headgear: 'Cabeça',
+  accessory: 'Acessório',
+};
+
 function mapEquipSlotToGroup(slot?: EquipSlot): EquipSlotFilter | null {
   if (!slot) return null;
   if (slot === 'headTop' || slot === 'headMid' || slot === 'headLow') return 'head';
   if (slot === 'acc1' || slot === 'acc2') return 'accessory';
   return slot;
+}
+
+function classifyWeaponSubType(item: ItemDef): Exclude<WeaponSubFilter, 'all'> | null {
+  if (item.category !== 'equip' || item.equipSlot !== 'weapon') return null;
+  const id = item.id;
+  // Classic RO ID ranges accurately separate Katars, Spears, Books, Knuckles, Instruments & Whips
+  if (id >= 1250 && id <= 1299) return 'katar';
+  if (id >= 1400 && id <= 1499) return 'spear';
+  if (id >= 1550 && id <= 1599) return 'book';
+  if (id >= 1800 && id <= 1899) return 'knuckle';
+  if (id >= 1900 && id <= 1949) return 'instrument';
+  if (id >= 1950 && id <= 1999) return 'whip';
+
+  switch (item.weaponType) {
+    case 'dagger':
+      return item.twoHanded ? 'katar' : 'dagger';
+    case 'sword':
+      return item.twoHanded ? 'sword_2h' : 'sword_1h';
+    case 'axe':
+      return 'axe';
+    case 'mace':
+      return 'mace';
+    case 'rod':
+      return 'rod';
+    case 'bow':
+      return 'bow';
+    default:
+      return null;
+  }
 }
 
 function normalizeText(value: string): string {
@@ -163,6 +266,8 @@ export function ItemSearchModal({
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<ItemFilterTab>('all');
   const [equipSlotFilter, setEquipSlotFilter] = useState<EquipSlotFilter>('all');
+  const [weaponSubFilter, setWeaponSubFilter] = useState<WeaponSubFilter>('all');
+  const [cardSlotFilter, setCardSlotFilter] = useState<CardSlotFilter>('all');
   const [page, setPage] = useState(1);
   const [detailItemId, setDetailItemId] = useState<number | null>(null);
   const [detailItemDropPct, setDetailItemDropPct] = useState<number | undefined>(undefined);
@@ -222,8 +327,12 @@ export function ItemSearchModal({
         const displayName = formatItemName(item);
         const cardDef = CARD_EFFECTS_DB[item.id];
         const cardSummary = cardDef?.summary ?? '';
+        const cardSlot = item.category === 'card' ? (cardDef?.compoundSlot ?? null) : null;
+        const weaponSubType = classifyWeaponSubType(item);
         const st = dropStats.get(item.id);
         const slotLabel = item.equipSlot ? EQUIP_SLOT_LABELS[item.equipSlot] : '';
+        const weaponLabel = weaponSubType ? WEAPON_SUB_LABELS[weaponSubType] : '';
+        const cardSlotLabel = cardSlot ? CARD_SLOT_SHORT_LABELS[cardSlot] : '';
         const npcCityCount = getItemNpcSellers(item.id).length;
         const searchNorm = normalizeText(
           [
@@ -233,6 +342,8 @@ export function ItemSearchModal({
             cardSummary,
             CATEGORY_LABELS[item.category],
             slotLabel,
+            weaponLabel,
+            cardSlotLabel,
           ].join(' ')
         );
         return {
@@ -245,6 +356,8 @@ export function ItemSearchModal({
           topDropRate: st?.topRate ?? 0,
           npcCityCount,
           slotGroup: item.category === 'equip' ? mapEquipSlotToGroup(item.equipSlot) : null,
+          weaponSubType,
+          cardSlot,
         };
       })
       .sort(
@@ -317,17 +430,78 @@ export function ItemSearchModal({
     return counts;
   }, [queryMatchedItems]);
 
-  // Step 2: apply active category tab + equipment slot sub-filter
+  const weaponSubCounts = useMemo(() => {
+    const counts: Record<WeaponSubFilter, number> = {
+      all: 0,
+      dagger: 0,
+      sword_1h: 0,
+      sword_2h: 0,
+      spear: 0,
+      axe: 0,
+      mace: 0,
+      knuckle: 0,
+      katar: 0,
+      rod: 0,
+      book: 0,
+      bow: 0,
+      instrument: 0,
+      whip: 0,
+    };
+    for (const entry of queryMatchedItems) {
+      if (entry.item.category !== 'equip' || entry.slotGroup !== 'weapon') continue;
+      counts.all += 1;
+      if (entry.weaponSubType) {
+        counts[entry.weaponSubType] += 1;
+      }
+    }
+    return counts;
+  }, [queryMatchedItems]);
+
+  const cardSlotCounts = useMemo(() => {
+    const counts: Record<CardSlotFilter, number> = {
+      all: 0,
+      weapon: 0,
+      shield: 0,
+      armor: 0,
+      garment: 0,
+      footgear: 0,
+      headgear: 0,
+      accessory: 0,
+    };
+    for (const entry of queryMatchedItems) {
+      if (entry.item.category !== 'card') continue;
+      counts.all += 1;
+      if (entry.cardSlot) {
+        counts[entry.cardSlot] += 1;
+      }
+    }
+    return counts;
+  }, [queryMatchedItems]);
+
+  // Step 2: apply active category tab + equipment slot / weapon subtype / card slot sub-filters
   const filteredItems = useMemo(() => {
     return queryMatchedItems.filter((entry) => {
       if (activeTab === 'favorites') return favoriteSet.has(entry.item.id);
       if (activeTab !== 'all' && entry.item.category !== activeTab) return false;
       if (activeTab === 'equip' && equipSlotFilter !== 'all') {
-        return entry.slotGroup === equipSlotFilter;
+        if (entry.slotGroup !== equipSlotFilter) return false;
+        if (equipSlotFilter === 'weapon' && weaponSubFilter !== 'all') {
+          return entry.weaponSubType === weaponSubFilter;
+        }
+      }
+      if (activeTab === 'card' && cardSlotFilter !== 'all') {
+        return entry.cardSlot === cardSlotFilter;
       }
       return true;
     });
-  }, [queryMatchedItems, activeTab, equipSlotFilter, favoriteSet]);
+  }, [
+    queryMatchedItems,
+    activeTab,
+    equipSlotFilter,
+    weaponSubFilter,
+    cardSlotFilter,
+    favoriteSet,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -385,7 +559,13 @@ export function ItemSearchModal({
             </div>
             <p className="mt-0.5 truncate text-[10.5px] text-[#c8b99f]">{snippet}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono-num text-[10px] text-[#9e8d72]">
-              <span>{CATEGORY_SHORT[item.category]}</span>
+              <span>
+                {entry.weaponSubType
+                  ? WEAPON_SUB_LABELS[entry.weaponSubType]
+                  : entry.cardSlot
+                    ? `Carta · ${CARD_SLOT_SHORT_LABELS[entry.cardSlot]}`
+                    : CATEGORY_SHORT[item.category]}
+              </span>
               <span>·</span>
               <span className="text-[#fde68a]">{item.sellPrice.toLocaleString()}z</span>
               {entry.npcCityCount > 0 && (
@@ -516,6 +696,10 @@ export function ItemSearchModal({
                       setActiveTab(tab.id);
                       if (tab.id !== 'equip') {
                         setEquipSlotFilter('all');
+                        setWeaponSubFilter('all');
+                      }
+                      if (tab.id !== 'card') {
+                        setCardSlotFilter('all');
                       }
                       setPage(1);
                     }}
@@ -556,6 +740,9 @@ export function ItemSearchModal({
                       onClick={() => {
                         roAudio.playUiTab();
                         setEquipSlotFilter(slotDef.id);
+                        if (slotDef.id !== 'weapon') {
+                          setWeaponSubFilter('all');
+                        }
                         setPage(1);
                       }}
                       className={`rounded border px-2 py-0.5 text-[10.5px] font-bold transition cursor-pointer ${
@@ -565,6 +752,68 @@ export function ItemSearchModal({
                       }`}
                     >
                       {slotDef.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Tertiary Weapon Subtype Filter Row (Equipamentos > Arma) */}
+            {activeTab === 'equip' && equipSlotFilter === 'weapon' && (
+              <div className="flex flex-wrap items-center gap-1 border-t border-amber-400/20 pt-2">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-amber-300/80">
+                  Tipo de Arma:
+                </span>
+                {WEAPON_SUB_FILTER_DEFS.map((wDef) => {
+                  const active = weaponSubFilter === wDef.id;
+                  const count = weaponSubCounts[wDef.id];
+                  return (
+                    <button
+                      key={wDef.id}
+                      type="button"
+                      onClick={() => {
+                        roAudio.playUiTab();
+                        setWeaponSubFilter(wDef.id);
+                        setPage(1);
+                      }}
+                      className={`rounded border px-2 py-0.5 text-[10.5px] font-bold transition cursor-pointer ${
+                        active
+                          ? 'border-amber-300 bg-[#3a2610] text-amber-100'
+                          : 'border-amber-400/25 bg-[#120e0a] text-[#d6be93] hover:border-amber-300/60 hover:text-amber-100'
+                      }`}
+                    >
+                      {wDef.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Secondary Card Equipment Slot Sub-Filter Row (Cartas) */}
+            {activeTab === 'card' && (
+              <div className="flex flex-wrap items-center gap-1 border-t border-purple-400/20 pt-2">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-purple-300/80">
+                  Equipa em:
+                </span>
+                {CARD_SLOT_FILTER_DEFS.map((cDef) => {
+                  const active = cardSlotFilter === cDef.id;
+                  const count = cardSlotCounts[cDef.id];
+                  return (
+                    <button
+                      key={cDef.id}
+                      type="button"
+                      onClick={() => {
+                        roAudio.playUiTab();
+                        setCardSlotFilter(cDef.id);
+                        setPage(1);
+                      }}
+                      className={`rounded border px-2 py-0.5 text-[10.5px] font-bold transition cursor-pointer ${
+                        active
+                          ? 'border-purple-300 bg-[#2b173d] text-purple-100'
+                          : 'border-purple-400/25 bg-[#120e0a] text-[#cbb6e2] hover:border-purple-300/60 hover:text-purple-100'
+                      }`}
+                    >
+                      {cDef.label} ({count})
                     </button>
                   );
                 })}

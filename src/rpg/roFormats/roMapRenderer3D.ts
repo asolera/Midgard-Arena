@@ -681,6 +681,7 @@ class RoMapRenderer3DEngine {
   private lastDrawMapId = '';
   private lastDrawCamX = 99999;
   private lastDrawCamY = 99999;
+  private lastDrawZoom = 1;
   private lastDrawW = 0;
   private lastDrawH = 0;
   private lastDrawTime = -1;
@@ -1413,7 +1414,8 @@ class RoMapRenderer3DEngine {
     h: number,
     camOffsetX: number,
     camOffsetY: number,
-    visualTime: number
+    visualTime: number,
+    camZoom = 1
   ): boolean {
     const gl = this.ensureGl();
     if (!gl || !this.canvas || !this.gndProg || !this.rsmProg || !this.waterProg) {
@@ -1449,7 +1451,8 @@ class RoMapRenderer3DEngine {
     const camThreshold = this.isSoftwareGl ? 0.35 : 0.08;
     const camMoved =
       Math.abs(camOffsetX - this.lastDrawCamX) > camThreshold ||
-      Math.abs(camOffsetY - this.lastDrawCamY) > camThreshold;
+      Math.abs(camOffsetY - this.lastDrawCamY) > camThreshold ||
+      Math.abs(camZoom - this.lastDrawZoom) > 0.005;
     const waterActive = gpuMap.waterVertexCount > 0;
     const waterInterval = this.isSoftwareGl ? 0.08 : 0.016;
     const camInterval = this.isSoftwareGl ? 0.032 : 0;
@@ -1463,10 +1466,11 @@ class RoMapRenderer3DEngine {
       (waterActive && elapsedSinceDraw >= waterInterval);
 
     if (needsRedraw) {
-      this.renderWebGlFrame(gl, gpuMap, targetW, targetH, h, camOffsetX, camOffsetY, visualTime);
+      this.renderWebGlFrame(gl, gpuMap, targetW, targetH, h, camOffsetX, camOffsetY, visualTime, camZoom);
       this.lastDrawMapId = mapId;
       this.lastDrawCamX = camOffsetX;
       this.lastDrawCamY = camOffsetY;
+      this.lastDrawZoom = camZoom;
       this.lastDrawW = targetW;
       this.lastDrawH = targetH;
       this.lastDrawTime = nowSec;
@@ -1487,7 +1491,8 @@ class RoMapRenderer3DEngine {
     cssH: number,
     camOffsetX: number,
     camOffsetY: number,
-    visualTime: number
+    visualTime: number,
+    camZoom = 1
   ): void {
     gl.viewport(0, 0, w, h);
     gl.clearColor(gpuMap.fogColor[0], gpuMap.fogColor[1], gpuMap.fogColor[2], 1.0);
@@ -1500,7 +1505,8 @@ class RoMapRenderer3DEngine {
     // Classic Gravity RO / roBrowser telephoto-isometric perspective camera!
     // Pitch ~44 deg, exact 1:1 CSS-pixel pan projection so 3D terrain moves in lockstep
     // with 2D sprites on any DPR during both combat focus tracking and mobile horizontal swiping!
-    const camDist = 54.0;
+    const safeZoom = Math.max(0.45, Math.min(1.5, camZoom));
+    const camDist = 54.0 / safeZoom;
     const fovY = (22 * Math.PI) / 180;
     const pitch = (44 * Math.PI) / 180;
     const yaw = 0.07; // slight isometric angle for 3D depth on cliffs & buildings
@@ -1517,7 +1523,8 @@ class RoMapRenderer3DEngine {
     const ey = ty + Math.sin(pitch) * camDist;
     const ez = tz + Math.cos(yaw) * horiz;
 
-    const proj = mat4Perspective(fovY, w / Math.max(1, h), 1.0, 260.0);
+    const farPlane = Math.max(260.0, 260.0 / safeZoom);
+    const proj = mat4Perspective(fovY, w / Math.max(1, h), 1.0, farPlane);
     const view = mat4LookAt(ex, ey, ez, tx, ty, tz, 0, 1, 0);
     const viewProj = mat4Mul(proj, view);
 
@@ -1614,7 +1621,8 @@ export function drawRo3DMapStage(
   h: number,
   camOffsetX: number,
   camOffsetY: number,
-  visualTime: number
+  visualTime: number,
+  camZoom = 1
 ): boolean {
-  return singletonRoMap3D.drawMap(ctx, mapId, isDungeon, w, h, camOffsetX, camOffsetY, visualTime);
+  return singletonRoMap3D.drawMap(ctx, mapId, isDungeon, w, h, camOffsetX, camOffsetY, visualTime, camZoom);
 }

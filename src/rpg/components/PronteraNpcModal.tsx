@@ -4,10 +4,13 @@ import {
   Archive,
   ArrowDownToLine,
   ArrowUpFromLine,
+  Award,
   Check,
   Coins,
   Compass,
+  Crown,
   Flame,
+  Gift,
   Hammer,
   HeartPulse,
   Lock,
@@ -17,10 +20,13 @@ import {
   ShoppingBag,
   Skull,
   Sparkles,
+  Trophy,
   X,
 } from 'lucide-react';
 import { roAudio } from '../../game/audio';
+import { ACHIEVEMENT_SHOP_ITEMS } from '../achievements';
 import {
+  ACHIEVEMENT_MASTER_NPC,
   ITEMS_DB,
   JOB_META,
   KAFRA_INSTANT_RECOVERY_FEE,
@@ -69,6 +75,7 @@ interface PronteraNpcModalProps {
   npcId: PronteraNpcId | null;
   account: AccountState;
   selectedChar: PlayerCharacter;
+  adminMode?: boolean;
   onClose: () => void;
   onSwitchChar: (charId: string) => void;
   onSaveRespawnPoint: (mapId: string) => void;
@@ -78,6 +85,8 @@ interface PronteraNpcModalProps {
   onWithdrawStorage: (itemId: number, qty: number, refine?: number, cards?: number[]) => void;
   onKafraTeleport: (mapId: string, zenyCost: number) => void;
   onBuyItem: (itemId: number, qty: number, unitPrice: number) => void;
+  onBuyAchievementShopItem: (itemId: number, costAp: number, openImmediately?: boolean) => boolean;
+  onOpenAchievements?: () => void;
   onEquipItem: (charId: string, itemId: number, refine?: number, cards?: number[]) => void;
   onSellItem: (
     itemId: number,
@@ -115,6 +124,7 @@ export function PronteraNpcModal({
   npcId,
   account,
   selectedChar,
+  adminMode = false,
   onClose,
   onSwitchChar,
   onSaveRespawnPoint,
@@ -124,6 +134,8 @@ export function PronteraNpcModal({
   onWithdrawStorage,
   onKafraTeleport,
   onBuyItem,
+  onBuyAchievementShopItem,
+  onOpenAchievements,
   onEquipItem,
   onSellItem,
   onRefineEquipment,
@@ -133,6 +145,8 @@ export function PronteraNpcModal({
   const [storageUnlockedThisVisit, setStorageUnlockedThisVisit] = useState(false);
   const [dealerTab, setDealerTab] = useState<'buy' | 'sell'>('buy');
   const [refinerTab, setRefinerTab] = useState<'refine' | 'ores'>('refine');
+  const [achShopTab, setAchShopTab] = useState<'gacha' | 'headgear'>('gacha');
+  const [achHeadFilter, setAchHeadFilter] = useState<'all' | 'headTop' | 'headMid' | 'headLow'>('all');
   const [selectedRefineSlot, setSelectedRefineSlot] = useState<EquipSlot>('weapon');
   const [refineOutcome, setRefineOutcome] = useState<{
     kind: 'success' | 'destroyed' | 'info';
@@ -155,6 +169,8 @@ export function PronteraNpcModal({
     if (!npcId) return;
     setDealerTab('buy');
     setRefinerTab('refine');
+    setAchShopTab('gacha');
+    setAchHeadFilter('all');
     setSelectedRefineSlot('weapon');
     setRefineOutcome(null);
     setRefineAnim(null);
@@ -210,7 +226,10 @@ export function PronteraNpcModal({
   const currentTown = MAPS_DB[account.currentMapId] ?? MAPS_DB.prontera;
   const townNpcs = getTownNpcs(currentTown.id);
   const kafraTeleports = getTownKafraTeleports(currentTown.id);
-  const npc = townNpcs.find((n) => n.id === npcId);
+  const npc =
+    npcId === 'achievement_master'
+      ? ACHIEVEMENT_MASTER_NPC
+      : townNpcs.find((n) => n.id === npcId);
   if (!npc) return null;
 
   const weightInfo = computeTotalAccountWeight(account);
@@ -320,12 +339,12 @@ export function PronteraNpcModal({
                 <span className="hidden rounded bg-[#2a2016] px-2 py-0.5 text-[10px] font-bold text-[#f0c774] sm:inline">
                   {npc.role}
                 </span>
-                {npc.id !== 'kafra' && npc.id !== 'refiner' && discountPct > 0 && (
+                {npc.id !== 'kafra' && npc.id !== 'refiner' && npc.id !== 'achievement_master' && discountPct > 0 && (
                   <span className="rounded bg-emerald-950/85 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300 sm:px-2 sm:text-[10px]">
                     Discount -{discountPct}%
                   </span>
                 )}
-                {npc.id !== 'kafra' && npc.id !== 'refiner' && overchargePct > 0 && (
+                {npc.id !== 'kafra' && npc.id !== 'refiner' && npc.id !== 'achievement_master' && overchargePct > 0 && (
                   <span className="rounded bg-amber-950/85 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300 sm:px-2 sm:text-[10px]">
                     Overcharge +{overchargePct}%
                   </span>
@@ -1316,8 +1335,355 @@ export function PronteraNpcModal({
           </div>
         )}
 
+        {/* ==================== ACHIEVEMENT MASTER (AP SHOP) INTERFACE ==================== */}
+        {npc.id === 'achievement_master' && (() => {
+          const apBalance = account.achievementPoints ?? 0;
+          const gachaCatalog = ACHIEVEMENT_SHOP_ITEMS.filter((s) => s.section === 'gacha');
+          const headgearCatalog = ACHIEVEMENT_SHOP_ITEMS.filter((s) => s.section === 'headgear');
+          const ownedItemIds = new Set<number>();
+          for (const e of [...account.inventory, ...account.storage]) {
+            if (e.quantity > 0) ownedItemIds.add(e.itemId);
+          }
+          for (const c of account.characters) {
+            for (const eqId of Object.values(c.equipment)) {
+              if (eqId) ownedItemIds.add(eqId);
+            }
+          }
+          const ownedHeadgearCount = headgearCatalog.filter((s) => ownedItemIds.has(s.itemId)).length;
+          const visibleHeadgears = headgearCatalog.filter((s) => {
+            if (achHeadFilter === 'all') return true;
+            return ITEMS_DB[s.itemId]?.equipSlot === achHeadFilter;
+          });
+
+          return (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              {/* Sub-tabs + AP Balance + Shortcut to Achievements Window */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-2 sm:px-5 sm:py-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      roAudio.playUiTab();
+                      setAchShopTab('gacha');
+                      setFeedback(null);
+                    }}
+                    className={`flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      achShopTab === 'gacha'
+                        ? 'border-amber-300 bg-[#3a2810] text-[#fef08a]'
+                        : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
+                    }`}
+                  >
+                    <Gift className="h-3.5 w-3.5 text-amber-300" />
+                    Caixas & Álbum ({gachaCatalog.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      roAudio.playUiTab();
+                      setAchShopTab('headgear');
+                      setFeedback(null);
+                    }}
+                    className={`flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      achShopTab === 'headgear'
+                        ? 'border-purple-300 bg-[#2d183e] text-purple-100'
+                        : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
+                    }`}
+                  >
+                    <Crown className="h-3.5 w-3.5 text-purple-300" />
+                    Headgears ({ownedHeadgearCount}/{headgearCatalog.length})
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 rounded border border-amber-400/65 bg-[#2a1e0d] px-2.5 py-1 text-xs font-extrabold text-[#fef08a]">
+                    <Award className="h-3.5 w-3.5 text-amber-300" />
+                    <span className="font-mono-num">{apBalance.toLocaleString('pt-BR')} AP</span>
+                  </div>
+                  {onOpenAchievements && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        roAudio.playUiOpen();
+                        onClose();
+                        onOpenAchievements();
+                      }}
+                      className="flex items-center gap-1 rounded border border-[#f0c774]/55 bg-[#261d13] px-2.5 py-1 text-[11px] font-bold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#342718] cursor-pointer"
+                    >
+                      <Trophy className="h-3.5 w-3.5" />
+                      Ver Conquistas
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* TAB 1: GACHA BOXES & OLD CARD ALBUM */}
+              {achShopTab === 'gacha' && (
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                  <div className="mb-3 rounded-md border border-amber-400/30 bg-[#20170f] px-3.5 py-2.5 text-xs text-[#d6c4a4]">
+                    <strong className="text-[#fef08a]">Gacha & Coleção de Midgard:</strong> Troque seus
+                    Pontos de Conquista por caixas clássicas de Ragnarok Online ou pelo raríssimo{' '}
+                    <strong className="text-amber-300">Old Card Album</strong> para completar seu álbum
+                    de cartas!
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    {gachaCatalog.map((entry) => {
+                      const item = ITEMS_DB[entry.itemId];
+                      if (!item) return null;
+                      const effectiveCost = adminMode ? 0 : entry.costAp;
+                      const canAfford = adminMode || apBalance >= entry.costAp;
+                      const ownedQty =
+                        account.inventory.find((e) => e.itemId === entry.itemId)?.quantity ?? 0;
+                      const isOca = entry.itemId === 616;
+                      const isViolet = entry.itemId === 617;
+
+                      const cardTheme = isOca
+                        ? 'border-amber-300/75 bg-gradient-to-b from-[#33220d] via-[#21160c] to-[#150f0a] shadow-[0_0_24px_rgba(251,191,36,0.16)]'
+                        : isViolet
+                          ? 'border-purple-400/65 bg-gradient-to-b from-[#29153a] via-[#1c1126] to-[#130d18]'
+                          : 'border-sky-400/55 bg-gradient-to-b from-[#12253d] via-[#121c2a] to-[#0f141d]';
+
+                      const badgeTheme = isOca
+                        ? 'border-amber-300/75 bg-amber-950/90 text-amber-200'
+                        : isViolet
+                          ? 'border-purple-300/70 bg-purple-950/85 text-purple-200'
+                          : 'border-sky-300/70 bg-sky-950/85 text-sky-200';
+
+                      const openBtnTheme = isOca
+                        ? 'border-amber-200 bg-gradient-to-b from-amber-500 to-amber-700 text-[#160f06] shadow-[0_0_14px_rgba(251,191,36,0.35)]'
+                        : isViolet
+                          ? 'border-purple-300 bg-gradient-to-b from-purple-600 to-purple-900 text-white'
+                          : 'border-sky-300 bg-gradient-to-b from-sky-600 to-sky-900 text-white';
+
+                      return (
+                        <div
+                          key={entry.itemId}
+                          className={`flex flex-col justify-between gap-3 rounded-xl border-2 p-4 ${cardTheme}`}
+                        >
+                          <div className="space-y-2.5 text-center">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider ${badgeTheme}`}
+                              >
+                                {entry.badge}
+                              </span>
+                              <span className="font-mono-num text-[10.5px] font-bold text-[#cbb89a]">
+                                Mochila: {ownedQty}
+                              </span>
+                            </div>
+
+                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl border border-[#f0c774]/45 bg-[#120d09]/90 shadow-inner">
+                              <img
+                                src={item.icon}
+                                alt={item.name}
+                                className="h-11 w-11 object-contain [image-rendering:pixelated]"
+                              />
+                            </div>
+
+                            <div>
+                              <h3 className="font-display text-sm font-extrabold text-[#fff4de]">
+                                {item.name}
+                              </h3>
+                              <p className="mt-1 text-[11px] leading-relaxed text-[#cbb89a]">
+                                {entry.highlight ?? item.description}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2 border-t border-white/10 pt-3">
+                            <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold">
+                              <Award className="h-4 w-4 text-amber-300" />
+                              <span
+                                className={`font-mono-num ${
+                                  canAfford ? 'text-[#fef08a]' : 'text-red-300'
+                                }`}
+                              >
+                                {adminMode ? 'Grátis (Admin)' : `${effectiveCost} AP`}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => {
+                                const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, true);
+                                if (ok) {
+                                  setFeedback(`Abriu ${item.name}!`);
+                                } else {
+                                  setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
+                                }
+                              }}
+                              className={`flex w-full items-center justify-center gap-1.5 rounded-md border py-2 text-xs font-extrabold transition hover:brightness-115 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${openBtnTheme}`}
+                            >
+                              <Sparkles className="h-3.5 w-3.5" />
+                              Comprar e Abrir Agora!
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => {
+                                const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, false);
+                                if (ok) {
+                                  setFeedback(`Comprou 1x ${item.name} e guardou no inventário!`);
+                                } else {
+                                  setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
+                                }
+                              }}
+                              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#c8a15a]/45 bg-[#1b140f] py-1.5 text-[11px] font-bold text-[#e5d8c3] transition hover:border-[#fef08a] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                            >
+                              <ShoppingBag className="h-3 w-3" />
+                              Guardar na Mochila
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: COLLECTIBLE HEADGEARS */}
+              {achShopTab === 'headgear' && (
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/20 bg-[#18120d] px-3 py-2 sm:px-5">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {(
+                        [
+                          ['all', 'Todos'],
+                          ['headTop', 'Topo'],
+                          ['headMid', 'Meio'],
+                          ['headLow', 'Baixo'],
+                        ] as const
+                      ).map(([slotId, label]) => (
+                        <button
+                          key={slotId}
+                          type="button"
+                          onClick={() => {
+                            roAudio.playUiTab();
+                            setAchHeadFilter(slotId);
+                          }}
+                          className={`rounded border px-2.5 py-0.5 text-[10.5px] font-bold transition cursor-pointer ${
+                            achHeadFilter === slotId
+                              ? 'border-purple-300 bg-[#2d183e] text-purple-100'
+                              : 'border-[#c8a15a]/25 bg-[#120e0a] text-[#b9a78a] hover:border-purple-300/60 hover:text-white'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="font-mono-num text-[10.5px] font-bold text-emerald-300">
+                      Coleção: {ownedHeadgearCount}/{headgearCatalog.length}
+                    </span>
+                  </div>
+
+                  <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {visibleHeadgears.map((entry) => {
+                        const item = ITEMS_DB[entry.itemId];
+                        if (!item) return null;
+                        const canAfford = adminMode || apBalance >= entry.costAp;
+                        const owned = ownedItemIds.has(entry.itemId);
+                        const statParts: string[] = [];
+                        if (item.def) statParts.push(`DEF ${item.def}`);
+                        if (item.mdef) statParts.push(`MDEF ${item.mdef}`);
+                        if (item.slots) statParts.push(`${item.slots} Slot`);
+                        if (item.bonusStats) {
+                          for (const [k, v] of Object.entries(item.bonusStats)) {
+                            if (v) statParts.push(`${k.toUpperCase()} +${v}`);
+                          }
+                        }
+                        if (item.reqLevel && item.reqLevel > 1) {
+                          statParts.push(`Lv ${item.reqLevel}+`);
+                        }
+
+                        return (
+                          <div
+                            key={entry.itemId}
+                            className={`flex flex-col justify-between gap-2.5 rounded-lg border p-3 ${
+                              owned
+                                ? 'border-emerald-500/40 bg-[#151e16]'
+                                : 'border-[#c8a15a]/35 bg-[#1b140f]'
+                            }`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#c8a15a]/45 bg-[#120e0a]">
+                                <img
+                                  src={item.icon}
+                                  alt={item.name}
+                                  className="h-8 w-8 object-contain [image-rendering:pixelated]"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-extrabold text-[#fff4de]">
+                                    {item.name}
+                                  </span>
+                                  {entry.badge && (
+                                    <span className="rounded border border-purple-400/40 bg-purple-950/70 px-1.5 py-0.5 text-[9px] font-bold text-purple-200">
+                                      {entry.badge}
+                                    </span>
+                                  )}
+                                  {owned && (
+                                    <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/50 bg-emerald-950/70 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                                      <Check className="h-2.5 w-2.5" />
+                                      Na Coleção
+                                    </span>
+                                  )}
+                                </div>
+                                {statParts.length > 0 && (
+                                  <div className="mt-1 font-mono-num text-[10px] font-bold text-sky-300">
+                                    {statParts.join(' · ')}
+                                  </div>
+                                )}
+                                <p className="mt-1 text-[10.5px] leading-snug text-[#b9a78a]">
+                                  {item.description}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+                              <span
+                                className={`flex items-center gap-1 font-mono-num text-xs font-extrabold ${
+                                  canAfford ? 'text-[#fef08a]' : 'text-red-300'
+                                }`}
+                              >
+                                <Award className="h-3.5 w-3.5 text-amber-300" />
+                                {adminMode ? 'Grátis (Admin)' : `${entry.costAp} AP`}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => {
+                                  const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, false);
+                                  if (ok) {
+                                    setFeedback(`Resgatou ${item.name} por ${adminMode ? 0 : entry.costAp} AP!`);
+                                    setEquipTargetCharId(selectedChar.id);
+                                    setEquipPromptItemId(entry.itemId);
+                                  } else {
+                                    setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
+                                  }
+                                }}
+                                className="flex items-center gap-1 rounded border border-amber-300/80 bg-gradient-to-b from-amber-600 to-amber-800 px-3 py-1 text-[11px] font-extrabold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              >
+                                <ShoppingBag className="h-3 w-3" />
+                                Resgatar
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* ==================== TOOL / WEAPON / ARMOR DEALER INTERFACE ==================== */}
-        {npc.id !== 'kafra' && npc.id !== 'refiner' && (
+        {npc.id !== 'kafra' && npc.id !== 'refiner' && npc.id !== 'achievement_master' && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Dealer Tabs + Character Comparison Target Switcher */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-2 sm:px-5 sm:py-2.5">

@@ -29,9 +29,9 @@ export const DROP_RATE_MULTIPLIER = 3; // 3x Drop rate
 export const MAX_ACTIVE_BATTLE_SKILLS = 5;
 export const MAX_PARTY_SLOTS = 4;
 export const PARTY_SLOT_UNLOCK_COSTS: Record<number, number> = {
-  2: 30,
-  3: 80,
-  4: 150,
+  2: 15,
+  3: 40,
+  4: 75,
 };
 export const DEATH_COOLDOWN_MS = 30 * 1000; // 30 seconds
 export const REBIRTH_ZENY_COST = 1_285_000; // Classic Pre-Renewal RO Book of Ymir Rebirth fee (free in Admin Mode)
@@ -8057,9 +8057,21 @@ for (const [baseMapId, additions] of Object.entries(EP11_ADJACENCY_PATCHES)) {
   if (!m) continue;
   for (const link of additions) {
     if (!m.adjacentMaps.some((a) => a.id === link.id)) {
-      m.adjacentMaps.push(link);
+      m.adjacentMaps.push({ ...link });
     }
   }
+}
+
+// Rebalance exploration shop: reduce all positive map/dungeon unlock costs by 50% (rounded to 5 pts, min 10 pts)
+export const EXPLORATION_COST_DISCOUNT_MULT = 0.5;
+for (const map of Object.values(MAPS_DB)) {
+  map.adjacentMaps = map.adjacentMaps.map((adj) => ({
+    ...adj,
+    explorationCost:
+      adj.explorationCost > 0
+        ? Math.max(10, Math.round((adj.explorationCost * EXPLORATION_COST_DISCOUNT_MULT) / 5) * 5)
+        : 0,
+  }));
 }
 
 // ==================== AUTHENTIC PRE-RENEWAL SKILL TREES (NOVICE + 6 FIRST CLASSES) ====================
@@ -10357,7 +10369,7 @@ export function getMapUnlockCost(mapId: string): number {
   const fromGraph = cachedMapUnlockCosts.get(mapId);
   if (fromGraph !== undefined) return fromGraph;
 
-  if (target.isTown) return 80;
+  if (target.isTown) return 40;
   let totalW = 0;
   let sumLv = 0;
   for (const sp of target.spawns) {
@@ -10367,7 +10379,7 @@ export function getMapUnlockCost(mapId: string): number {
     sumLv += mob.level * sp.weight;
   }
   const avgLv = totalW > 0 ? sumLv / totalW : 10;
-  return Math.max(80, Math.round((avgLv * 6 + 60) / 10) * 10);
+  return Math.max(40, Math.round((avgLv * 3 + 30) / 5) * 5);
 }
 
 /**

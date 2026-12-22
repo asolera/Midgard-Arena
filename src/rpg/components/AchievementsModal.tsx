@@ -145,7 +145,7 @@ export function AchievementsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Conquistas de Midgard"
-      className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 p-2 sm:p-4"
+      className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 p-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4"
       onClick={() => {
         roAudio.playUiClose();
         onClose();
@@ -153,19 +153,19 @@ export function AchievementsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-2 border-[#d4b06b] bg-[#16110c] text-[#f5efe6] shadow-2xl"
+        className="flex h-[94dvh] max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-2 border-[#d4b06b] bg-[#16110c] text-[#f5efe6] shadow-2xl sm:h-[90dvh] sm:max-h-[90dvh]"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c8a15a]/35 bg-gradient-to-r from-[#241b11] via-[#2c2114] to-[#1d150e] px-4 py-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#f0c774]/70 bg-gradient-to-b from-[#493414] to-[#281c0c] text-[#fef08a] shadow-inner">
-              <Trophy className="h-5 w-5" />
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#c8a15a]/35 bg-gradient-to-r from-[#241b11] via-[#2c2114] to-[#1d150e] px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#f0c774]/70 bg-gradient-to-b from-[#493414] to-[#281c0c] text-[#fef08a] shadow-inner sm:h-10 sm:w-10">
+              <Trophy className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-sm font-extrabold tracking-wide text-[#fff4de] sm:text-base">
+              <h2 className="font-display truncate text-xs font-extrabold tracking-wide text-[#fff4de] sm:text-base">
                 Conquistas & Álbum de Midgard
               </h2>
-              <p className="text-[11px] text-[#cbb89a]">
+              <p className="hidden text-[11px] text-[#cbb89a] sm:block">
                 Complete metas pelo continente para ganhar{' '}
                 <strong className="text-[#fef08a]">Pontos de Conquista (AP)</strong> e trocar por
                 Headgears, Caixas e Álbum de Cartas!
@@ -173,15 +173,15 @@ export function AchievementsModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* AP Balance Pill */}
-            <div className="flex items-center gap-1.5 rounded-md border border-amber-400/65 bg-[#2a1e0d] px-2.5 py-1.5">
-              <Award className="h-4 w-4 text-amber-300" />
+            <div className="flex items-center gap-1 rounded-md border border-amber-400/65 bg-[#2a1e0d] px-2 py-1 sm:gap-1.5 sm:px-2.5 sm:py-1.5">
+              <Award className="h-3.5 w-3.5 text-amber-300 sm:h-4 sm:w-4" />
               <div className="leading-tight">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-amber-200/75">
+                <div className="hidden text-[9px] font-bold uppercase tracking-wider text-amber-200/75 sm:block">
                   Saldo AP
                 </div>
-                <div className="font-mono-num text-xs font-extrabold text-[#fef08a]">
+                <div className="font-mono-num text-[11px] font-extrabold text-[#fef08a] sm:text-xs">
                   {currentAp.toLocaleString('pt-BR')} AP
                 </div>
               </div>
@@ -194,7 +194,7 @@ export function AchievementsModal({
                 onClose();
               }}
               aria-label="Fechar conquistas"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[#c8a15a]/40 bg-[#18120c] text-[#d6be93] transition hover:border-[#fef08a] hover:text-white cursor-pointer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#c8a15a]/40 bg-[#18120c] text-[#d6be93] transition hover:border-[#fef08a] hover:text-white cursor-pointer sm:h-9 sm:w-9"
             >
               <X className="h-4 w-4" />
             </button>
@@ -202,23 +202,23 @@ export function AchievementsModal({
         </div>
 
         {/* Summary Progress Strip + Claim All + NPC Shortcut */}
-        <div className="space-y-2.5 border-b border-[#c8a15a]/25 bg-[#1b140e] px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="min-w-[200px] flex-1">
-              <div className="mb-1 flex items-center justify-between text-[11px]">
-                <span className="font-bold text-[#e5d8c3]">
-                  Progresso Geral:{' '}
+        <div className="shrink-0 space-y-1.5 border-b border-[#c8a15a]/25 bg-[#1b140e] px-3 py-2 sm:space-y-2.5 sm:px-4 sm:py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
+            <div className="min-w-[160px] flex-1">
+              <div className="mb-1 flex items-center justify-between gap-2 text-[10.5px] sm:text-[11px]">
+                <span className="truncate font-bold text-[#e5d8c3]">
+                  Progresso:{' '}
                   <strong className="font-mono-num text-[#fef08a]">
                     {summary.unlockedCount}/{summary.items.length}
                   </strong>{' '}
-                  concluídas ({overallPct}%)
+                  ({overallPct}%)
                 </span>
-                <span className="font-mono-num text-[10.5px] text-[#b9a78a]">
+                <span className="font-mono-num hidden text-[10.5px] text-[#b9a78a] sm:inline">
                   {summary.earnedPointsTotal.toLocaleString('pt-BR')} /{' '}
                   {summary.totalPossiblePoints.toLocaleString('pt-BR')} AP resgatados
                 </span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#c8a15a]/35 bg-[#100c08]">
+              <div className="h-2 w-full overflow-hidden rounded-full border border-[#c8a15a]/35 bg-[#100c08] sm:h-2.5">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-200 transition-all duration-300"
                   style={{ width: `${overallPct}%` }}
@@ -226,7 +226,7 @@ export function AchievementsModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
               {summary.claimableCount > 0 && (
                 <button
                   type="button"
@@ -234,10 +234,10 @@ export function AchievementsModal({
                     roAudio.playRewardClaim();
                     onClaimAllAchievements();
                   }}
-                  className="flex items-center gap-1.5 rounded-md border border-amber-300 bg-gradient-to-b from-amber-500 to-amber-700 px-3 py-1.5 text-xs font-extrabold text-[#160f06] shadow-[0_0_16px_rgba(251,191,36,0.45)] transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                  className="flex items-center gap-1 rounded-md border border-amber-300 bg-gradient-to-b from-amber-500 to-amber-700 px-2.5 py-1 text-[11px] font-extrabold text-[#160f06] shadow-[0_0_16px_rgba(251,191,36,0.45)] transition hover:brightness-110 active:scale-[0.98] cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
                 >
                   <Gift className="h-3.5 w-3.5" />
-                  Resgatar Todas (+{summary.claimablePoints} AP)
+                  Resgatar (+{summary.claimablePoints} AP)
                 </button>
               )}
 
@@ -248,18 +248,18 @@ export function AchievementsModal({
                     roAudio.playUiOpen();
                     onOpenAchievementShop();
                   }}
-                  className="flex items-center gap-1.5 rounded-md border border-purple-300/80 bg-gradient-to-b from-[#462163] to-[#27113b] px-3 py-1.5 text-xs font-extrabold text-purple-100 shadow-[0_0_12px_rgba(168,85,247,0.3)] transition hover:border-purple-200 hover:brightness-115 active:scale-[0.98] cursor-pointer"
+                  className="flex items-center gap-1 rounded-md border border-purple-300/80 bg-gradient-to-b from-[#462163] to-[#27113b] px-2.5 py-1 text-[11px] font-extrabold text-purple-100 shadow-[0_0_12px_rgba(168,85,247,0.3)] transition hover:border-purple-200 hover:brightness-115 active:scale-[0.98] cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
                 >
                   <Store className="h-3.5 w-3.5 text-amber-300" />
-                  Loja de Conquistas
+                  Loja AP
                 </button>
               )}
             </div>
           </div>
 
-          {/* Category Filter Tabs + Hide Claimed toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#c8a15a]/20 pt-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Category Filter Tabs + Hide Claimed toggle (Single scrollable row on mobile) */}
+          <div className="flex items-center justify-between gap-2 border-t border-[#c8a15a]/20 pt-1.5 sm:flex-wrap sm:pt-2">
+            <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {tabs.map((tab) => {
                 const active = activeTab === tab.id;
                 const isClaimTab = tab.id === 'claimable';
@@ -271,7 +271,7 @@ export function AchievementsModal({
                       roAudio.playUiTab();
                       setActiveTab(tab.id);
                     }}
-                    className={`flex items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                    className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[10.5px] font-bold transition cursor-pointer sm:px-2.5 sm:text-[11px] ${
                       active
                         ? isClaimTab
                           ? 'border-amber-300 bg-[#3f2c0d] text-amber-100'
@@ -291,21 +291,22 @@ export function AchievementsModal({
             </div>
 
             {activeTab !== 'claimable' && (
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#cbb89a] cursor-pointer select-none">
+              <label className="flex shrink-0 items-center gap-1 text-[10.5px] font-semibold whitespace-nowrap text-[#cbb89a] cursor-pointer select-none sm:gap-1.5 sm:text-[11px]">
                 <input
                   type="checkbox"
                   checked={hideClaimed}
                   onChange={(e) => setHideClaimed(e.target.checked)}
                   className="h-3.5 w-3.5 accent-amber-400 cursor-pointer"
                 />
-                Ocultar resgatadas
+                <span className="sm:hidden">Ocultar</span>
+                <span className="hidden sm:inline">Ocultar resgatadas</span>
               </label>
             )}
           </div>
         </div>
 
         {/* Achievements List */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-2.5 pb-6 sm:p-4">
           {filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-lg border border-[#c8a15a]/25 bg-[#120e0a] px-6 py-12 text-center">
               <Trophy className="h-8 w-8 text-[#8e7c62]" />
@@ -424,8 +425,8 @@ export function AchievementsModal({
           )}
         </div>
 
-        {/* Footer tip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#c8a15a]/30 bg-[#1d1610] px-4 py-2 text-[11px] text-[#cbb89a]">
+        {/* Footer tip (hidden on mobile so it never overlaps or steals vertical space from items) */}
+        <div className="hidden shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#c8a15a]/30 bg-[#1d1610] px-4 py-2 text-[11px] text-[#cbb89a] sm:flex">
           <span>
             💡 Visite o NPC <strong className="text-[#fef08a]">Mestre das Conquistas</strong> em
             qualquer cidade para gastar seus AP em Headgears, Old Blue/Violet Box e Old Card Album.

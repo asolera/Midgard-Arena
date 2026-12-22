@@ -291,7 +291,7 @@ export function PronteraNpcModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-1.5 sm:p-4"
+      className="fixed inset-0 z-[55] flex items-center justify-center bg-black/75 p-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4"
       onClick={onClose}
     >
       <div
@@ -307,9 +307,16 @@ export function PronteraNpcModal({
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="font-mono-num rounded border border-[#c8a15a]/45 bg-[#16110d] px-2 py-0.5 text-[11px] font-bold text-[#fde68a] sm:px-2.5 sm:text-xs">
-              {account.zeny.toLocaleString()} z
-            </span>
+            {npc.id === 'achievement_master' ? (
+              <span className="font-mono-num inline-flex items-center gap-1 rounded border border-amber-400/65 bg-[#2a1e0d] px-2 py-0.5 text-[11px] font-extrabold text-[#fef08a] sm:px-2.5 sm:text-xs">
+                <Award className="h-3 w-3 text-amber-300 sm:h-3.5 sm:w-3.5" />
+                {(account.achievementPoints ?? 0).toLocaleString('pt-BR')} AP
+              </span>
+            ) : (
+              <span className="font-mono-num rounded border border-[#c8a15a]/45 bg-[#16110d] px-2 py-0.5 text-[11px] font-bold text-[#fde68a] sm:px-2.5 sm:text-xs">
+                {account.zeny.toLocaleString()} z
+              </span>
+            )}
             <button
               onClick={() => {
                 roAudio.playUiClose();
@@ -323,8 +330,12 @@ export function PronteraNpcModal({
           </div>
         </div>
 
-        {/* NPC Dialogue Banner with Authentic RO NPC Sprite (Compact on Mobile so Shop + Buy Bar Have Full Room) */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[#c8a15a]/30 bg-[#130f0c] px-3 py-1.5 sm:gap-3 sm:px-5 sm:py-3">
+        {/* NPC Dialogue Banner with Authentic RO NPC Sprite (Hidden on mobile for AP Shop to maximize item list space) */}
+        <div
+          className={`${
+            npc.id === 'achievement_master' ? 'hidden sm:flex' : 'flex'
+          } shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[#c8a15a]/30 bg-[#130f0c] px-3 py-1.5 sm:gap-3 sm:px-5 sm:py-3`}
+        >
           <div className="flex items-center gap-2 min-w-0 sm:gap-3.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#c8a15a]/55 bg-gradient-to-b from-[#282018] to-[#120e0b] p-0.5 shadow-inner sm:h-16 sm:w-16 sm:border-2 sm:p-1">
               <img
@@ -1357,9 +1368,9 @@ export function PronteraNpcModal({
 
           return (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Sub-tabs + AP Balance + Shortcut to Achievements Window */}
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/25 bg-[#15110d] px-3 py-2 sm:px-5 sm:py-2.5">
-                <div className="flex flex-wrap items-center gap-1.5">
+              {/* Sub-tabs + Shortcut to Achievements Window (Single compact row on mobile) */}
+              <div className="flex shrink-0 items-center justify-between gap-1.5 overflow-x-auto border-b border-[#c8a15a]/25 bg-[#15110d] px-2.5 py-1.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-5 sm:py-2.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -1367,14 +1378,15 @@ export function PronteraNpcModal({
                       setAchShopTab('gacha');
                       setFeedback(null);
                     }}
-                    className={`flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    className={`flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                       achShopTab === 'gacha'
                         ? 'border-amber-300 bg-[#3a2810] text-[#fef08a]'
                         : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
                     }`}
                   >
                     <Gift className="h-3.5 w-3.5 text-amber-300" />
-                    Caixas & Álbum ({gachaCatalog.length})
+                    <span className="sm:hidden">Caixas ({gachaCatalog.length})</span>
+                    <span className="hidden sm:inline">Caixas & Álbum ({gachaCatalog.length})</span>
                   </button>
                   <button
                     type="button"
@@ -1383,7 +1395,7 @@ export function PronteraNpcModal({
                       setAchShopTab('headgear');
                       setFeedback(null);
                     }}
-                    className={`flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    className={`flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition cursor-pointer sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                       achShopTab === 'headgear'
                         ? 'border-purple-300 bg-[#2d183e] text-purple-100'
                         : 'border-[#c8a15a]/25 bg-[#1c1611] text-[#b4a185] hover:border-[#c8a15a]/60'
@@ -1394,8 +1406,8 @@ export function PronteraNpcModal({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 rounded border border-amber-400/65 bg-[#2a1e0d] px-2.5 py-1 text-xs font-extrabold text-[#fef08a]">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  <div className="hidden items-center gap-1.5 rounded border border-amber-400/65 bg-[#2a1e0d] px-2.5 py-1 text-xs font-extrabold text-[#fef08a] sm:flex">
                     <Award className="h-3.5 w-3.5 text-amber-300" />
                     <span className="font-mono-num">{apBalance.toLocaleString('pt-BR')} AP</span>
                   </div>
@@ -1407,26 +1419,42 @@ export function PronteraNpcModal({
                         onClose();
                         onOpenAchievements();
                       }}
-                      className="flex items-center gap-1 rounded border border-[#f0c774]/55 bg-[#261d13] px-2.5 py-1 text-[11px] font-bold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#342718] cursor-pointer"
+                      className="flex shrink-0 items-center gap-1 rounded border border-[#f0c774]/55 bg-[#261d13] px-2 py-1 text-[11px] font-bold whitespace-nowrap text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#342718] cursor-pointer sm:px-2.5"
                     >
                       <Trophy className="h-3.5 w-3.5" />
-                      Ver Conquistas
+                      <span className="sm:hidden">Conquistas</span>
+                      <span className="hidden sm:inline">Ver Conquistas</span>
                     </button>
                   )}
                 </div>
               </div>
 
+              {/* Mobile-only slim feedback strip (since NPC dialogue banner is hidden on mobile) */}
+              {feedback && (
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-500/30 bg-emerald-950/55 px-3 py-1 text-[11px] font-bold text-emerald-200 sm:hidden">
+                  <span className="truncate">{feedback}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFeedback(null)}
+                    aria-label="Fechar aviso"
+                    className="shrink-0 text-emerald-300/80 hover:text-white cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               {/* TAB 1: GACHA BOXES & OLD CARD ALBUM */}
               {achShopTab === 'gacha' && (
-                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-                  <div className="mb-3 rounded-md border border-amber-400/30 bg-[#20170f] px-3.5 py-2.5 text-xs text-[#d6c4a4]">
+                <div className="min-h-0 flex-1 overflow-y-auto p-2.5 pb-6 sm:p-5">
+                  <div className="mb-2 hidden rounded-md border border-amber-400/30 bg-[#20170f] px-3.5 py-2.5 text-xs text-[#d6c4a4] sm:mb-3 sm:block">
                     <strong className="text-[#fef08a]">Gacha & Coleção de Midgard:</strong> Troque seus
                     Pontos de Conquista por caixas clássicas de Ragnarok Online ou pelo raríssimo{' '}
                     <strong className="text-amber-300">Old Card Album</strong> para completar seu álbum
                     de cartas!
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-3">
                     {gachaCatalog.map((entry) => {
                       const item = ITEMS_DB[entry.itemId];
                       if (!item) return null;
@@ -1458,9 +1486,9 @@ export function PronteraNpcModal({
                       return (
                         <div
                           key={entry.itemId}
-                          className={`flex flex-col justify-between gap-3 rounded-xl border-2 p-4 ${cardTheme}`}
+                          className={`flex flex-col justify-between gap-2.5 rounded-xl border-2 p-3 sm:gap-3 sm:p-4 ${cardTheme}`}
                         >
-                          <div className="space-y-2.5 text-center">
+                          <div className="space-y-2 sm:space-y-2.5 sm:text-center">
                             <div className="flex items-center justify-between gap-2">
                               <span
                                 className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider ${badgeTheme}`}
@@ -1472,69 +1500,78 @@ export function PronteraNpcModal({
                               </span>
                             </div>
 
-                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl border border-[#f0c774]/45 bg-[#120d09]/90 shadow-inner">
-                              <img
-                                src={item.icon}
-                                alt={item.name}
-                                className="h-11 w-11 object-contain [image-rendering:pixelated]"
-                              />
-                            </div>
+                            <div className="flex items-center gap-3 sm:block">
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#f0c774]/45 bg-[#120d09]/90 shadow-inner sm:mx-auto sm:mb-2 sm:h-16 sm:w-16">
+                                <img
+                                  src={item.icon}
+                                  alt={item.name}
+                                  className="h-8 w-8 object-contain [image-rendering:pixelated] sm:h-11 sm:w-11"
+                                />
+                              </div>
 
-                            <div>
-                              <h3 className="font-display text-sm font-extrabold text-[#fff4de]">
-                                {item.name}
-                              </h3>
-                              <p className="mt-1 text-[11px] leading-relaxed text-[#cbb89a]">
-                                {entry.highlight ?? item.description}
-                              </p>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="font-display text-sm font-extrabold text-[#fff4de]">
+                                  {item.name}
+                                </h3>
+                                <p className="mt-0.5 text-[11px] leading-snug text-[#cbb89a] sm:mt-1 sm:leading-relaxed">
+                                  {entry.highlight ?? item.description}
+                                </p>
+                              </div>
                             </div>
                           </div>
 
-                          <div className="space-y-2 border-t border-white/10 pt-3">
-                            <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold">
-                              <Award className="h-4 w-4 text-amber-300" />
-                              <span
-                                className={`font-mono-num ${
-                                  canAfford ? 'text-[#fef08a]' : 'text-red-300'
-                                }`}
-                              >
-                                {adminMode ? 'Grátis (Admin)' : `${effectiveCost} AP`}
+                          <div className="space-y-2 border-t border-white/10 pt-2.5 sm:pt-3">
+                            <div className="flex items-center justify-between gap-1.5 text-sm font-extrabold sm:justify-center">
+                              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#b9a78a] sm:hidden">
+                                Custo
+                              </span>
+                              <span className="flex items-center gap-1.5">
+                                <Award className="h-4 w-4 text-amber-300" />
+                                <span
+                                  className={`font-mono-num ${
+                                    canAfford ? 'text-[#fef08a]' : 'text-red-300'
+                                  }`}
+                                >
+                                  {adminMode ? 'Grátis (Admin)' : `${effectiveCost} AP`}
+                                </span>
                               </span>
                             </div>
 
-                            <button
-                              type="button"
-                              disabled={!canAfford}
-                              onClick={() => {
-                                const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, true);
-                                if (ok) {
-                                  setFeedback(`Abriu ${item.name}!`);
-                                } else {
-                                  setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
-                                }
-                              }}
-                              className={`flex w-full items-center justify-center gap-1.5 rounded-md border py-2 text-xs font-extrabold transition hover:brightness-115 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${openBtnTheme}`}
-                            >
-                              <Sparkles className="h-3.5 w-3.5" />
-                              Comprar e Abrir Agora!
-                            </button>
+                            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-2">
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => {
+                                  const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, true);
+                                  if (ok) {
+                                    setFeedback(`Abriu ${item.name}!`);
+                                  } else {
+                                    setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
+                                  }
+                                }}
+                                className={`flex w-full items-center justify-center gap-1 rounded-md border px-2 py-2 text-[11px] font-extrabold transition hover:brightness-115 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:gap-1.5 sm:text-xs ${openBtnTheme}`}
+                              >
+                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">Abrir Agora</span>
+                              </button>
 
-                            <button
-                              type="button"
-                              disabled={!canAfford}
-                              onClick={() => {
-                                const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, false);
-                                if (ok) {
-                                  setFeedback(`Comprou 1x ${item.name} e guardou no inventário!`);
-                                } else {
-                                  setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
-                                }
-                              }}
-                              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#c8a15a]/45 bg-[#1b140f] py-1.5 text-[11px] font-bold text-[#e5d8c3] transition hover:border-[#fef08a] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                            >
-                              <ShoppingBag className="h-3 w-3" />
-                              Guardar na Mochila
-                            </button>
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => {
+                                  const ok = onBuyAchievementShopItem(entry.itemId, entry.costAp, false);
+                                  if (ok) {
+                                    setFeedback(`Comprou 1x ${item.name} e guardou no inventário!`);
+                                  } else {
+                                    setFeedback('Pontos de Conquista ou capacidade de peso insuficiente.');
+                                  }
+                                }}
+                                className="flex w-full items-center justify-center gap-1 rounded-md border border-[#c8a15a]/45 bg-[#1b140f] px-2 py-1.5 text-[11px] font-bold text-[#e5d8c3] transition hover:border-[#fef08a] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:gap-1.5"
+                              >
+                                <ShoppingBag className="h-3 w-3 shrink-0" />
+                                <span className="truncate">Na Mochila</span>
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
@@ -1546,8 +1583,8 @@ export function PronteraNpcModal({
               {/* TAB 2: COLLECTIBLE HEADGEARS */}
               {achShopTab === 'headgear' && (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a15a]/20 bg-[#18120d] px-3 py-2 sm:px-5">
-                    <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[#c8a15a]/20 bg-[#18120d] px-2.5 py-1.5 sm:flex-wrap sm:overflow-visible sm:px-5 sm:py-2">
+                    <div className="flex shrink-0 items-center gap-1">
                       {(
                         [
                           ['all', 'Todos'],
@@ -1563,7 +1600,7 @@ export function PronteraNpcModal({
                             roAudio.playUiTab();
                             setAchHeadFilter(slotId);
                           }}
-                          className={`rounded border px-2.5 py-0.5 text-[10.5px] font-bold transition cursor-pointer ${
+                          className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-[10.5px] font-bold transition cursor-pointer sm:px-2.5 ${
                             achHeadFilter === slotId
                               ? 'border-purple-300 bg-[#2d183e] text-purple-100'
                               : 'border-[#c8a15a]/25 bg-[#120e0a] text-[#b9a78a] hover:border-purple-300/60 hover:text-white'
@@ -1573,13 +1610,13 @@ export function PronteraNpcModal({
                         </button>
                       ))}
                     </div>
-                    <span className="font-mono-num text-[10.5px] font-bold text-emerald-300">
+                    <span className="font-mono-num shrink-0 whitespace-nowrap text-[10.5px] font-bold text-emerald-300">
                       Coleção: {ownedHeadgearCount}/{headgearCatalog.length}
                     </span>
                   </div>
 
-                  <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-2.5 pb-6 sm:p-5">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                       {visibleHeadgears.map((entry) => {
                         const item = ITEMS_DB[entry.itemId];
                         if (!item) return null;
@@ -1601,18 +1638,18 @@ export function PronteraNpcModal({
                         return (
                           <div
                             key={entry.itemId}
-                            className={`flex flex-col justify-between gap-2.5 rounded-lg border p-3 ${
+                            className={`flex flex-col justify-between gap-2 rounded-lg border p-2.5 sm:gap-2.5 sm:p-3 ${
                               owned
                                 ? 'border-emerald-500/40 bg-[#151e16]'
                                 : 'border-[#c8a15a]/35 bg-[#1b140f]'
                             }`}
                           >
-                            <div className="flex items-start gap-3">
-                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#c8a15a]/45 bg-[#120e0a]">
+                            <div className="flex items-start gap-2.5 sm:gap-3">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#c8a15a]/45 bg-[#120e0a] sm:h-11 sm:w-11">
                                 <img
                                   src={item.icon}
                                   alt={item.name}
-                                  className="h-8 w-8 object-contain [image-rendering:pixelated]"
+                                  className="h-7 w-7 object-contain [image-rendering:pixelated] sm:h-8 sm:w-8"
                                 />
                               </div>
                               <div className="min-w-0 flex-1">
@@ -1633,11 +1670,11 @@ export function PronteraNpcModal({
                                   )}
                                 </div>
                                 {statParts.length > 0 && (
-                                  <div className="mt-1 font-mono-num text-[10px] font-bold text-sky-300">
+                                  <div className="mt-0.5 font-mono-num text-[10px] font-bold text-sky-300 sm:mt-1">
                                     {statParts.join(' · ')}
                                   </div>
                                 )}
-                                <p className="mt-1 text-[10.5px] leading-snug text-[#b9a78a]">
+                                <p className="mt-0.5 text-[10.5px] leading-snug text-[#b9a78a] sm:mt-1">
                                   {item.description}
                                 </p>
                               </div>

@@ -6363,20 +6363,31 @@ export class PveAutoBattleEngine {
     let totalKilled = 0;
     const avgPartyBaseLv =
       this.heroes.reduce((acc, h) => acc + h.char.baseLevel, 0) / Math.max(1, this.heroes.length);
+    const difficultyExplorationMult: Record<MapDifficulty, number> = {
+      easy: 1.0,
+      medium: 1.25,
+      hard: 1.5,
+      insane: 1.85,
+      inferno1: 2.25,
+      inferno2: 2.6,
+    };
+    const diffExplMult = difficultyExplorationMult[this.difficulty] ?? 1.0;
     let rawScaledExploration = 0;
 
     for (const m of this.monsters) {
       if (!m.alive) {
         totalKilled += 1;
         defeatedMobs.push(m.def);
-        // Exploration Points scale inversely with (partyLevel - mobLevel):
-        // Stronger mobs grant more Exploration Points; much weaker mobs grant less!
+        // Exploration Points scale with (mobLevel - partyLevel) and map difficulty:
+        // Stronger mobs and higher difficulties grant more Exploration Points!
         const lvDiff = m.def.level - avgPartyBaseLv;
         const lvMult =
           lvDiff >= 0
-            ? Math.min(2.5, 1 + lvDiff * 0.08)
-            : Math.max(0.1, 1 + lvDiff * 0.06);
-        rawScaledExploration += 10 * lvMult;
+            ? Math.min(3.0, 1 + lvDiff * 0.1)
+            : lvDiff >= -15
+              ? 1.0
+              : Math.max(0.5, 1 + (lvDiff + 15) * 0.03);
+        rawScaledExploration += 16 * lvMult * diffExplMult;
         const prev = killedMap.get(m.def.id);
         if (prev) prev.count += 1;
         else killedMap.set(m.def.id, { mobId: m.def.id, name: m.def.name, count: 1 });
@@ -6397,7 +6408,7 @@ export class PveAutoBattleEngine {
     // 1. In Challenge/Inferno mode, EXP is ONLY granted on Victory (0 EXP on defeat OR flee!).
     // 2. In ALL modes, if the entire party is defeated (wipe), nobody receives any EXP!
     // 3. Per-character Level-Difference EXP Penalty:
-    //    <= 10 levels diff => 100%, <= 15 => 90%, <= 20 => 80%, -10% per 5 extra levels (min 10%).
+    //    -25..+15 levels diff => 100%, then -5% per 5 extra levels (min 40% below / 50% above).
     const isFullDefeat = !victory && !fled && this.heroes.every((h) => !h.alive);
     const isInfernoMode = isInfernoDifficulty(this.difficulty);
     const grantExp = isInfernoMode ? victory : !isFullDefeat;

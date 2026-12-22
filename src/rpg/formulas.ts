@@ -1527,11 +1527,11 @@ export interface ExpLevelPenaltyInfo {
 }
 
 /**
- * Level-Difference EXP Penalty Rule:
- * - Up to 10 levels difference (|mobLv - charLv| <= 10): 100% EXP (no penalty)
- * - 11 to 15 levels difference: 90% EXP
- * - 16 to 20 levels difference: 80% EXP
- * - Decreases by 10% every 5 additional levels, down to a minimum of 10% EXP.
+ * Level-Difference EXP Penalty Rule (Player-Friendly Pre-Renewal Curve):
+ * - Monsters BELOW player: up to 25 levels below (mobLv >= charLv - 25) => 100% EXP (no penalty).
+ *   Beyond 25 levels below, decreases gently by 5% every 5 levels, down to a minimum of 40% EXP.
+ * - Monsters ABOVE player: up to 15 levels above (mobLv <= charLv + 15) => 100% EXP (no penalty).
+ *   Beyond 15 levels above, decreases gently by 5% every 5 levels, down to a minimum of 50% EXP.
  */
 export function getExpLevelPenaltyInfo(
   charBaseLevel: number,
@@ -1542,7 +1542,10 @@ export function getExpLevelPenaltyInfo(
   const levelDiff = safeMobLv - safeCharLv;
   const absDiff = Math.abs(levelDiff);
 
-  if (absDiff <= 10) {
+  const maxBelowFree = 25;
+  const maxAboveFree = 15;
+
+  if (levelDiff >= -maxBelowFree && levelDiff <= maxAboveFree) {
     return {
       mult: 1,
       pct: 100,
@@ -1553,8 +1556,10 @@ export function getExpLevelPenaltyInfo(
     };
   }
 
-  const stepsOverTen = Math.ceil((absDiff - 10) / 5);
-  const pct = Math.max(10, 100 - stepsOverTen * 10);
+  const excess = levelDiff < 0 ? Math.abs(levelDiff) - maxBelowFree : levelDiff - maxAboveFree;
+  const stepsOver = Math.ceil(excess / 5);
+  const minPct = levelDiff < 0 ? 40 : 50;
+  const pct = Math.max(minPct, 100 - stepsOver * 5);
   const mult = pct / 100;
   return {
     mult,
@@ -1591,6 +1596,8 @@ export interface MapLevelEvaluation {
 /**
  * Evaluates a map's monster levels against a character's Base Level,
  * reporting whether the map is above/ideal/below level and the effective EXP penalty.
+ * Calibrated for realistic solo/normal party farming where ideal monsters are up to
+ * ~22 levels below and at most ~3 levels above the player's Base Level.
  */
 export function evaluateMapLevelMatch(
   mapId: string,
@@ -1670,19 +1677,19 @@ export function evaluateMapLevelMatch(
   let statusLabel = 'Ideal para seu nível';
   let shortLabel = 'Ideal';
 
-  if (avgDiff > 20) {
+  if (avgDiff > 12) {
     status = 'way_above';
     statusLabel = 'Muito acima do seu nível';
     shortLabel = 'Muito acima';
-  } else if (avgDiff > 10) {
+  } else if (avgDiff > 3) {
     status = 'above';
     statusLabel = 'Acima do seu nível';
     shortLabel = 'Acima';
-  } else if (avgDiff < -20) {
+  } else if (avgDiff < -32) {
     status = 'way_below';
     statusLabel = 'Muito abaixo do seu nível';
     shortLabel = 'Muito abaixo';
-  } else if (avgDiff < -10) {
+  } else if (avgDiff < -22) {
     status = 'below';
     statusLabel = 'Abaixo do seu nível';
     shortLabel = 'Abaixo';

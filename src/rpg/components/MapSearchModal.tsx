@@ -157,13 +157,13 @@ function getLevelGroupRank(status: MapLevelMatchStatus): number {
   switch (status) {
     case 'ideal':
       return 0;
-    case 'above':
-      return 1;
     case 'below':
+      return 1;
+    case 'above':
       return 2;
-    case 'way_above':
-      return 3;
     case 'way_below':
+      return 3;
+    case 'way_above':
       return 4;
     case 'town':
       return 5;
@@ -422,7 +422,7 @@ export function MapSearchModal({
         return b.matchRank - a.matchRank;
       }
 
-      // 1. Compatibility group (Ideal -> Above -> Below -> Way Above -> Way Below -> Town)
+      // 1. Compatibility group (Ideal -> Below -> Above -> Way Below -> Way Above -> Town)
       const groupA = getLevelGroupRank(a.evalInfo.status);
       const groupB = getLevelGroupRank(b.evalInfo.status);
       if (groupA !== groupB) {
@@ -439,10 +439,11 @@ export function MapSearchModal({
         return b.evalInfo.weightedExpPct - a.evalInfo.weightedExpPct;
       }
 
-      // 4. Closest average mob level to player level
-      const absA = Math.abs(a.evalInfo.avgDiff);
-      const absB = Math.abs(b.evalInfo.avgDiff);
-      if (absA !== absB) return absA - absB;
+      // 4. Closest to realistic comfortable farming sweet spot (~20% below player level, capped at -10)
+      const targetDiff = -Math.min(10, Math.floor(charLv * 0.2));
+      const distA = Math.abs(a.evalInfo.avgDiff - targetDiff);
+      const distB = Math.abs(b.evalInfo.avgDiff - targetDiff);
+      if (distA !== distB) return distA - distB;
 
       // 5. Higher mob level down to lower
       if (a.evalInfo.avgMobLevel !== b.evalInfo.avgMobLevel) {

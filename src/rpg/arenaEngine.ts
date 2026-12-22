@@ -84,6 +84,7 @@ export interface ArenaHudUnit {
   hairStyle: number;
   hairColor: HairColorId;
   baseLevel: number;
+  jobLevel: number;
   hp: number;
   maxHp: number;
   sp: number;
@@ -93,6 +94,25 @@ export interface ArenaHudUnit {
   damageDealt: number;
   healingDone: number;
   kills: number;
+  stats: {
+    str: number;
+    agi: number;
+    vit: number;
+    int: number;
+    dex: number;
+    luk: number;
+  };
+  derived: {
+    atk: number;
+    matk: number;
+    def: number;
+    mdef: number;
+    aspd: number;
+    flee: number;
+    crit: number;
+  };
+  weaponName: string;
+  activeBuffs: string[];
 }
 
 export interface ArenaHudState {
@@ -101,12 +121,17 @@ export interface ArenaHudState {
   speed: 1 | 2 | 3;
   paused: boolean;
   suddenDeath: boolean;
+  playerTeamHp: number;
+  playerTeamMaxHp: number;
+  cpuTeamHp: number;
+  cpuTeamMaxHp: number;
   playerAlive: number;
   playerTotal: number;
   cpuAlive: number;
   cpuTotal: number;
   playerUnits: ArenaHudUnit[];
   cpuUnits: ArenaHudUnit[];
+  selectedUnitId: string | null;
   recentLogs: string[];
 }
 
@@ -293,11 +318,19 @@ function isFrontliner(char: PlayerCharacter): boolean {
   return first === 'swordman' || first === 'merchant' || first === 'thief' || char.job === 'monk' || char.job === 'champion';
 }
 
+const ARENA_FIELD_CORNERS = {
+  tl: { x: 0.12, y: 0.44 },
+  tr: { x: 0.88, y: 0.44 },
+  br: { x: 0.90, y: 0.87 },
+  bl: { x: 0.10, y: 0.87 },
+};
+
 export class ArenaBattleEngine {
   public readonly tierDef: ArenaTierDef;
   public phase: 'FIGHTING' | 'VICTORY' | 'DEFEAT' = 'FIGHTING';
   public speed: 1 | 2 | 3 = 1;
   public paused = false;
+  public selectedUnitId: string | null = null;
 
   private units: ArenaUnit[] = [];
   private floats: FloatingNumber[] = [];
@@ -310,6 +343,17 @@ export class ArenaBattleEngine {
   private hitstopTimer = 0;
   private finishDelay = 0;
   private reportBuilt: ArenaBattleReport | null = null;
+
+  // Cached standard-game viewport & isometric stage metrics (matching pveEngine.ts)
+  private viewW = 1280;
+  private viewH = 720;
+  private imgW = 1280;
+  private imgH = 720;
+  private imgX = 0;
+  private imgY = 0;
+  private cameraZoom = 1;
+  private camTrackX = 0;
+  private stageRect = { x: 0, y: 0, w: 1280, h: 720 };
 
   constructor(playerParty: PlayerCharacter[], tierDef: ArenaTierDef) {
     this.tierDef = tierDef;
@@ -433,40 +477,97 @@ export class ArenaBattleEngine {
     return this.reportBuilt;
   }
 
+  public selectUnitAtScreen(clientX: number, clientY: number, rect: DOMRect): string | null {
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    let best: ArenaUnit | null = null;
+    let bestDist = 46;
+    for (const u of this.units) {
+      const pos = this.worldToScreen(u.x, u.y);
+      const d = Math.hypot(px - pos.x, py - (pos.y - 34 * pos.scale));
+      if (d < bestDist) {
+        bestDist = d;
+        best = u;
+      }
+    }
+    this.selectedUnitId = best ? (best.id === this.selectedUnitId ? null : best.id) : null;
+    return this.selectedUnitId;
+  }
+
   public getHudState(): ArenaHudState {
     const pUnits = this.units.filter((u) => u.team === 'player');
     const cUnits = this.units.filter((u) => u.team === 'cpu');
-    const toHud = (u: ArenaUnit): ArenaHudUnit => ({
-      id: u.id,
-      team: u.team,
-      name: u.char.name,
-      job: u.char.job,
-      gender: u.char.gender,
-      hairStyle: u.char.hairStyle,
-      hairColor: u.char.hairColor,
-      baseLevel: u.char.baseLevel,
-      hp: Math.max(0, Math.round(u.hp)),
-      maxHp: u.maxHp,
-      sp: Math.max(0, Math.round(u.sp)),
-      maxSp: u.maxSp,
-      alive: u.alive,
-      castingName: u.casting?.skillName ?? null,
-      damageDealt: Math.round(u.damageDealt),
-      healingDone: Math.round(u.healingDone),
-      kills: u.kills,
-    });
+    const toHud = (u: ArenaUnit): ArenaHudUnit => {
+      const activeBuffs: string[] = [];
+      if (u.buffs.blessingTimer > 0) activeBuffs.push('Bênção');
+      if (u.buffs.incAgiTimer > 0) activeBuffs.push('Aum. Agilidade');
+      if (u.buffs.assumptioTimer > 0) activeBuffs.push('Assumptio');
+      if (u.buffs.kyrieHp > 0) activeBuffs.push('Kyrie Eleison');
+      const weaponId = u.char.equipment.weapon;
+      const weaponName = weaponId ? (ITEMS_DB[weaponId]?.name ?? 'Desarmado') : 'Desarmado';
+      return {
+        id: u.id,
+        team: u.team,
+        name: u.char.name,
+        job: u.char.job,
+        gender: u.char.gender,
+        hairStyle: u.char.hairStyle,
+        hairColor: u.char.hairColor,
+        baseLevel: u.char.baseLevel,
+        jobLevel: u.char.jobLevel,
+        hp: Math.max(0, Math.round(u.hp)),
+        maxHp: u.maxHp,
+        sp: Math.max(0, Math.round(u.sp)),
+        maxSp: u.maxSp,
+        alive: u.alive,
+        castingName: u.casting?.skillName ?? null,
+        damageDealt: Math.round(u.damageDealt),
+        healingDone: Math.round(u.healingDone),
+        kills: u.kills,
+        stats: {
+          str: u.char.baseStats.str + (u.derived.jobBonuses.str ?? 0),
+          agi: u.char.baseStats.agi + (u.derived.jobBonuses.agi ?? 0),
+          vit: u.char.baseStats.vit + (u.derived.jobBonuses.vit ?? 0),
+          int: u.char.baseStats.int + (u.derived.jobBonuses.int ?? 0),
+          dex: u.char.baseStats.dex + (u.derived.jobBonuses.dex ?? 0),
+          luk: u.char.baseStats.luk + (u.derived.jobBonuses.luk ?? 0),
+        },
+        derived: {
+          atk: Math.round(u.derived.statusAtk + u.derived.weaponAtkMax),
+          matk: Math.round(u.derived.matkMax),
+          def: Math.round(u.derived.hardDef + u.derived.softDef),
+          mdef: Math.round(u.derived.hardMdef + u.derived.softMdef),
+          aspd: Math.round(u.derived.aspd),
+          flee: Math.round(u.derived.flee),
+          crit: Math.round(u.derived.crit),
+        },
+        weaponName,
+        activeBuffs,
+      };
+    };
+
+    const playerTeamHp = pUnits.reduce((sum, u) => sum + Math.max(0, Math.round(u.hp)), 0);
+    const playerTeamMaxHp = pUnits.reduce((sum, u) => sum + u.maxHp, 0);
+    const cpuTeamHp = cUnits.reduce((sum, u) => sum + Math.max(0, Math.round(u.hp)), 0);
+    const cpuTeamMaxHp = cUnits.reduce((sum, u) => sum + u.maxHp, 0);
+
     return {
       phase: this.phase,
       elapsedSec: this.elapsedSec,
       speed: this.speed,
       paused: this.paused,
       suddenDeath: this.elapsedSec >= 75,
+      playerTeamHp,
+      playerTeamMaxHp,
+      cpuTeamHp,
+      cpuTeamMaxHp,
       playerAlive: pUnits.filter((u) => u.alive).length,
       playerTotal: pUnits.length,
       cpuAlive: cUnits.filter((u) => u.alive).length,
       cpuTotal: cUnits.length,
       playerUnits: pUnits.map(toHud),
       cpuUnits: cUnits.map(toHud),
+      selectedUnitId: this.selectedUnitId,
       recentLogs: [...this.recentLogs],
     };
   }
@@ -1147,20 +1248,73 @@ export class ArenaBattleEngine {
     };
   }
 
-  public render(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    ctx.clearRect(0, 0, w, h);
+  private updateViewport(w: number, h: number): void {
+    this.viewW = Math.max(1, w);
+    this.viewH = Math.max(1, h);
+    const aspect = 16 / 9;
 
-    // Responsive zoom matching mobile-friendly framing
-    const isMobileViewport = w < 640;
-    const camZoom = isMobileViewport ? 0.78 : w < 900 ? 0.9 : 1.0;
+    // Exact same camera zoom standard as pveEngine.ts (pulled back cleanly on both desktop & mobile!)
+    let zoom = 1;
+    if (w < 768 && w < h) {
+      const portraitRatio = h / Math.max(1, w);
+      zoom = clamp(1.36 / portraitRatio, 0.62, 0.76);
+    } else if (h < 520 && w >= h) {
+      zoom = 0.76;
+    }
+    this.cameraZoom = zoom;
 
-    // Gentle camera tracking towards center of action
+    if (w / Math.max(1, h) > aspect) {
+      this.imgW = w * zoom;
+      this.imgH = (w / aspect) * zoom;
+    } else {
+      this.imgH = h * zoom;
+      this.imgW = this.imgH * aspect;
+    }
+
+    // Gentle camera pan towards the center of living fighters (keeps 4v4 clash framed on all screens)
     const living = this.units.filter((u) => u.alive);
     const avgX =
       living.length > 0 ? living.reduce((s, u) => s + u.x, 0) / living.length : 480;
-    const camOffsetX = clamp((480 - avgX) * 0.25, -80, 80);
+    const maxPanX = Math.max(0, (this.imgW - w) * 0.5);
+    const targetTrackX = clamp((480 - avgX) * 0.16, -42, 42);
+    this.camTrackX += (targetTrackX - this.camTrackX) * 0.08;
+    const panX = maxPanX > 0 ? clamp(((480 - avgX) / 400) * maxPanX, -maxPanX, maxPanX) : 0;
 
-    const stageRect = getRoStageDrawRect(0, 0, w, h, camOffsetX, 0);
+    this.imgX = (w - this.imgW) * 0.5 + panX;
+    this.imgY = (h - this.imgH) * 0.5;
+
+    this.stageRect = getRoStageDrawRect(
+      this.imgX,
+      this.imgY,
+      this.imgW,
+      this.imgH,
+      this.camTrackX,
+      0
+    );
+  }
+
+  private worldToScreen(wx: number, wy: number): { x: number; y: number; scale: number } {
+    const u = clamp((wx - 70) / 820, 0, 1);
+    const v = clamp((wy - 225) / 280, 0, 1);
+    const topX = ARENA_FIELD_CORNERS.tl.x + (ARENA_FIELD_CORNERS.tr.x - ARENA_FIELD_CORNERS.tl.x) * u;
+    const topY = ARENA_FIELD_CORNERS.tl.y + (ARENA_FIELD_CORNERS.tr.y - ARENA_FIELD_CORNERS.tl.y) * u;
+    const botX = ARENA_FIELD_CORNERS.bl.x + (ARENA_FIELD_CORNERS.br.x - ARENA_FIELD_CORNERS.bl.x) * u;
+    const botY = ARENA_FIELD_CORNERS.bl.y + (ARENA_FIELD_CORNERS.br.y - ARENA_FIELD_CORNERS.bl.y) * u;
+    const nx = topX + (botX - topX) * v;
+    const ny = topY + (botY - topY) * v;
+    const sx = this.stageRect.x + nx * this.stageRect.w;
+    const sy = this.stageRect.y + ny * this.stageRect.h;
+    // Exact standard game hero scale from pveEngine.ts!
+    const scale = (this.stageRect.w / 1760) * (0.86 + ny * 0.24);
+    return { x: sx, y: sy, scale };
+  }
+
+  public render(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    this.updateViewport(w, h);
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Render Authentic 3D RO Battle Stage using standard game camera zoom
+    const camOffsetX = this.stageRect.x + this.stageRect.w * 0.5 - w * 0.5;
     drawRoBattleStageBackground(
       ctx,
       null,
@@ -1169,11 +1323,11 @@ export class ArenaBattleEngine {
       false,
       w,
       h,
-      stageRect,
+      this.stageRect,
       this.visualTime,
       camOffsetX,
       0,
-      camZoom
+      this.cameraZoom
     );
     drawRoBattleStageAtmosphere(
       ctx,
@@ -1185,44 +1339,68 @@ export class ArenaBattleEngine {
       this.spellFlash
     );
 
-    // Virtual 960x540 battle plane mapped cleanly onto canvas
-    const baseScale = Math.min(w / 960, h / 540) * (isMobileViewport ? 0.88 : 1.0);
-    const ox = (w - 960 * baseScale) * 0.5 + camOffsetX * 0.4;
-    const oy = (h - 540 * baseScale) * 0.5 + (isMobileViewport ? 14 : 6);
-    const toSx = (wx: number) => ox + wx * baseScale;
-    const toSy = (wy: number) => oy + wy * baseScale;
+    // Subtle warm vignette around far edges (matching PvP PoC so top HUD reads effortlessly)
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.52, w * 0.3, w * 0.5, h * 0.52, w * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(12,8,6,0.34)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
 
     // Subtle Arena boundary floor ellipse
+    const centerPos = this.worldToScreen(480, 365);
+    const edgeXPos = this.worldToScreen(860, 365);
+    const edgeYPos = this.worldToScreen(480, 495);
     ctx.save();
-    ctx.strokeStyle = 'rgba(240, 199, 116, 0.22)';
-    ctx.lineWidth = Math.max(1.5, 2 * baseScale);
-    ctx.setLineDash([8 * baseScale, 6 * baseScale]);
+    ctx.strokeStyle = 'rgba(240, 199, 116, 0.20)';
+    ctx.lineWidth = Math.max(1.2, 1.8 * centerPos.scale);
+    ctx.setLineDash([7 * centerPos.scale, 6 * centerPos.scale]);
     ctx.beginPath();
-    ctx.ellipse(toSx(480), toSy(370), 390 * baseScale, 145 * baseScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      centerPos.x,
+      centerPos.y,
+      Math.max(60, Math.abs(edgeXPos.x - centerPos.x)),
+      Math.max(30, Math.abs(edgeYPos.y - centerPos.y)),
+      0,
+      0,
+      Math.PI * 2
+    );
     ctx.stroke();
     ctx.restore();
 
-    // Depth-sorted unit rendering (by Y)
-    const sortedUnits = [...this.units].sort((a, b) => a.y - b.y);
-    for (const u of sortedUnits) {
-      const sx = toSx(u.x);
-      const sy = toSy(u.y);
-      const depthScale = 0.88 + ((u.y - 230) / 280) * 0.24;
-      const spriteScale = baseScale * 1.15 * depthScale;
+    // 2. Depth-sorted unit rendering (by screen Y)
+    const sortedUnits = [...this.units].sort((a, b) => {
+      return this.worldToScreen(a.x, a.y).y - this.worldToScreen(b.x, b.y).y;
+    });
 
-      // Team ring under feet so Player (emerald/sky) vs CPU (crimson) is unmistakable
+    for (const u of sortedUnits) {
+      const pos = this.worldToScreen(u.x, u.y);
+      const sx = pos.x;
+      const sy = pos.y;
+      const spriteScale = pos.scale;
+      const isSelected = u.id === this.selectedUnitId;
+
+      // Team ring under feet: Royal Blue (Player / Time 1) vs Crimson Red (CPU / Time 2), matching PvP PoC!
       ctx.save();
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 2 * spriteScale, 28 * spriteScale, 11 * spriteScale, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.95)';
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+        ctx.lineWidth = Math.max(1.8, 2.4 * spriteScale);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.ellipse(sx, sy + 2 * baseScale, 20 * spriteScale, 8 * spriteScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy + 2 * spriteScale, 21 * spriteScale, 8.5 * spriteScale, 0, 0, Math.PI * 2);
       ctx.strokeStyle =
         u.team === 'player'
           ? u.alive
-            ? 'rgba(52, 211, 153, 0.85)'
-            : 'rgba(52, 211, 153, 0.25)'
+            ? 'rgba(96, 165, 250, 0.88)'
+            : 'rgba(96, 165, 250, 0.25)'
           : u.alive
-            ? 'rgba(248, 113, 113, 0.85)'
+            ? 'rgba(248, 113, 113, 0.88)'
             : 'rgba(248, 113, 113, 0.25)';
-      ctx.lineWidth = Math.max(1.5, 2.2 * baseScale);
+      ctx.lineWidth = Math.max(1.4, 2.0 * spriteScale);
       ctx.stroke();
 
       // Kyrie bubble indicator
@@ -1274,14 +1452,16 @@ export class ArenaBattleEngine {
       });
     }
 
-    // Skill VFX (authentic binary STR when loaded + procedural RO STR fallback)
+    // 3. Skill VFX (authentic binary STR when loaded + procedural RO STR fallback, scaled to standard game scale)
     for (const v of this.vfx) {
       const t = clamp(v.elapsed / Math.max(0.01, v.duration), 0, 1);
-      const sx = toSx(v.x);
-      const sy = toSy(v.y);
-      const tx = toSx(v.tx);
-      const ty = toSy(v.ty);
-      const sc = baseScale * 1.05;
+      const src = this.worldToScreen(v.x, v.y);
+      const dst = this.worldToScreen(v.tx, v.ty);
+      const sx = src.x;
+      const sy = src.y;
+      const tx = dst.x;
+      const ty = dst.y;
+      const sc = dst.scale;
 
       const strKeyMap: Partial<Record<VisualEffect['kind'], string>> = {
         firebolt: 'firebolt',
@@ -1301,7 +1481,7 @@ export class ArenaBattleEngine {
             strName: strKey,
             x: tx,
             y: ty - 24 * sc,
-            scale: sc * 0.9,
+            scale: sc * 0.95,
             progress: t,
           })
         : false;
@@ -1361,31 +1541,34 @@ export class ArenaBattleEngine {
 
     flushRoBinaryStrEffects(ctx, w, h);
 
-    // Classic RO Bitmap Damage Numbers & Skill Callouts
+    // 4. Classic RO Bitmap Damage Numbers & Skill Callouts (matching pveEngine.ts sizing)
     for (const f of this.floats) {
       const alpha = clamp(1 - Math.max(0, f.life / f.maxLife - 0.55) / 0.45, 0, 1);
-      const sx = toSx(f.x);
-      const sy = toSy(f.y);
+      const pos = this.worldToScreen(f.x, f.y);
+      const sx = pos.x;
+      const sy = pos.y;
+      const pop = f.life < 0.08 ? 1.38 - (f.life / 0.08) * 0.38 : 1.0;
       ctx.save();
       ctx.globalAlpha = alpha;
       if (f.crit) {
-        drawRoCritStarburst(ctx, sx, sy, 22 * baseScale, f.scale);
+        drawRoCritStarburst(ctx, sx, sy, 21, pos.scale * pop);
       }
       const drewDigits = drawRoBitmapNumber(
         ctx,
         f.text,
         sx,
         sy,
-        Math.max(1.1, 1.55 * baseScale * f.scale),
+        Math.max(1.2, (f.crit ? 1.88 : 1.72) * pos.scale * pop),
         f.palette
       );
       if (!drewDigits) {
-        ctx.font = `900 ${Math.round(13 * baseScale * f.scale)}px "Cinzel", sans-serif`;
+        ctx.font = `900 ${Math.round(13 * pos.scale * f.scale)}px "Cinzel", sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#090705';
         ctx.strokeText(f.text, sx, sy);
-        ctx.fillStyle = f.palette === 'yellow' ? '#fef08a' : f.palette === 'green' ? '#86efac' : '#f8fafc';
+        ctx.fillStyle =
+          f.palette === 'yellow' ? '#fef08a' : f.palette === 'green' ? '#86efac' : '#f8fafc';
         ctx.fillText(f.text, sx, sy);
       }
       ctx.restore();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownNarrowWide,
@@ -270,6 +270,7 @@ export function MapSearchModal({
   const [dropFilter, setDropFilter] = useState<'all' | 'card' | 'equip' | 'usable' | 'etc'>('all');
 
   const listScrollRef = useRef<HTMLDivElement | null>(null);
+  const detailScrollRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -313,6 +314,14 @@ export function MapSearchModal({
       }
     }
   }, [open, initialMapId]);
+
+  // Always open map detail view at the top with no animation
+  useLayoutEffect(() => {
+    if (!open || !selectedMapId) return;
+    if (detailScrollRef.current) {
+      detailScrollRef.current.scrollTop = 0;
+    }
+  }, [open, selectedMapId]);
 
   // Escape key steps back through layers cleanly
   useEffect(() => {
@@ -759,6 +768,7 @@ export function MapSearchModal({
 
             {/* Map Results List (Infinite Scroll) */}
             <div
+              key="map-search-list"
               ref={listScrollRef}
               onScroll={(e) => {
                 const el = e.currentTarget;
@@ -1183,7 +1193,11 @@ export function MapSearchModal({
             </div>
 
             {/* Scrollable Map Details Content */}
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3.5 sm:p-5">
+            <div
+              key={`map-detail-${selectedEntry.map.id}`}
+              ref={detailScrollRef}
+              className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3.5 sm:p-5"
+            >
               {/* Hero Summary Row: Minimap + Info + Go To Map CTA */}
               <div className="flex flex-col gap-3.5 rounded-lg border border-[#c8a15a]/35 bg-[#120e0b] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
                 <div className="flex items-center gap-3.5 min-w-0">

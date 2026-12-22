@@ -269,11 +269,11 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
   {
     id: 'weapon_dealer',
     name: 'Weapon Dealer',
-    role: 'Armas, Arcos, Flechas, Cajados e Maças',
+    role: 'Espadas, Lanças, Maças, Arcos, Flechas, Cajados e Soqueiras',
     greeting:
-      'Aço forjado em Prontera! Escolha uma arma confiável, reabasteça suas flechas ou venda seus drops extras.',
+      'Aço forjado em Prontera! Escolha espadas, lanças, maças da catedral, cajados, arcos ou reabasteça suas flechas.',
     spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-    shopItemIds: [1750, 1770, 1751, 1752, 1201, 1204, 1207, 1101, 1104, 1107, 1701, 1704, 1601, 1604, 1301, 1501, 1504, 1520, 1801, 1803, 1807],
+    shopItemIds: [1750, 1770, 1751, 1752, 1201, 1204, 1207, 1101, 1104, 1107, 1407, 1451, 1455, 1460, 1410, 1701, 1704, 1601, 1604, 1301, 1351, 1501, 1504, 1508, 1511, 1517, 1520, 1801, 1803, 1807],
   },
   {
     id: 'armor_dealer',
@@ -316,11 +316,11 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
   {
     id: 'weapon_dealer',
     name: 'Weapon Dealer',
-    role: 'Espadas de 2 Mãos Exclusivas, Adagas e Flechas',
+    role: 'Espadas de 1 e 2 Mãos, Lanças, Machados e Adagas',
     greeting:
-      'Izlude é o lar da Guilda dos Espadachins! Confira nossas Espadas de Duas Mãos exclusivas como Slayer, Bastard Sword e Broad Sword.',
+      'Izlude é o lar da Guilda dos Espadachins! Confira nossas Espadas de Duas Mãos exclusivas como Slayer, Bastard Sword, Broad Sword, Claymore e Lanças.',
     spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-    shopItemIds: [1750, 1751, 1201, 1204, 1207, 1101, 1104, 1107, 1116, 1151, 1154, 1157, 1160, 1163, 1407, 1410, 1701, 1601, 1301, 1360],
+    shopItemIds: [1750, 1751, 1201, 1204, 1207, 1101, 1104, 1107, 1116, 1120, 1151, 1154, 1157, 1160, 1163, 1407, 1451, 1455, 1460, 1410, 1301, 1351, 1355, 1358, 1360, 1701, 1601],
   },
   {
     id: 'armor_dealer',
@@ -363,11 +363,11 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
   {
     id: 'weapon_dealer',
     name: 'Weapon Dealer',
-    role: 'Cajados Arcanos (Rod até Arc Wand), Adagas e Flechas',
+    role: 'Cajados Arcanos, Livros, Adagas e Machados da Forja',
     greeting:
-      'Os melhores cajados de Rune-Midgarts! De Rod e Wand até Staff e Arc Wand, além de adagas refinadas.',
+      'Os melhores cajados de Rune-Midgarts! De Rod e Wand até Staff, Arc Wand e Staff of Wing, além de livros, adagas e machados da guilda dos Ferreiros.',
     spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-    shopItemIds: [1601, 1604, 1607, 1610, 1616, 1550, 1551, 1201, 1204, 1207, 1210, 1213, 1216, 1101, 1701, 1750, 1751],
+    shopItemIds: [1601, 1604, 1607, 1610, 1611, 1616, 1550, 1551, 1201, 1204, 1207, 1210, 1213, 1216, 1301, 1351, 1355, 1358, 1101, 1701, 1750, 1751],
   },
   {
     id: 'armor_dealer',
@@ -410,11 +410,11 @@ export const MORROC_NPCS: TownNpcDef[] = [
   {
     id: 'weapon_dealer',
     name: 'Weapon Dealer',
-    role: 'Linha Completa de Adagas (até Gladius & Damascus) e Flechas',
+    role: 'Linha Completa de Adagas, Katars, Tsurugi, Machados e Flechas',
     greeting:
-      'Forjaria do Deserto de Morroc! Temos a linha completa de adagas — Stiletto, Gladius e Damascus — além de flechas.',
+      'Forjaria do Deserto de Morroc! Temos a linha completa de adagas (Stiletto, Gladius, Damascus), Katars de Mercenário, Tsurugi e machados.',
     spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-    shopItemIds: [1201, 1204, 1207, 1210, 1213, 1216, 1219, 1222, 1251, 1253, 1360, 1701, 1601, 1750, 1770, 1751],
+    shopItemIds: [1201, 1204, 1207, 1210, 1213, 1216, 1219, 1222, 1251, 1253, 1120, 1355, 1358, 1360, 1701, 1704, 1707, 1601, 1750, 1770, 1751],
   },
   {
     id: 'armor_dealer',
@@ -457,11 +457,11 @@ export const PAYON_NPCS: TownNpcDef[] = [
   {
     id: 'weapon_dealer',
     name: 'Weapon Dealer',
-    role: 'Linha Completa de Arcos (Crossbow, Arbalest, Gakkung, Hunter Bow) e Flechas',
+    role: 'Linha Completa de Arcos, Instrumentos, Chicotes e Flechas',
     greeting:
-      'Payon é a pátria dos Arqueiros! Encontre Composite Bow, Crossbow, Arbalest, Gakkung Bow e Hunter Bow forjados à mão.',
+      'Payon é a pátria dos Arqueiros! Encontre Composite Bow, Crossbow, Arbalest, Gakkung Bow, Hunter Bow e flechas de aço forjados à mão.',
     spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-    shopItemIds: [1750, 1770, 1751, 1752, 1701, 1704, 1707, 1710, 1713, 1714, 1718, 1901, 1905, 1950, 1954, 1101, 1104, 1107, 1201, 1204, 1207, 1601],
+    shopItemIds: [1750, 1770, 1751, 1752, 1753, 1701, 1704, 1707, 1710, 1713, 1714, 1718, 1901, 1905, 1950, 1954, 1101, 1104, 1107, 1201, 1204, 1207, 1301, 1504, 1601],
   },
   {
     id: 'armor_dealer',
@@ -2948,7 +2948,8 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   // Iconic Pre-Renewal 2nd-Class Weapons
   1163: { id: 1163, name: 'Claymore [2]', category: 'equip', icon: icon(1163), weight: 250, buyPrice: 74000, sellPrice: 37000, equipSlot: 'weapon', weaponType: 'sword', twoHanded: true, weaponLevel: 3, atk: 180, slots: 2, reqLevel: 33, allowedJobs: ['knight', 'crusader'], description: 'Espada de Duas Mãos Nível 3 (Knight/Crusader). ATK 180.' },
   1251: { id: 1251, name: 'Jur [3]', category: 'equip', icon: icon(1251), weight: 80, buyPrice: 19500, sellPrice: 9750, equipSlot: 'weapon', weaponType: 'dagger', twoHanded: true, weaponLevel: 2, atk: 125, slots: 3, reqLevel: 18, allowedJobs: ['assassin'], description: 'Katar Nível 2 exclusiva de Mercenário (dobra CRIT). ATK 125.' },
-  1360: { id: 1360, name: 'Two-Handed Axe [2]', category: 'equip', icon: icon(1360), weight: 250, buyPrice: 55000, sellPrice: 27500, equipSlot: 'weapon', weaponType: 'axe', twoHanded: true, weaponLevel: 3, atk: 185, slots: 2, reqLevel: 33, allowedJobs: ['blacksmith', 'knight', 'crusader', 'alchemist'], description: 'Machado de Duas Mãos Nível 3. ATK 185.' },
+  1351: { id: 1351, name: 'Battle Axe [3]', category: 'equip', icon: icon(1358), weight: 150, buyPrice: 5400, sellPrice: 2700, equipSlot: 'weapon', weaponType: 'axe', twoHanded: true, weaponLevel: 1, atk: 80, slots: 3, reqLevel: 3, allowedJobs: ['merchant', 'swordman'], description: 'Machado de Batalha clássico de Alberta (2 Mãos, Nível 1). ATK 80.' },
+  1360: { id: 1360, name: 'Two-Handed Axe [2]', category: 'equip', icon: icon(1360), weight: 250, buyPrice: 55000, sellPrice: 27500, equipSlot: 'weapon', weaponType: 'axe', twoHanded: true, weaponLevel: 3, atk: 185, slots: 2, reqLevel: 33, allowedJobs: ['merchant', 'swordman'], description: 'Machado de Duas Mãos Nível 3 clássico de Alberta. ATK 185.' },
   1407: { id: 1407, name: 'Pike [3]', category: 'equip', icon: icon(1407), weight: 100, buyPrice: 3450, sellPrice: 1725, equipSlot: 'weapon', weaponType: 'sword', weaponLevel: 1, atk: 60, slots: 3, reqLevel: 4, allowedJobs: ['swordman', 'knight', 'crusader'], description: 'Lança de 1 Mão Nível 1 (permite usar Escudo!). ATK 60.' },
   1410: { id: 1410, name: 'Lance [1]', category: 'equip', icon: icon(1410), weight: 250, buyPrice: 60000, sellPrice: 30000, equipSlot: 'weapon', weaponType: 'sword', twoHanded: true, weaponLevel: 3, atk: 185, slots: 1, reqLevel: 33, allowedJobs: ['knight', 'crusader'], description: 'Lança de Duas Mãos Nível 3 (Knight/Crusader). ATK 185.' },
   1520: { id: 1520, name: 'Sword Mace [1]', category: 'equip', icon: icon(1520), weight: 120, buyPrice: 50000, sellPrice: 25000, equipSlot: 'weapon', weaponType: 'mace', weaponLevel: 3, atk: 130, slots: 1, reqLevel: 27, allowedJobs: ['priest', 'monk', 'knight', 'crusader', 'blacksmith', 'alchemist'], description: 'Maça Nível 3 clássica de Sacerdote/Monge. ATK 130.' },
@@ -8062,14 +8063,18 @@ for (const [baseMapId, additions] of Object.entries(EP11_ADJACENCY_PATCHES)) {
   }
 }
 
-// Rebalance exploration shop: reduce all positive map/dungeon unlock costs by 50% (rounded to 5 pts, min 10 pts)
+// Rebalance exploration shop: reduce all positive map/dungeon unlock costs by 50% (rounded to 5 pts, min 10, max 200 pts)
 export const EXPLORATION_COST_DISCOUNT_MULT = 0.5;
+export const MAX_MAP_EXPLORATION_COST = 200;
 for (const map of Object.values(MAPS_DB)) {
   map.adjacentMaps = map.adjacentMaps.map((adj) => ({
     ...adj,
     explorationCost:
       adj.explorationCost > 0
-        ? Math.max(10, Math.round((adj.explorationCost * EXPLORATION_COST_DISCOUNT_MULT) / 5) * 5)
+        ? Math.min(
+            MAX_MAP_EXPLORATION_COST,
+            Math.max(10, Math.round((adj.explorationCost * EXPLORATION_COST_DISCOUNT_MULT) / 5) * 5)
+          )
         : 0,
   }));
 }
@@ -10367,7 +10372,7 @@ export function getMapUnlockCost(mapId: string): number {
   }
 
   const fromGraph = cachedMapUnlockCosts.get(mapId);
-  if (fromGraph !== undefined) return fromGraph;
+  if (fromGraph !== undefined) return Math.min(MAX_MAP_EXPLORATION_COST, fromGraph);
 
   if (target.isTown) return 40;
   let totalW = 0;
@@ -10379,7 +10384,10 @@ export function getMapUnlockCost(mapId: string): number {
     sumLv += mob.level * sp.weight;
   }
   const avgLv = totalW > 0 ? sumLv / totalW : 10;
-  return Math.max(40, Math.round((avgLv * 3 + 30) / 5) * 5);
+  return Math.min(
+    MAX_MAP_EXPLORATION_COST,
+    Math.max(40, Math.round((avgLv * 3 + 30) / 5) * 5)
+  );
 }
 
 /**

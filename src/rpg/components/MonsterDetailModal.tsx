@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { ChevronRight, MapPin, ShieldAlert, X } from 'lucide-react';
 import { roAudio } from '../../game/audio';
 import {
@@ -122,6 +122,15 @@ export function MonsterDetailModal({
   onSelectItem,
   onSelectMap,
 }: MonsterDetailModalProps) {
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (mobId === null) return;
+    if (bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+    }
+  }, [mobId]);
+
   useEffect(() => {
     if (mobId === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -278,7 +287,11 @@ export function MonsterDetailModal({
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+        <div
+          ref={bodyScrollRef}
+          key={mob.id}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs"
+        >
           {/* Combat Stats */}
           <dl className="grid grid-cols-3 gap-2 font-mono-num">
             <div className="rounded border border-[#c8a15a]/25 bg-[#120e0a] px-2.5 py-2">

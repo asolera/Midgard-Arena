@@ -15,6 +15,7 @@ interface EquipmentComparisonCardProps {
   candidateItemId: number;
   candidateRefine?: number;
   candidateCards?: number[];
+  targetSlot?: EquipSlot;
   onConfirmEquip?: () => void;
   confirmLabel?: string;
 }
@@ -57,13 +58,23 @@ export function EquipmentComparisonCard({
   candidateItemId,
   candidateRefine = 0,
   candidateCards,
+  targetSlot,
   onConfirmEquip,
   confirmLabel = 'Confirmar Troca',
 }: EquipmentComparisonCardProps) {
   const candidate = ITEMS_DB[candidateItemId];
   if (!candidate || candidate.category !== 'equip' || !candidate.equipSlot) return null;
 
-  const slot = candidate.equipSlot;
+  const isAccessory = candidate.equipSlot === 'acc1' || candidate.equipSlot === 'acc2';
+  const slot: EquipSlot = isAccessory
+    ? targetSlot === 'acc1' || targetSlot === 'acc2'
+      ? targetSlot
+      : !character.equipment.acc1
+        ? 'acc1'
+        : !character.equipment.acc2
+          ? 'acc2'
+          : 'acc1'
+    : candidate.equipSlot;
   const equippedId = character.equipment[slot];
   const equipped = equippedId ? ITEMS_DB[equippedId] : null;
   const equippedRefine = character.equippedRefines?.[slot] ?? 0;

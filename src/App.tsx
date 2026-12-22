@@ -1351,7 +1351,7 @@ export default function App() {
   }, []);
 
   const handleEquipItem = useCallback(
-    (charId: string, itemId: number, refine = 0, cards?: number[]) => {
+    (charId: string, itemId: number, refine = 0, cards?: number[], targetSlot?: EquipSlot) => {
       const item = ITEMS_DB[itemId];
       if (!item || item.category !== 'equip' || !item.equipSlot) return;
       const targetRef = refine > 0 ? Math.floor(refine) : 0;
@@ -1369,7 +1369,16 @@ export default function App() {
         const target = prev.characters.find((c) => c.id === charId);
         if (!target || !canEquipItem(target, itemId).ok) return prev;
 
-        const slot = item.equipSlot!;
+        const isAccessory = item.equipSlot === 'acc1' || item.equipSlot === 'acc2';
+        const slot: EquipSlot = isAccessory
+          ? targetSlot === 'acc1' || targetSlot === 'acc2'
+            ? targetSlot
+            : !target.equipment.acc1
+              ? 'acc1'
+              : !target.equipment.acc2
+                ? 'acc2'
+                : 'acc1'
+          : item.equipSlot!;
         const prevEquippedId = target.equipment[slot];
         const prevEquippedRef = target.equippedRefines?.[slot] ?? 0;
         const prevEquippedCards = normalizeCardList(target.equippedCards?.[slot]);

@@ -1937,6 +1937,105 @@ export const EP11_KAFRA_TELEPORTS: Record<string, KafraTeleportDest[]> = {
 
 export function buildEp11TownNpcs(mapId: string, townName: string): TownNpcDef[] {
   const isHighTier = ['yuno','einbroch','einbech','lighthalzen','hugel','rachel','veins','niflheim'].includes(mapId);
+
+  let weaponRole = 'Armas Regionais, Flechas, Espadas, Machados, Cajados e Arcos';
+  let weaponGreeting = `Forjaria local de ${townName}! Confira nosso arsenal clássico pré-renewal.`;
+  let weaponShopItemIds: number[];
+
+  if (mapId === 'alberta') {
+    weaponRole = 'Linha Completa de Machados de Mercador, Maças, Espadas e Adagas';
+    weaponGreeting =
+      'Bem-vindo à Forjaria Portuária de Alberta, lar da Guilda dos Mercadores! Vendemos a linha completa de Machados (Axe, Battle Axe, Hammer, Buster e Two-Handed Axe) e Maças!';
+    weaponShopItemIds = [
+      1301, 1351, 1355, 1358, 1360,
+      1501, 1504, 1508, 1511, 1517,
+      1101, 1104, 1107,
+      1201, 1204, 1207,
+      1750, 1770, 1751,
+    ];
+  } else if (mapId === 'pay_arche') {
+    weaponRole = 'Linha Completa de Arcos e Flechas Elementais';
+    weaponGreeting =
+      'Vila dos Arqueiros de Payon! Todos os arcos clássicos (até Gakkung e Hunter Bow) e flechas para caçar nas cavernas.';
+    weaponShopItemIds = [
+      1750, 1770, 1751, 1752, 1753, 1755, 1756,
+      1701, 1704, 1707, 1710, 1713, 1714, 1718,
+      1201, 1204, 1207,
+    ];
+  } else if (mapId === 'comodo') {
+    weaponRole = 'Instrumentos de Bardo, Chicotes de Odalisca, Katars, Adagas e Arcos';
+    weaponGreeting =
+      'Comodo, a cidade da música e da dança! Confira Violinos, Alaúdes, Chicotes, Katars e Adagas do litoral.';
+    weaponShopItemIds = [
+      1901, 1905, 1950, 1954,
+      1251, 1253, 1213, 1216, 1219,
+      1707, 1710, 1713, 1714,
+      1750, 1770, 1751, 1752, 1753,
+    ];
+  } else if (mapId === 'aldebaran') {
+    weaponRole = 'Machados de Alquimista/Mercador, Maças, Livros, Soqueiras e Espadas';
+    weaponGreeting =
+      'Forjaria dos Canais de Al De Baran! Machados, maças, livros arcanos, soqueiras de monge e espadas de alta qualidade.';
+    weaponShopItemIds = [
+      1301, 1351, 1355, 1358, 1360,
+      1508, 1511, 1517, 1520,
+      1550, 1551, 1607, 1610,
+      1801, 1803, 1807,
+      1107, 1120, 1154,
+      1750, 1770, 1751,
+    ];
+  } else if (mapId === 'einbroch' || mapId === 'einbech') {
+    weaponRole = 'Forja Industrial: Machados Pesados, Espadas 2M, Lanças e Maças';
+    weaponGreeting =
+      `Aço forjado na República de Schwaltzvalt! Em ${townName}, sede dos Ferreiros, você encontra todos os Machados, Espadas de 2 Mãos, Lanças e Maças pesadas.`;
+    weaponShopItemIds = [
+      1301, 1351, 1355, 1358, 1360,
+      1120, 1154, 1157, 1160, 1163,
+      1451, 1455, 1460, 1410,
+      1508, 1511, 1517, 1520,
+      1216, 1219, 1222,
+      1750, 1770, 1751, 1752, 1753,
+    ];
+  } else if (mapId === 'yuno') {
+    weaponRole = 'Arsenal da Capital: Livros, Cajados, Espadas 2M, Machados, Katars e Arcos';
+    weaponGreeting =
+      'Forjaria da Capital Flutuante de Juno! Equipamentos de alto nível para Sábios, Bruxos, Cavaleiros, Ferreiros e Caçadores.';
+    weaponShopItemIds = [
+      1550, 1551, 1607, 1610, 1611, 1616,
+      1120, 1157, 1160, 1163,
+      1455, 1460, 1410,
+      1358, 1360,
+      1219, 1222, 1251, 1253,
+      1713, 1714, 1718,
+      1803, 1807,
+      1750, 1770, 1751, 1752, 1753,
+    ];
+  } else if (isHighTier) {
+    weaponShopItemIds = [
+      1750, 1770, 1751, 1752, 1753,
+      1120, 1157, 1160, 1163,
+      1216, 1219, 1222, 1251, 1253,
+      1355, 1358, 1360,
+      1455, 1460, 1410,
+      1517, 1520, 1550, 1551,
+      1610, 1616,
+      1713, 1714, 1718,
+      1807, 1905, 1954,
+    ];
+  } else {
+    weaponShopItemIds = [
+      1750, 1770, 1751, 1752,
+      1107, 1116, 1120, 1151, 1154,
+      1207, 1213, 1216,
+      1301, 1351, 1355,
+      1407, 1451, 1455,
+      1504, 1508, 1511,
+      1604, 1607,
+      1704, 1707, 1710,
+      1803,
+    ];
+  }
+
   return [
     {
       id: 'kafra',
@@ -1956,10 +2055,10 @@ export function buildEp11TownNpcs(mapId: string, townName: string): TownNpcDef[]
     {
       id: 'weapon_dealer',
       name: 'Weapon Dealer',
-      role: 'Armas Regionais, Flechas, Espadas, Cajados, Adagas e Arcos',
-      greeting: `Forjaria local de ${townName}! Confira nosso arsenal clássico pré-renewal.`,
+      role: weaponRole,
+      greeting: weaponGreeting,
       spriteUrl: './src/assets/npcs/npc_weapon_dealer.png',
-      shopItemIds: isHighTier ? [1750,1770,1751,1752,1157,1160,1163,1216,1219,1222,1251,1253,1360,1410,1610,1616,1713,1714,1718,1807,1905,1954] : [1750,1770,1751,1752,1107,1116,1151,1154,1207,1213,1216,1301,1407,1504,1604,1607,1704,1707,1710,1803],
+      shopItemIds: weaponShopItemIds,
     },
     {
       id: 'armor_dealer',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   Heart,
@@ -274,6 +274,7 @@ export function ItemSearchModal({
   const [detailMobId, setDetailMobId] = useState<number | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -283,6 +284,13 @@ export function ItemSearchModal({
     }, 40);
     return () => window.clearTimeout(id);
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (listScrollRef.current) {
+      listScrollRef.current.scrollTop = 0;
+    }
+  }, [open, query, activeTab, equipSlotFilter, weaponSubFilter, cardSlotFilter, page]);
 
   useEffect(() => {
     if (!open) return;
@@ -822,7 +830,7 @@ export function ItemSearchModal({
           </div>
 
           {/* Results List */}
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
             {/* Quick Favorites Pinned Strip when browsing All with empty query */}
             {activeTab === 'all' && !query.trim() && favoriteEntries.length > 0 && (
               <div className="mb-4 rounded-md border border-rose-400/35 bg-[#221318] p-3">

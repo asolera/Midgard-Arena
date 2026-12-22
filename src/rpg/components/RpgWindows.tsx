@@ -151,7 +151,7 @@ interface RpgWindowsProps {
   onSetCombatMode: (charId: string, mode: CombatMode) => void;
   onSetTacticalMode: (charId: string, mode: TacticalMode) => void;
   onUseItem: (charId: string, itemId: number) => void;
-  onEquipItem: (charId: string, itemId: number, refine?: number, cards?: number[]) => void;
+  onEquipItem: (charId: string, itemId: number, refine?: number, cards?: number[], targetSlot?: EquipSlot) => void;
   onUnequipSlot: (charId: string, slot: EquipSlot) => void;
   onSellItem: (itemId: number, quantity: number, refine?: number, cards?: number[]) => void;
   onCompoundCard: (cardId: number, target: CompoundCardTarget) => { ok: boolean; message: string };
@@ -2961,9 +2961,13 @@ export function RpgWindows({
 
             {/* Interactive Slot Swap Selector (with inline ATK/DEF delta indicators + Card Socketing!) */}
             {swapSlot && (swapSlot !== 'ammo' || getBaseFirstJob(selectedChar.job) === 'archer') && (() => {
-              const slotItems = account.inventory.filter(
-                (e) => e.quantity > 0 && ITEMS_DB[e.itemId]?.equipSlot === swapSlot
-              );
+              const isAccSwapSlot = swapSlot === 'acc1' || swapSlot === 'acc2';
+              const slotItems = account.inventory.filter((e) => {
+                if (e.quantity <= 0) return false;
+                const eqSlot = ITEMS_DB[e.itemId]?.equipSlot;
+                if (isAccSwapSlot) return eqSlot === 'acc1' || eqSlot === 'acc2';
+                return eqSlot === swapSlot;
+              });
               const slotLabel =
                 EQUIP_SLOT_LABELS.find((s) => s.slot === swapSlot)?.label ?? swapSlot;
               const curEqId = selectedChar.equipment[swapSlot];
@@ -3242,13 +3246,15 @@ export function RpgWindows({
                       candidateItemId={swapCandidate.itemId}
                       candidateRefine={swapCandidate.refine}
                       candidateCards={swapCandidate.cards}
-                      confirmLabel={`Equipar em ${selectedChar.name}`}
+                      targetSlot={swapSlot}
+                      confirmLabel={`Equipar em ${selectedChar.name} (${slotLabel})`}
                       onConfirmEquip={() => {
                         onEquipItem(
                           selectedChar.id,
                           swapCandidate.itemId,
                           swapCandidate.refine,
-                          swapCandidate.cards
+                          swapCandidate.cards,
+                          swapSlot
                         );
                         setSwapCandidate(null);
                       }}
@@ -3649,25 +3655,70 @@ export function RpgWindows({
                                       : `Usar em ${selectedChar.name}`}
                             </button>
                           )}
-                          {item.category === 'equip' && equipCheck && (
-                            <button
-                              disabled={!equipCheck.ok}
-                              title={equipCheck.reason}
-                              onClick={() => {
-                                if (!equipCheck.ok) {
-                                  setInvFeedback(equipCheck.reason ?? 'Não pode equipar.');
-                                  return;
-                                }
-                                onEquipItem(selectedChar.id, item.id, ref, normCards);
-                                setInvFeedback(
-                                  `${formatItemWithRefine(item.name, ref, normCards)} equipado em ${selectedChar.name}!`
-                                );
-                              }}
-                              className="rounded border border-[#f5d999] bg-[#9c691d] px-3.5 py-2 text-xs font-bold text-[#fff8e7] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                            >
-                              {equipCheck.ok ? 'Equipar' : equipCheck.reason}
-                            </button>
-                          )}
+                          {item.category === 'equip' && equipCheck && (() => {
+                            const isAcc = item.equipSlot === 'acc1' || item.equipSlot === 'acc2';
+                            const bothAccFilled = Boolean(selectedChar.equipment.acc1 && selectedChar.equipment.acc2);
+                            const autoAccSlot: EquipSlot | undefined = isAcc
+                              ? !selectedChar.equipment.acc1
+                                ? 'acc1'
+                                : !selectedChar.equipment.acc2
+                                  ? 'acc2'
+                                  : 'acc1'
+                              : undefined;
+                            if (isAcc && bothAccFilled && equipCheck.ok) {
+                              return (
+                                <>
+                                  <button
+                                    onClick={() => {
+                                      onEquipItem(selectedChar.id, item.id, ref, normCards, 'acc1');
+                                      setInvFeedback(
+                                        `${formatItemWithRefine(item.name, ref, normCards)} equipado no Acessório 1 de ${selectedChar.name}!`
+                                      );
+                                    }}
+                                    className="rounded border border-[#f5d999] bg-[#9c691d] px-3 py-2 text-xs font-bold text-[#fff8e7] transition hover:brightness-110 cursor-pointer"
+                                  >
+                                    Equipar (Acc 1)
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      onEquipItem(selectedChar.id, item.id, ref, normCards, 'acc2');
+                                      setInvFeedback(
+                                        `${formatItemWithRefine(item.name, ref, normCards)} equipado no Acessório 2 de ${selectedChar.name}!`
+                                      );
+                                    }}
+                                    className="rounded border border-[#f5d999] bg-[#9c691d] px-3 py-2 text-xs font-bold text-[#fff8e7] transition hover:brightness-110 cursor-pointer"
+                                  >
+                                    Equipar (Acc 2)
+                                  </button>
+                                </>
+                              );
+                            }
+                            return (
+                              <button
+                                disabled={!equipCheck.ok}
+                                title={equipCheck.reason}
+                                onClick={() => {
+                                  if (!equipCheck.ok) {
+                                    setInvFeedback(equipCheck.reason ?? 'Não pode equipar.');
+                                    return;
+                                  }
+                                  onEquipItem(selectedChar.id, item.id, ref, normCards, autoAccSlot);
+                                  setInvFeedback(
+                                    `${formatItemWithRefine(item.name, ref, normCards)} equipado${
+                                      autoAccSlot === 'acc2' ? ' no Acessório 2' : ''
+                                    } em ${selectedChar.name}!`
+                                  );
+                                }}
+                                className="rounded border border-[#f5d999] bg-[#9c691d] px-3.5 py-2 text-xs font-bold text-[#fff8e7] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              >
+                                {equipCheck.ok
+                                  ? autoAccSlot === 'acc2'
+                                    ? 'Equipar (Acc 2)'
+                                    : 'Equipar'
+                                  : equipCheck.reason}
+                              </button>
+                            );
+                          })()}
                           <button
                             onClick={() => requestSell(item.id, 1, ref, normCards)}
                             className="flex items-center gap-1 rounded border border-[#c8a15a]/45 bg-[#241b13] px-3 py-2 text-xs font-bold text-[#fde68a] transition hover:border-[#fef08a] hover:bg-[#312519] cursor-pointer"

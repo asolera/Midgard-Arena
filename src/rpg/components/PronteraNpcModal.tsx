@@ -87,7 +87,7 @@ interface PronteraNpcModalProps {
   onBuyItem: (itemId: number, qty: number, unitPrice: number) => void;
   onBuyAchievementShopItem: (itemId: number, costAp: number, openImmediately?: boolean) => boolean;
   onOpenAchievements?: () => void;
-  onEquipItem: (charId: string, itemId: number, refine?: number, cards?: number[]) => void;
+  onEquipItem: (charId: string, itemId: number, refine?: number, cards?: number[], targetSlot?: EquipSlot) => void;
   onSellItem: (
     itemId: number,
     qty: number,

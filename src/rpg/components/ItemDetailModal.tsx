@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { ArrowRight, CheckCircle2, ChevronRight, Heart, Store, X } from 'lucide-react';
 import { roAudio } from '../../game/audio';
 import { CARD_EFFECTS_DB, CardCompoundSlot } from '../cards';
@@ -108,6 +108,17 @@ export function ItemDetailModal({
   onTravelToMap,
   onSelectMap,
 }: ItemDetailModalProps) {
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  const npcScrollRef = useRef<HTMLDivElement | null>(null);
+  const mobsScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (itemId === null) return;
+    if (bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
+    if (npcScrollRef.current) npcScrollRef.current.scrollTop = 0;
+    if (mobsScrollRef.current) mobsScrollRef.current.scrollTop = 0;
+  }, [itemId]);
+
   useEffect(() => {
     if (itemId === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -257,7 +268,11 @@ export function ItemDetailModal({
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
+        <div
+          ref={bodyScrollRef}
+          key={item.id}
+          className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-xs"
+        >
           {/* Description */}
           <p className="leading-relaxed text-[#e5d8c3]">{item.description}</p>
 
@@ -432,7 +447,7 @@ export function ItemDetailModal({
                   <span className="text-[10px] text-[#a89578]">Clique para ir</span>
                 )}
               </div>
-              <div className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
+              <div ref={npcScrollRef} className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
                 {npcSellers.map((seller) => {
                   const isHere = currentMapId === seller.mapId;
                   const isUnlocked = unlockedSet.has(seller.mapId);
@@ -534,7 +549,7 @@ export function ItemDetailModal({
                   <span className="text-[10px] text-[#a89578]">Clique no monstro</span>
                 )}
               </div>
-              <div className="max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
+              <div ref={mobsScrollRef} className="max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
                 {droppedByMobs.map((src) => {
                   const isBoss = src.isMvp || src.isElite;
                   const rowClasses = isBoss

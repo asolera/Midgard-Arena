@@ -2783,7 +2783,7 @@ export function WorldMapHub({
                         const entry = account.bestiary[sp.mobId];
                         const chanceLabel = formatSpawnPct(sp.weight, totalSpawnWeight);
                         const isBossMob = isEliteOrMvpMonster(mob);
-                        const isMvpMob = mob.behavior.includes('MVP');
+                        const isMvpMob = mob.behavior.includes('MVP Boss') || mob.behavior.includes('MVP');
 
                         return (
                           <button

@@ -467,17 +467,28 @@ export function generateEncounterMobIds(
   const countTable = getDifficultyCountWeights(difficulty);
   const count = rollWeighted(countTable).count;
   const spawnWeights = getDifficultySpawnWeights(map.id, difficulty);
-  const nonMvpWeights = spawnWeights.filter(
-    (s) => !MONSTERS_DB[s.mobId]?.behavior.includes('MVP Boss')
-  );
+  const isMvpId = (id: number) => {
+    const b = MONSTERS_DB[id]?.behavior;
+    return Boolean(b && (b.includes('MVP Boss') || b.includes('MVP')));
+  };
+  const isMiniId = (id: number) => {
+    const b = MONSTERS_DB[id]?.behavior;
+    return Boolean(b && !isMvpId(id) && b.includes('Mini-Boss'));
+  };
 
   const mobIds: number[] = [];
   let hasMvp = false;
+  let hasMiniBoss = false;
   for (let i = 0; i < count; i++) {
-    const pool = hasMvp && nonMvpWeights.length > 0 ? nonMvpWeights : spawnWeights;
+    const filtered = spawnWeights.filter(
+      (s) => (!hasMvp || !isMvpId(s.mobId)) && (!hasMiniBoss || !isMiniId(s.mobId))
+    );
+    const pool = filtered.length > 0 ? filtered : spawnWeights;
     const picked = rollWeighted(pool).mobId;
-    if (MONSTERS_DB[picked]?.behavior.includes('MVP Boss')) {
+    if (isMvpId(picked)) {
       hasMvp = true;
+    } else if (isMiniId(picked)) {
+      hasMiniBoss = true;
     }
     mobIds.push(picked);
   }

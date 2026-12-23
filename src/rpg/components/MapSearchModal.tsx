@@ -1321,7 +1321,7 @@ export function MapSearchModal({
                       const effBaseExp = Math.round(mob.baseExp * expRate * pen.mult);
                       const effJobExp = Math.round(mob.jobExp * expRate * pen.mult);
                       const isBoss = isEliteOrMvpMonster(mob);
-                      const isMvp = mob.behavior.includes('MVP');
+                      const isMvp = mob.behavior.includes('MVP Boss') || mob.behavior.includes('MVP');
 
                       return (
                         <button

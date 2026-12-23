@@ -4923,7 +4923,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     atkMin: 1215, atkMax: 1565, def: 15, mdef: 15,
     stats: { str: 78, agi: 70, vit: 85, int: 66, dex: 90, luk: 85 },
     size: 'Large', race: 'Brute', element: 'fire', elementLevel: 1,
-    attackRange: 1.2, walkSpeed: 300, attackDelayMs: 872, behavior: ['MVP'],
+    attackRange: 1.2, walkSpeed: 300, attackDelayMs: 872, behavior: ['Aggressive', 'MVP Boss'],
     sheetUrl: './src/assets/mobs/sheet_mob_1115.png', sheetFrames: 7, cellW: 105, cellH: 111,
     skills: [{ name: 'Fire Bolt', element: 'fire', mult: 1.85, chance: 0.3 }],
     drops: [{ itemId: 1133, baseRate: 1.5 }, { itemId: 2268, baseRate: 2.5 }, { itemId: 518, baseRate: 100.0 }, { itemId: 1258, baseRate: 5.0 }, { itemId: 1030, baseRate: 2.5 }, { itemId: 985, baseRate: 23.0 }, { itemId: 4123, baseRate: 0.01, stealProtected: true }],
@@ -5063,7 +5063,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     atkMin: 880, atkMax: 1530, def: 10, mdef: 20,
     stats: { str: 1, agi: 85, vit: 78, int: 35, dex: 130, luk: 60 },
     size: 'Large', race: 'Brute', element: 'neutral', elementLevel: 3,
-    attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1020, behavior: ['MVP'],
+    attackRange: 1.2, walkSpeed: 200, attackDelayMs: 1020, behavior: ['Aggressive', 'MVP Boss'],
     sheetUrl: './src/assets/mobs/sheet_mob_1159.png', sheetFrames: 6, cellW: 139, cellH: 126,
     skills: [{ name: 'Bash', element: 'neutral', mult: 1.75, chance: 0.3 }],
     drops: [{ itemId: 1015, baseRate: 97.0 }, { itemId: 1223, baseRate: 5.0 }, { itemId: 1236, baseRate: 1.5 }, { itemId: 1014, baseRate: 50.0 }, { itemId: 2288, baseRate: 3.0 }, { itemId: 985, baseRate: 29.0 }, { itemId: 4121, baseRate: 0.01, stealProtected: true }],
@@ -5103,7 +5103,7 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     atkMin: 3700, atkMax: 4150, def: 40, mdef: 5,
     stats: { str: 85, agi: 82, vit: 30, int: 70, dex: 110, luk: 85 },
     size: 'Large', race: 'Demi-Human', element: 'earth', elementLevel: 4,
-    attackRange: 1.2, walkSpeed: 100, attackDelayMs: 1248, behavior: ['MVP'],
+    attackRange: 1.2, walkSpeed: 100, attackDelayMs: 1248, behavior: ['Aggressive', 'MVP Boss'],
     sheetUrl: './src/assets/mobs/sheet_mob_1190.png', sheetFrames: 8, cellW: 86, cellH: 109,
     skills: [{ name: 'Earth Spike', element: 'earth', mult: 1.8, chance: 0.3 }],
     drops: [{ itemId: 1363, baseRate: 4.0 }, { itemId: 2621, baseRate: 4.0 }, { itemId: 5007, baseRate: 4.0 }, { itemId: 1371, baseRate: 4.0 }, { itemId: 617, baseRate: 10.0 }, { itemId: 985, baseRate: 42.68 }, { itemId: 4135, baseRate: 0.01, stealProtected: true }],
@@ -9149,9 +9149,18 @@ export function getDifficultyCountWeights(
   ];
 }
 
-export function isEliteOrMvpMonster(mob: MonsterDef | undefined): boolean {
+export function isMvpMonster(mob: MonsterDef | undefined): boolean {
   if (!mob) return false;
-  return mob.behavior.includes('MVP Boss') || mob.behavior.includes('Mini-Boss');
+  return mob.behavior.includes('MVP Boss') || mob.behavior.includes('MVP');
+}
+
+export function isMiniBossMonster(mob: MonsterDef | undefined): boolean {
+  if (!mob) return false;
+  return !isMvpMonster(mob) && mob.behavior.includes('Mini-Boss');
+}
+
+export function isEliteOrMvpMonster(mob: MonsterDef | undefined): boolean {
+  return isMvpMonster(mob) || isMiniBossMonster(mob);
 }
 
 export function isPlantOrMushroom(mob: MonsterDef | undefined): boolean {
@@ -9166,7 +9175,10 @@ export function isPlantOrMushroom(mob: MonsterDef | undefined): boolean {
  * Computes per-monster spawn weights for a given map & difficulty.
  * - Keeps the exact same monster pool & drop tables.
  * - Plants & Mushrooms ALWAYS have sharply reduced spawn frequency across ALL difficulties.
- * - In 'insane', all combat monsters & bosses share equal probability, while plants/mushrooms stay rare.
+ * - Mini-Bosses (Elite) and MVPs ALWAYS remain rare across ALL difficulties (including Hard,
+ *   Insane, and Inferno), scaled down as horde size grows so they stay special encounters
+ *   and encourage players to challenge them in the Arena (Miniboss / MVP modes).
+ * - In 'insane'/'inferno', normal combat monsters share equal probability.
  * - In easy/medium/hard, normal combat monsters are ranked by (level asc, hp asc).
  */
 export function getDifficultySpawnWeights(
@@ -9178,18 +9190,9 @@ export function getDifficultySpawnWeights(
 
   const isPlant = (mobId: number) => isPlantOrMushroom(MONSTERS_DB[mobId]);
   const isPupa = (mobId: number) => mobId === 1008;
-
-  if (difficulty === 'insane' || isInfernoDifficulty(difficulty)) {
-    return map.spawns.map((sp) => ({
-      mobId: sp.mobId,
-      weight: isPlant(sp.mobId) ? 0.8 : isPupa(sp.mobId) ? 1.5 : 10,
-    }));
-  }
-
   const totalBase = map.spawns.reduce((acc, s) => acc + s.weight, 0) || 1;
-  const isMvp = (mobId: number) => Boolean(MONSTERS_DB[mobId]?.behavior.includes('MVP Boss'));
-  const isMiniBoss = (mobId: number) =>
-    Boolean(MONSTERS_DB[mobId]?.behavior.includes('Mini-Boss'));
+  const isMvp = (mobId: number) => isMvpMonster(MONSTERS_DB[mobId]);
+  const isMiniBoss = (mobId: number) => isMiniBossMonster(MONSTERS_DB[mobId]);
 
   const combatEntries = map.spawns
     .filter((s) => !isPlant(s.mobId) && !isMvp(s.mobId) && !isMiniBoss(s.mobId))
@@ -9199,49 +9202,79 @@ export function getDifficultySpawnWeights(
     }))
     .filter((x): x is { spawn: MapSpawnWeight; mob: MonsterDef } => Boolean(x.mob));
 
-  combatEntries.sort((a, b) => {
-    if (a.mob.level !== b.mob.level) return a.mob.level - b.mob.level;
-    if (a.mob.hp !== b.mob.hp) return a.mob.hp - b.mob.hp;
-    return a.mob.id - b.mob.id;
-  });
-
   const weightByMobId = new Map<number, number>();
-  const n = combatEntries.length;
 
-  combatEntries.forEach((entry, idx) => {
-    const u = n > 1 ? idx / (n - 1) : 0.5;
-    let w = 50;
-    if (difficulty === 'easy') {
-      w = Math.pow(1 - u, 1.65) * 76 + 12;
-    } else if (difficulty === 'medium') {
-      w = Math.exp(-Math.pow((u - 0.5) / 0.27, 2)) * 78 + 14;
-    } else {
-      w = Math.pow(u, 1.65) * 76 + 12;
+  if (difficulty === 'insane' || isInfernoDifficulty(difficulty)) {
+    for (const entry of combatEntries) {
+      weightByMobId.set(entry.mob.id, isPupa(entry.mob.id) ? 1.5 : 10);
     }
-    if (isPupa(entry.mob.id)) {
-      w *= 0.25;
-    }
-    weightByMobId.set(entry.mob.id, Math.max(1, Math.round(w * 10) / 10));
-  });
+  } else {
+    combatEntries.sort((a, b) => {
+      if (a.mob.level !== b.mob.level) return a.mob.level - b.mob.level;
+      if (a.mob.hp !== b.mob.hp) return a.mob.hp - b.mob.hp;
+      return a.mob.id - b.mob.id;
+    });
+
+    const n = combatEntries.length;
+
+    combatEntries.forEach((entry, idx) => {
+      const u = n > 1 ? idx / (n - 1) : 0.5;
+      let w = 50;
+      if (difficulty === 'easy') {
+        w = Math.pow(1 - u, 1.65) * 76 + 12;
+      } else if (difficulty === 'medium') {
+        w = Math.exp(-Math.pow((u - 0.5) / 0.27, 2)) * 78 + 14;
+      } else {
+        w = Math.pow(u, 1.65) * 76 + 12;
+      }
+      if (isPupa(entry.mob.id)) {
+        w *= 0.25;
+      }
+      weightByMobId.set(entry.mob.id, Math.max(1, Math.round(w * 10) / 10));
+    });
+  }
 
   const combatSum =
     Array.from(weightByMobId.values()).reduce((acc, v) => acc + v, 0) || 100;
+  const mvpCount = Math.max(1, map.spawns.filter((s) => isMvp(s.mobId)).length);
+  const miniCount = Math.max(1, map.spawns.filter((s) => isMiniBoss(s.mobId)).length);
 
   for (const sp of map.spawns) {
     if (weightByMobId.has(sp.mobId)) continue;
     const baseRatio = sp.weight / totalBase;
     if (isMvp(sp.mobId)) {
-      const mvpTargetRatio =
-        difficulty === 'easy' ? 0.005 : difficulty === 'medium' ? 0.015 : 0.035;
-      weightByMobId.set(sp.mobId, Math.max(0.5, Math.round(combatSum * mvpTargetRatio * 10) / 10));
+      // Keep total MVP chance genuinely rare across every difficulty (~0.4% easy, ~0.9% medium, ~1.4% hard, ~2.4% insane per battle)
+      const mvpTotalRatio = isInfernoDifficulty(difficulty)
+        ? 0.0012
+        : difficulty === 'insane'
+          ? 0.0018
+          : 0.002;
+      weightByMobId.set(
+        sp.mobId,
+        Math.max(0.02, Math.round((combatSum * mvpTotalRatio / mvpCount) * 100) / 100)
+      );
     } else if (isMiniBoss(sp.mobId)) {
-      const miniTargetRatio =
-        difficulty === 'easy' ? 0.015 : difficulty === 'medium' ? 0.045 : 0.1;
-      weightByMobId.set(sp.mobId, Math.max(1, Math.round(combatSum * miniTargetRatio * 10) / 10));
+      // Keep total Mini-Boss / Elite chance genuinely rare across every difficulty (~1.6% easy, ~3.2% medium, ~4.1% hard, ~6% insane per battle)
+      const miniTotalRatio = isInfernoDifficulty(difficulty)
+        ? 0.003
+        : difficulty === 'insane'
+          ? 0.0045
+          : difficulty === 'hard'
+            ? 0.006
+            : difficulty === 'medium'
+              ? 0.007
+              : 0.008;
+      weightByMobId.set(
+        sp.mobId,
+        Math.max(0.03, Math.round((combatSum * miniTotalRatio / miniCount) * 100) / 100)
+      );
     } else {
       // Plants & Mushrooms: sharply reduced frequency regardless of map/difficulty (~0.6%–1.8% share)
       const plantRatio = Math.min(0.018, Math.max(0.006, baseRatio * 0.22));
-      weightByMobId.set(sp.mobId, Math.max(0.4, Math.round(combatSum * plantRatio * 10) / 10));
+      weightByMobId.set(
+        sp.mobId,
+        Math.max(0.1, Math.round(combatSum * plantRatio * 100) / 100)
+      );
     }
   }
 

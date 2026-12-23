@@ -1,13 +1,29 @@
+import { MAPS_DB, MONSTERS_DB } from './database';
 import { computeRpgDerivedStats } from './formulas';
 import {
   BaseStats,
   EquipSlot,
   Gender,
   HairColorId,
+  MapDifficulty,
+  MonsterDef,
   PlayerCharacter,
   RpgJobClass,
   TacticalMode,
 } from './types';
+
+export type ArenaMode = 'pvp' | 'miniboss' | 'mvp';
+export type ArenaBossCategory = 'miniboss' | 'mvp';
+
+export const ARENA_BOSS_DROP_RATE = 20;
+
+export interface ArenaBossEntry {
+  mobId: number;
+  mob: MonsterDef;
+  category: ArenaBossCategory;
+  mapIds: string[];
+  arenaMapId: string;
+}
 
 export interface ArenaRewardBundle {
   zeny: number;
@@ -948,4 +964,61 @@ export function getNextRecommendedArenaTier(clearedTiers: number[] | undefined):
     if (!set.has(def.tier)) return def.tier;
   }
   return ARENA_TIERS[ARENA_TIERS.length - 1].tier;
+}
+
+let cachedArenaBossCatalog: ArenaBossEntry[] | null = null;
+
+export function getArenaBossCatalog(): ArenaBossEntry[] {
+  if (cachedArenaBossCatalog) return cachedArenaBossCatalog;
+
+  const mapIdsByMob = new Map<number, string[]>();
+  for (const map of Object.values(MAPS_DB)) {
+    if (map.isTown) continue;
+    for (const sp of map.spawns) {
+      const mob = MONSTERS_DB[sp.mobId];
+      if (!mob) continue;
+      const isMvp = mob.behavior.includes('MVP Boss');
+      const isMiniboss = !isMvp && mob.behavior.includes('Mini-Boss');
+      if (!isMvp && !isMiniboss) continue;
+      const list = mapIdsByMob.get(mob.id) ?? [];
+      if (!list.includes(map.id)) list.push(map.id);
+      mapIdsByMob.set(mob.id, list);
+    }
+  }
+
+  const entries: ArenaBossEntry[] = [];
+  for (const [mobId, mapIds] of mapIdsByMob.entries()) {
+    const mob = MONSTERS_DB[mobId];
+    if (!mob || mapIds.length === 0) continue;
+    const category: ArenaBossCategory = mob.behavior.includes('MVP Boss') ? 'mvp' : 'miniboss';
+    entries.push({
+      mobId,
+      mob,
+      category,
+      mapIds,
+      arenaMapId: mapIds[0],
+    });
+  }
+
+  entries.sort((a, b) => a.mob.level - b.mob.level || a.mob.name.localeCompare(b.mob.name));
+  cachedArenaBossCatalog = entries;
+  return entries;
+}
+
+export function getArenaBossesByCategory(category: ArenaBossCategory): ArenaBossEntry[] {
+  return getArenaBossCatalog().filter((e) => e.category === category);
+}
+
+export function getArenaBossEntry(mobId: number): ArenaBossEntry | undefined {
+  return getArenaBossCatalog().find((e) => e.mobId === mobId);
+}
+
+export function isArenaBossUnlocked(
+  entry: ArenaBossEntry,
+  mapCompletedDifficulties: Record<string, MapDifficulty[]> | undefined,
+  adminMode = false
+): boolean {
+  if (adminMode) return true;
+  if (!mapCompletedDifficulties) return false;
+  return entry.mapIds.some((mapId) => (mapCompletedDifficulties[mapId] ?? []).includes('insane'));
 }

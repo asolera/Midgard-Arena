@@ -62,6 +62,13 @@ interface PveBattleViewProps {
   canExploreAgain: boolean;
   isSearchingAgain: boolean;
   adminMode?: boolean;
+  arenaBoss?: {
+    mobId: number;
+    mobName: string;
+    category: 'miniboss' | 'mvp';
+    alreadyClaimed: boolean;
+    dropRate: number;
+  };
   onComplete: (report: BattleReport, encounteredMobIds: number[]) => BattleReport;
   onExploreAgain: () => void;
   onExitToMap: () => void;
@@ -88,6 +95,7 @@ export function PveBattleView({
   canExploreAgain,
   isSearchingAgain,
   adminMode = false,
+  arenaBoss,
   onComplete,
   onExploreAgain,
   onExitToMap,
@@ -106,7 +114,13 @@ export function PveBattleView({
       availableZeny,
       remainingWeightCapacity,
       inventory,
-      { difficulty, expRate, dropRate }
+      {
+        difficulty,
+        expRate,
+        dropRate: arenaBoss ? arenaBoss.dropRate : dropRate,
+        suppressDrops: Boolean(arenaBoss?.alreadyClaimed),
+        arenaBossMode: Boolean(arenaBoss),
+      }
     );
   }
 
@@ -245,14 +259,16 @@ export function PveBattleView({
   };
 
   const flyWingCount = inventory.reduce((sum, entry) => (entry.itemId === 601 ? sum + entry.quantity : sum), 0);
-  const canFlee = adminMode || flyWingCount > 0;
+  const canFlee = adminMode || Boolean(arenaBoss) || flyWingCount > 0;
 
   const handleFlee = () => {
     const engine = engineRef.current;
     if (!engine || engine.phase === 'ENDED' || completedRef.current) return;
     if (!canFlee) return;
-    if (!adminMode) {
+    if (!adminMode && !arenaBoss) {
       roAudio.playWing();
+    } else {
+      roAudio.playUiClick();
     }
     const rep = engine.flee();
     completedRef.current = true;
@@ -283,7 +299,7 @@ export function PveBattleView({
       (m) => m.job === 'novice' && (m.expProgress?.jobLevelAfter ?? 0) >= 10
     ) ?? [];
   const defeatedMembers =
-    finalReport && !finalReport.fled
+    finalReport && !finalReport.fled && !arenaBoss
       ? finalReport.memberReports.filter((m) => !m.alive)
       : [];
   const reportTotalDamage =
@@ -828,11 +844,13 @@ export function PveBattleView({
                 }}
                 disabled={!canFlee}
                 title={
-                  adminMode
-                    ? 'Fugir para o mapa (Admin)'
-                    : canFlee
-                      ? `Fugir usando 1 Asa de Mosca (você tem ${flyWingCount})`
-                      : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
+                  arenaBoss
+                    ? 'Sair da Arena sem penalidades'
+                    : adminMode
+                      ? 'Fugir para o mapa (Admin)'
+                      : canFlee
+                        ? `Fugir usando 1 Asa de Mosca (você tem ${flyWingCount})`
+                        : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
                 }
                 className={`flex h-9 items-center justify-center gap-1 rounded border px-2 text-[11px] font-bold transition sm:h-10 sm:px-3 sm:text-xs ${
                   canFlee
@@ -840,16 +858,18 @@ export function PveBattleView({
                     : 'border-stone-600/45 bg-[#1b1614]/85 text-stone-400 opacity-60 cursor-not-allowed'
                 }`}
                 aria-label={
-                  adminMode
-                    ? 'Fugir para o mapa'
-                    : canFlee
-                      ? `Fugir usando 1 Asa de Mosca (${flyWingCount} disponíveis)`
-                      : 'Sem Asa de Mosca para fugir'
+                  arenaBoss
+                    ? 'Sair da Arena'
+                    : adminMode
+                      ? 'Fugir para o mapa'
+                      : canFlee
+                        ? `Fugir usando 1 Asa de Mosca (${flyWingCount} disponíveis)`
+                        : 'Sem Asa de Mosca para fugir'
                 }
               >
                 <Flag className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">Fugir</span>
-                {!adminMode && (
+                <span className="hidden sm:inline">{arenaBoss ? 'Sair' : 'Fugir'}</span>
+                {!adminMode && !arenaBoss && (
                   <span
                     className={`font-mono-num text-[10px] ${
                       canFlee ? 'text-amber-200/90' : 'text-red-300/80'
@@ -1016,18 +1036,22 @@ export function PveBattleView({
                 onClick={handleFlee}
                 disabled={!canFlee}
                 aria-label={
-                  adminMode
-                    ? `Fugir para ${mapDef.id}`
-                    : canFlee
-                      ? `Fugir usando 1 Asa de Mosca (${flyWingCount} disponíveis)`
-                      : 'Sem Asa de Mosca para fugir'
+                  arenaBoss
+                    ? 'Sair da Arena'
+                    : adminMode
+                      ? `Fugir para ${mapDef.id}`
+                      : canFlee
+                        ? `Fugir usando 1 Asa de Mosca (${flyWingCount} disponíveis)`
+                        : 'Sem Asa de Mosca para fugir'
                 }
                 title={
-                  adminMode
-                    ? 'Fugir para o mapa (Admin)'
-                    : canFlee
-                      ? `Consome 1 Asa de Mosca (você tem ${flyWingCount})`
-                      : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
+                  arenaBoss
+                    ? 'Sair da Arena sem penalidades'
+                    : adminMode
+                      ? 'Fugir para o mapa (Admin)'
+                      : canFlee
+                        ? `Consome 1 Asa de Mosca (você tem ${flyWingCount})`
+                        : 'Necessário ter 1 Asa de Mosca no inventário para fugir'
                 }
                 className={`flex items-center justify-center gap-2 rounded border py-2.5 text-xs font-bold uppercase tracking-wider transition ${
                   canFlee
@@ -1037,14 +1061,22 @@ export function PveBattleView({
               >
                 <Flag className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">
-                  {adminMode
-                    ? `Fugir para ${mapDef.id}`
-                    : canFlee
-                      ? `Fugir (1 Asa de Mosca • ×${flyWingCount})`
-                      : 'Sem Asa de Mosca para fugir'}
+                  {arenaBoss
+                    ? 'Sair da Arena'
+                    : adminMode
+                      ? `Fugir para ${mapDef.id}`
+                      : canFlee
+                        ? `Fugir (1 Asa de Mosca • ×${flyWingCount})`
+                        : 'Sem Asa de Mosca para fugir'}
                 </span>
                 <span className="sm:hidden">
-                  {adminMode ? 'Fugir' : canFlee ? `Fugir (×${flyWingCount})` : 'Sem Asa'}
+                  {arenaBoss
+                    ? 'Sair'
+                    : adminMode
+                      ? 'Fugir'
+                      : canFlee
+                        ? `Fugir (×${flyWingCount})`
+                        : 'Sem Asa'}
                 </span>
               </button>
             </div>
@@ -1076,22 +1108,34 @@ export function PveBattleView({
                 )}
                 <div>
                   <h2 className="font-display text-base font-bold tracking-widest text-[#fff6e5] sm:text-xl">
-                    {finalReport.victory
-                      ? 'VITÓRIA DA EQUIPE!'
-                      : finalReport.fled
-                        ? 'FUGA CONCLUÍDA'
-                        : 'DERROTA'}
+                    {arenaBoss
+                      ? finalReport.victory
+                        ? `VITÓRIA NA ARENA ${arenaBoss.category === 'mvp' ? 'MVP' : 'MINIBOSS'}!`
+                        : finalReport.fled
+                          ? 'RETIRADA DA ARENA'
+                          : `DERROTA NA ARENA ${arenaBoss.category === 'mvp' ? 'MVP' : 'MINIBOSS'}`
+                      : finalReport.victory
+                        ? 'VITÓRIA DA EQUIPE!'
+                        : finalReport.fled
+                          ? 'FUGA CONCLUÍDA'
+                          : 'DERROTA'}
                   </h2>
                   <p className="text-[11px] text-[#cbb89a] sm:text-xs">
-                    {finalReport.victory
-                      ? `Batalha em ${mapDef.id} (${
-                          MAP_DIFFICULTY_META[finalReport.difficulty ?? difficulty].label
-                        }) concluída em ${finalReport.durationSec.toFixed(1)}s`
-                      : finalReport.fled
-                        ? 'Sua equipe recuou para o mapa preservando o HP/SP atual.'
-                        : respawnMapDef
-                          ? `Toda a equipe caiu e foi enviada de volta ao ponto salvo: ${respawnMapDef.name} (${respawnMapDef.id}).`
-                          : 'Toda a equipe caiu. Aguarde 30 segundos para os heróis derrotados se recuperarem.'}
+                    {arenaBoss
+                      ? finalReport.victory
+                        ? `${arenaBoss.mobName} derrotado em ${finalReport.durationSec.toFixed(1)}s na Arena.`
+                        : finalReport.fled
+                          ? 'Você saiu da Arena sem penalidades.'
+                          : 'Sua equipe caiu na Arena — sem perda de EXP, sem tempo de espera e sem consumo de recursos.'
+                      : finalReport.victory
+                        ? `Batalha em ${mapDef.id} (${
+                            MAP_DIFFICULTY_META[finalReport.difficulty ?? difficulty].label
+                          }) concluída em ${finalReport.durationSec.toFixed(1)}s`
+                        : finalReport.fled
+                          ? 'Sua equipe recuou para o mapa preservando o HP/SP atual.'
+                          : respawnMapDef
+                            ? `Toda a equipe caiu e foi enviada de volta ao ponto salvo: ${respawnMapDef.name} (${respawnMapDef.id}).`
+                            : 'Toda a equipe caiu. Aguarde 30 segundos para os heróis derrotados se recuperarem.'}
                   </p>
                 </div>
               </div>
@@ -1112,35 +1156,56 @@ export function PveBattleView({
               <button
                 onClick={onExitToMap}
                 disabled={isSearchingAgain}
-                aria-label={respawnMapDef ? `Ir para ${respawnMapDef.name}` : `Voltar para ${mapDef.name}`}
-                title={respawnMapDef ? `Ir para ${respawnMapDef.name} (${respawnMapDef.id})` : `Voltar para ${mapDef.name} (${mapDef.id})`}
+                aria-label={
+                  arenaBoss
+                    ? 'Voltar à Arena'
+                    : respawnMapDef
+                      ? `Ir para ${respawnMapDef.name}`
+                      : `Voltar para ${mapDef.name}`
+                }
+                title={
+                  arenaBoss
+                    ? 'Voltar à Arena'
+                    : respawnMapDef
+                      ? `Ir para ${respawnMapDef.name} (${respawnMapDef.id})`
+                      : `Voltar para ${mapDef.name} (${mapDef.id})`
+                }
                 className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[#c8a15a]/55 bg-[#241b13] px-3 py-2 text-xs font-bold tracking-wide text-[#f3e1be] transition hover:border-[#f5d999] hover:bg-[#31251a] disabled:opacity-45 cursor-pointer sm:py-3 sm:text-sm"
               >
                 <ArrowLeft className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
                 <span className="hidden flex-wrap items-baseline justify-center gap-1 sm:flex">
                   <span className="truncate">
-                    {respawnMapDef ? `Ir para ${respawnMapDef.name}` : `Voltar para ${mapDef.name}`}
+                    {arenaBoss
+                      ? 'Voltar à Arena'
+                      : respawnMapDef
+                        ? `Ir para ${respawnMapDef.name}`
+                        : `Voltar para ${mapDef.name}`}
                   </span>
-                  <span className="font-mono-num text-[10px] font-normal lowercase tracking-normal text-[#a79579]">
-                    ({respawnMapDef ? respawnMapDef.id : mapDef.id})
-                  </span>
+                  {!arenaBoss && (
+                    <span className="font-mono-num text-[10px] font-normal lowercase tracking-normal text-[#a79579]">
+                      ({respawnMapDef ? respawnMapDef.id : mapDef.id})
+                    </span>
+                  )}
                 </span>
               </button>
 
               {(() => {
                 const infernoCompletedNow =
+                  !arenaBoss &&
                   isInfernoDifficulty(finalReport.difficulty ?? difficulty) &&
                   finalReport.victory;
-                const allowReplay = canExploreAgain && !infernoCompletedNow;
-                const replayLabel = isSearchingAgain
-                  ? 'Procurando...'
-                  : infernoCompletedNow
-                    ? 'Desafio Concluído ✓'
-                    : allowReplay
-                      ? isInfernoDifficulty(finalReport.difficulty ?? difficulty)
-                        ? 'Tentar Novamente'
-                        : 'Explorar Novamente'
-                      : 'Equipe Incapacitada';
+                const allowReplay = arenaBoss ? true : canExploreAgain && !infernoCompletedNow;
+                const replayLabel = arenaBoss
+                  ? 'Desafiar Novamente'
+                  : isSearchingAgain
+                    ? 'Procurando...'
+                    : infernoCompletedNow
+                      ? 'Desafio Concluído ✓'
+                      : allowReplay
+                        ? isInfernoDifficulty(finalReport.difficulty ?? difficulty)
+                          ? 'Tentar Novamente'
+                          : 'Explorar Novamente'
+                        : 'Equipe Incapacitada';
                 return (
                   <button
                     onClick={onExploreAgain}
@@ -1153,7 +1218,7 @@ export function PveBattleView({
                       <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300 sm:h-4 sm:w-4" />
                     ) : !allowReplay ? (
                       <Skull className="h-5 w-5 shrink-0 text-red-200 sm:h-4 sm:w-4" />
-                    ) : isInfernoDifficulty(finalReport.difficulty ?? difficulty) ? (
+                    ) : !arenaBoss && isInfernoDifficulty(finalReport.difficulty ?? difficulty) ? (
                       <Flame className={`h-5 w-5 shrink-0 text-orange-200 sm:h-4 sm:w-4 ${isSearchingAgain ? 'animate-pulse' : ''}`} />
                     ) : (
                       <RotateCcw className={`h-5 w-5 shrink-0 sm:h-4 sm:w-4 ${isSearchingAgain ? 'animate-spin' : ''}`} />
@@ -1165,6 +1230,34 @@ export function PveBattleView({
             </div>
 
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3 sm:space-y-4 sm:p-5">
+              {/* ARENA BOSS REWARD STATUS BANNER */}
+              {finalReport.arenaBoss && (
+                <div
+                  className={`rounded-lg border p-3.5 text-xs ${
+                    finalReport.arenaBoss.firstClearReward
+                      ? 'border-amber-400/75 bg-gradient-to-r from-[#2c210e] via-[#352610] to-[#1e160b] text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.2)]'
+                      : finalReport.arenaBoss.alreadyClaimed
+                        ? 'border-sky-400/50 bg-[#101c26] text-sky-100'
+                        : 'border-amber-400/45 bg-[#23190f] text-amber-100'
+                  }`}
+                >
+                  <div className="font-extrabold uppercase tracking-wider text-[#fef08a]">
+                    {finalReport.arenaBoss.firstClearReward
+                      ? `1ª Vitória na Arena ${finalReport.arenaBoss.category === 'mvp' ? 'MVP' : 'Miniboss'} — Recompensa Única (${finalReport.arenaBoss.dropRate}x Drops + EXP) Resgatada!`
+                      : finalReport.arenaBoss.alreadyClaimed
+                        ? 'Modo Treino (Recompensa Única Já Resgatada)'
+                        : `Recompensa Única (${finalReport.arenaBoss.dropRate}x Drops + EXP) Ainda Disponível`}
+                  </div>
+                  <p className="mt-1 leading-relaxed opacity-90">
+                    {finalReport.arenaBoss.firstClearReward
+                      ? 'Você obteve a recompensa exclusiva de primeira derrota com taxa de drop 20x e EXP completa! Revanches futuras continuarão liberadas como treino livre (sem novos itens ou EXP).'
+                      : finalReport.arenaBoss.alreadyClaimed
+                        ? 'Você já recebeu a recompensa única deste chefe anteriormente. É possível enfrentá-lo quantas vezes quiser, mas sem receber itens ou EXP novamente.'
+                        : 'Sem penalidades na Arena: derrote este chefe para garantir sua recompensa única de EXP e itens com 20x de drop rate.'}
+                  </p>
+                </div>
+              )}
+
               {/* DEATH EXP PENALTY SUMMARY (Official Pre-Renewal 1% Base & Job EXP!) */}
               {defeatedMembers.length > 0 && (
                 <div className="rounded-lg border border-red-500/60 bg-gradient-to-r from-[#2c1012] via-[#3a1417] to-[#2c1012] p-3.5 shadow-[0_0_20px_rgba(239,68,68,0.2)]">
@@ -1752,60 +1845,7 @@ export function PveBattleView({
                           </div>
                         </div>
 
-                        {/* Per-Character Damage Bar */}
-                        <div className="mt-2">
-                          <div className="mb-0.5 flex items-center justify-between text-[10px]">
-                            <span className="flex items-center gap-1 font-bold uppercase tracking-wider text-[#fca5a5]">
-                              <Swords className="h-2.5 w-2.5 text-[#f97316]" />
-                              Barra de Dano
-                            </span>
-                            <span className="font-mono-num flex items-center gap-1.5 font-bold text-[#fff4de]">
-                              <span>{m.damageDealt.toLocaleString()}</span>
-                              <span className="text-[10px] font-bold text-[#fb923c]">
-                                {formatDps(m.damageDealt, finalReport.durationSec)} DPS
-                              </span>
-                              <span className="text-[#f0c774]">({dmgSharePct}%)</span>
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-sm bg-[#291712]">
-                            <div
-                              className="h-full bg-gradient-to-r from-[#ea580c] to-[#facc15] transition-all duration-300"
-                              style={{ width: `${dmgBarPct}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Per-Character Healing Bar (shown when party performed healing) */}
-                        {reportTotalHealing > 0 && (() => {
-                          const memberHeal = m.healingDone ?? 0;
-                          const healSharePct = Math.round((memberHeal / reportTotalHealing) * 100);
-                          const healBarPct =
-                            memberHeal > 0
-                              ? Math.max(5, Math.round((memberHeal / reportMaxHealing) * 100))
-                              : 0;
-                          return (
-                            <div className="mt-2">
-                              <div className="mb-0.5 flex items-center justify-between text-[10px]">
-                                <span className="flex items-center gap-1 font-bold uppercase tracking-wider text-emerald-300">
-                                  <Heart className="h-2.5 w-2.5 text-emerald-400" />
-                                  Cura Realizada
-                                </span>
-                                <span className="font-mono-num flex items-center gap-1.5 font-bold text-emerald-200">
-                                  <span>{memberHeal > 0 ? `+${memberHeal.toLocaleString()}` : '0'}</span>
-                                  <span className="text-emerald-400/80">({healSharePct}%)</span>
-                                </span>
-                              </div>
-                              <div className="h-2 w-full overflow-hidden rounded-sm bg-[#0f2419]">
-                                <div
-                                  className="h-full bg-gradient-to-r from-emerald-600 to-emerald-300 transition-all duration-300"
-                                  style={{ width: `${healBarPct}%` }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })()}
-
-                        {/* Individual Base & Job EXP Progress Bars (with green gain OR red death penalty!) */}
+                        {/* Individual Base & Job EXP Progress Bars (Base Lv -> Job Lv -> Barra de Dano!) */}
                         {ep && (
                           <div className="mt-2.5 space-y-2">
                             {/* Base EXP */}
@@ -1933,6 +1973,59 @@ export function PveBattleView({
                             </div>
                           </div>
                         )}
+
+                        {/* Per-Character Damage Bar */}
+                        <div className="mt-2.5">
+                          <div className="mb-0.5 flex items-center justify-between text-[10px]">
+                            <span className="flex items-center gap-1 font-bold uppercase tracking-wider text-[#fca5a5]">
+                              <Swords className="h-2.5 w-2.5 text-[#f97316]" />
+                              Barra de Dano
+                            </span>
+                            <span className="font-mono-num flex items-center gap-1.5 font-bold text-[#fff4de]">
+                              <span>{m.damageDealt.toLocaleString()}</span>
+                              <span className="text-[10px] font-bold text-[#fb923c]">
+                                {formatDps(m.damageDealt, finalReport.durationSec)} DPS
+                              </span>
+                              <span className="text-[#f0c774]">({dmgSharePct}%)</span>
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-sm bg-[#291712]">
+                            <div
+                              className="h-full bg-gradient-to-r from-[#ea580c] to-[#facc15] transition-all duration-300"
+                              style={{ width: `${dmgBarPct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Per-Character Healing Bar (shown when party performed healing) */}
+                        {reportTotalHealing > 0 && (() => {
+                          const memberHeal = m.healingDone ?? 0;
+                          const healSharePct = Math.round((memberHeal / reportTotalHealing) * 100);
+                          const healBarPct =
+                            memberHeal > 0
+                              ? Math.max(5, Math.round((memberHeal / reportMaxHealing) * 100))
+                              : 0;
+                          return (
+                            <div className="mt-2">
+                              <div className="mb-0.5 flex items-center justify-between text-[10px]">
+                                <span className="flex items-center gap-1 font-bold uppercase tracking-wider text-emerald-300">
+                                  <Heart className="h-2.5 w-2.5 text-emerald-400" />
+                                  Cura Realizada
+                                </span>
+                                <span className="font-mono-num flex items-center gap-1.5 font-bold text-emerald-200">
+                                  <span>{memberHeal > 0 ? `+${memberHeal.toLocaleString()}` : '0'}</span>
+                                  <span className="text-emerald-400/80">({healSharePct}%)</span>
+                                </span>
+                              </div>
+                              <div className="h-2 w-full overflow-hidden rounded-sm bg-[#0f2419]">
+                                <div
+                                  className="h-full bg-gradient-to-r from-emerald-600 to-emerald-300 transition-all duration-300"
+                                  style={{ width: `${healBarPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}

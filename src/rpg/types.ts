@@ -418,10 +418,13 @@ export interface AccountState {
   maxRefineAchieved?: number;
   reachedNormal99?: boolean;
   reachedTrans99?: boolean;
-  // PvP Arena (vs CPU) Progression
+  // Arena (PvP, Miniboss & MVP) Progression
   arenaClearedTiers?: number[];
   arenaTotalWins?: number;
   arenaTotalMatches?: number;
+  arenaDefeatedBossIds?: number[];
+  arenaMinibossWins?: number;
+  arenaMvpWins?: number;
 }
 
 export interface BattleDroppedItem {
@@ -480,6 +483,14 @@ export interface BattleReport {
   fled?: boolean;
   respawnedToMapId?: string;
   difficulty?: MapDifficulty;
+  arenaBoss?: {
+    mobId: number;
+    mobName: string;
+    category: 'miniboss' | 'mvp';
+    firstClearReward: boolean;
+    alreadyClaimed: boolean;
+    dropRate: number;
+  };
   masteryRewardEarned?: MapMasteryEarned;
   mapProgressSnapshot?: {
     mapId: string;

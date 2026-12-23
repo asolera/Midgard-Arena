@@ -2741,7 +2741,7 @@ export function WorldMapHub({
                 )}
               </div>
             ) : (
-              /* FIELD MODE: Collapsible Monster Bestiary (Expanded by default; silhouetted until encountered!) */
+              /* FIELD MODE: Collapsible Map Monsters List (Always visible & inspectable) */
               <div
                 data-tutorial-id="bestiary-or-npcs"
                 className="rounded border border-[#c8a15a]/35 bg-[#120e0b] p-3"
@@ -2756,7 +2756,6 @@ export function WorldMapHub({
                       Monstros de {currentMap.id}
                     </h3>
                     <span className="font-mono-num rounded bg-[#231b14] px-1.5 py-0.5 text-[10px] font-bold text-[#d5c3a4]">
-                      {currentMap.spawns.filter((s) => account.bestiary[s.mobId]?.encountered).length}/
                       {currentMap.spawns.length}
                     </span>
                   </div>
@@ -2776,19 +2775,12 @@ export function WorldMapHub({
                           {MAP_DIFFICULTY_META[activeDifficulty].label}
                         </strong>
                       </span>
-                      {adminMode && (
-                        <span className="rounded bg-emerald-950/90 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
-                          Admin: Todos Revelados
-                        </span>
-                      )}
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       {activeSpawnWeights.map((sp) => {
                         const mob = MONSTERS_DB[sp.mobId];
                         if (!mob) return null;
                         const entry = account.bestiary[sp.mobId];
-                        const naturallyUnlocked = Boolean(entry?.encountered);
-                        const unlocked = naturallyUnlocked || adminMode;
                         const chanceLabel = formatSpawnPct(sp.weight, totalSpawnWeight);
                         const isBossMob = isEliteOrMvpMonster(mob);
                         const isMvpMob = mob.behavior.includes('MVP');
@@ -2796,64 +2788,46 @@ export function WorldMapHub({
                         return (
                           <button
                             key={sp.mobId}
-                            disabled={!unlocked}
                             onClick={() => {
-                              if (!unlocked) return;
                               roAudio.playUiOpen();
                               setInspectMobId(sp.mobId);
                             }}
-                            className={`group relative flex flex-col items-center rounded border p-2.5 text-center transition ${
-                              unlocked
-                                ? isBossMob
-                                  ? 'border-red-500/80 bg-[#231011] hover:border-red-400 hover:bg-[#2d1416] cursor-pointer shadow-[0_0_12px_rgba(239,68,68,0.2)]'
-                                  : !naturallyUnlocked && adminMode
-                                    ? 'border-emerald-500/45 bg-[#141f19] hover:border-emerald-300 hover:bg-[#1a2b22] cursor-pointer'
-                                    : 'border-[#c8a15a]/45 bg-[#1e1712] hover:border-[#f5d999] hover:bg-[#281f17] cursor-pointer'
-                                : 'border-[#c8a15a]/15 bg-[#16110d] opacity-80 cursor-default'
+                            className={`group relative flex flex-col items-center rounded border p-2.5 text-center transition cursor-pointer ${
+                              isBossMob
+                                ? 'border-red-500/80 bg-[#231011] hover:border-red-400 hover:bg-[#2d1416] shadow-[0_0_12px_rgba(239,68,68,0.2)]'
+                                : 'border-[#c8a15a]/45 bg-[#1e1712] hover:border-[#f5d999] hover:bg-[#281f17]'
                             }`}
                           >
-                            {unlocked && isBossMob && (
+                            {isBossMob && (
                               <span className="absolute top-1.5 left-1.5 rounded bg-red-600 px-1 py-0.2 text-[8px] font-black uppercase tracking-wider text-white shadow">
                                 {isMvpMob ? 'MVP' : 'ELITE'}
                               </span>
                             )}
-                            {unlocked && (
-                              <span className="font-mono-num absolute top-1.5 right-1.5 rounded bg-[#14100c] px-1.5 py-0.5 text-[9px] font-bold text-[#f0c774]">
-                                {chanceLabel}
-                              </span>
-                            )}
+                            <span className="font-mono-num absolute top-1.5 right-1.5 rounded bg-[#14100c] px-1.5 py-0.5 text-[9px] font-bold text-[#f0c774]">
+                              {chanceLabel}
+                            </span>
 
                             <div className="relative flex h-14 w-14 items-center justify-center">
                               <MonsterSpritePreview
                                 mobId={mob.id}
-                                silhouette={!unlocked}
-                                animated={unlocked}
+                                animated
                                 size={56}
                               />
-                              {!unlocked && (
-                                <span className="absolute inset-0 flex items-center justify-center text-lg font-extrabold text-[#c8a15a]/60">
-                                  ?
-                                </span>
-                              )}
                             </div>
 
                             <div
                               className={`mt-1 text-xs ${
-                                unlocked && isBossMob
+                                isBossMob
                                   ? 'font-black text-[#ff2d2d] drop-shadow-[0_0_6px_rgba(255,36,36,0.55)]'
                                   : 'font-bold text-[#fff4de]'
                               }`}
                             >
-                              {unlocked ? mob.name : '???'}
+                              {mob.name}
                             </div>
 
-                            {unlocked ? (
-                              <div className="font-mono-num text-[10px] text-[#b9a78a]">
-                                Lv {mob.level} • HP {mob.hp} • {entry?.defeatedCount ?? 0}x
-                              </div>
-                            ) : (
-                              <div className="text-[10px] text-[#786853]">Não encontrado</div>
-                            )}
+                            <div className="font-mono-num text-[10px] text-[#b9a78a]">
+                              Lv {mob.level} • HP {mob.hp} • {entry?.defeatedCount ?? 0}x
+                            </div>
                           </button>
                         );
                       })}

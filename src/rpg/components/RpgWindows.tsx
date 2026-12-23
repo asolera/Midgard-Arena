@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   Backpack,
   BookOpen,
@@ -138,6 +139,7 @@ interface RpgWindowsProps {
   onOpenWindow: (win: RpgWindowId) => void;
   onSwitchChar: (charId: string) => void;
   onTogglePartyMember: (charId: string) => void;
+  onSwitchPartyToChar: (charId: string) => void;
   onUnlockPartySlot: () => void;
   onGoCreateCharacter: () => void;
   onUpgradeStat: (charId: string, stat: keyof BaseStats) => void;
@@ -539,6 +541,7 @@ export function RpgWindows({
   onOpenWindow,
   onSwitchChar,
   onTogglePartyMember,
+  onSwitchPartyToChar,
   onUnlockPartySlot,
   onGoCreateCharacter,
   onUpgradeStat,
@@ -1083,94 +1086,157 @@ export function RpgWindows({
 
             {/* Account Roster List */}
             <div>
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
-                Personagens da Conta ({account.characters.length}/{MAX_ACCOUNT_CHARACTERS})
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {account.characters.map((c) => {
-                  const inParty = account.partyIds.includes(c.id);
-                  const d = computeRpgDerivedStats(c);
-                  const hasPts = canSpendStatPoints(c) || canSpendSkillPoints(c);
-                  const partyFull = account.partyIds.length >= account.unlockedPartySlots;
+              {(() => {
+                const activePartyIsTrans =
+                  partyMembers.length > 0 ? isTranscendentJob(partyMembers[0].job) : null;
+                const hasTransChars = account.characters.some((ch) => isTranscendentJob(ch.job));
+                const hasNormalChars = account.characters.some((ch) => !isTranscendentJob(ch.job));
 
-                  return (
-                    <div
-                      key={c.id}
-                      className={`flex items-center justify-between gap-2 rounded border px-3 py-2 ${
-                        inParty
-                          ? 'border-emerald-500/50 bg-[#1a2219]'
-                          : 'border-[#c8a15a]/25 bg-[#14100d]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-[#c8a15a]/35 bg-[#100d0a]">
-                          <HeroSpritePreview
-                            job={c.job}
-                            gender={c.gender}
-                            hairStyle={c.hairStyle}
-                            hairColor={c.hairColor}
-                            weaponType={d.weaponType}
-                            hasShield={Boolean(c.equipment.shield)}
-                            headTopId={c.equipment.headTop}
-                            headMidId={c.equipment.headMid}
-                            headLowId={c.equipment.headLow}
-                            width={44}
-                            height={44}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate text-xs font-extrabold text-[#fff4de]">
-                              {c.name}
-                            </span>
-                            <span
-                              className={`shrink-0 rounded border px-1.5 py-0.2 text-[8.5px] font-extrabold uppercase ${
-                                (c.combatMode ?? 'active') === 'support'
-                                  ? 'border-sky-400/60 bg-sky-950/80 text-sky-200'
-                                  : (c.combatMode ?? 'active') === 'magic'
-                                    ? 'border-violet-400/65 bg-violet-950/85 text-violet-200'
-                                    : 'border-amber-400/50 bg-amber-950/70 text-amber-200'
-                              }`}
-                            >
-                              {(c.combatMode ?? 'active') === 'support'
-                                ? 'Suporte'
-                                : (c.combatMode ?? 'active') === 'magic'
-                                  ? 'Mágico'
-                                  : 'Ativo'}
-                            </span>
-                            {hasPts && (
-                              <span
-                                title="Pontos de atributo/skill para distribuir"
-                                className="h-2 w-2 shrink-0 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.95)]"
-                              />
+                return (
+                  <>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#d6be93]">
+                        Personagens da Conta ({account.characters.length}/{MAX_ACCOUNT_CHARACTERS})
+                      </div>
+                      {activePartyIsTrans !== null && (
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
+                            activePartyIsTrans
+                              ? 'border-fuchsia-400/50 bg-fuchsia-950/60 text-fuchsia-200'
+                              : 'border-amber-400/40 bg-amber-950/50 text-amber-200'
+                          }`}
+                        >
+                          Equipe Atual: {activePartyIsTrans ? 'Transcendente' : 'Normal (Não-Trans)'}
+                        </span>
+                      )}
+                    </div>
+
+                    {hasTransChars && hasNormalChars && (
+                      <div className="mb-2.5 flex items-start gap-2 rounded border border-amber-400/45 bg-amber-950/35 px-3 py-2 text-[11px] text-amber-100">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        <span>
+                          Personagens <strong>Transcendentes</strong> e{' '}
+                          <strong>Não-Transcendentes</strong> não podem compor a mesma equipe. Use{' '}
+                          <strong className="text-[#fef08a]">Trocar Equipe</strong> para alternar
+                          entre grupos.
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {account.characters.map((c) => {
+                        const inParty = account.partyIds.includes(c.id);
+                        const d = computeRpgDerivedStats(c);
+                        const hasPts = canSpendStatPoints(c) || canSpendSkillPoints(c);
+                        const partyFull = account.partyIds.length >= account.unlockedPartySlots;
+                        const cIsTrans = isTranscendentJob(c.job);
+                        const incompatibleTier =
+                          !inParty &&
+                          activePartyIsTrans !== null &&
+                          cIsTrans !== activePartyIsTrans;
+
+                        return (
+                          <div
+                            key={c.id}
+                            className={`flex items-center justify-between gap-2 rounded border px-3 py-2 ${
+                              inParty
+                                ? 'border-emerald-500/50 bg-[#1a2219]'
+                                : incompatibleTier
+                                  ? 'border-fuchsia-500/25 bg-[#151018]'
+                                  : 'border-[#c8a15a]/25 bg-[#14100d]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-[#c8a15a]/35 bg-[#100d0a]">
+                                <HeroSpritePreview
+                                  job={c.job}
+                                  gender={c.gender}
+                                  hairStyle={c.hairStyle}
+                                  hairColor={c.hairColor}
+                                  weaponType={d.weaponType}
+                                  hasShield={Boolean(c.equipment.shield)}
+                                  headTopId={c.equipment.headTop}
+                                  headMidId={c.equipment.headMid}
+                                  headLowId={c.equipment.headLow}
+                                  width={44}
+                                  height={44}
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate text-xs font-extrabold text-[#fff4de]">
+                                    {c.name}
+                                  </span>
+                                  {cIsTrans && (
+                                    <span className="shrink-0 rounded border border-fuchsia-400/55 bg-fuchsia-950/75 px-1 py-0.2 text-[8px] font-extrabold uppercase text-fuchsia-200">
+                                      Trans
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`shrink-0 rounded border px-1.5 py-0.2 text-[8.5px] font-extrabold uppercase ${
+                                      (c.combatMode ?? 'active') === 'support'
+                                        ? 'border-sky-400/60 bg-sky-950/80 text-sky-200'
+                                        : (c.combatMode ?? 'active') === 'magic'
+                                          ? 'border-violet-400/65 bg-violet-950/85 text-violet-200'
+                                          : 'border-amber-400/50 bg-amber-950/70 text-amber-200'
+                                    }`}
+                                  >
+                                    {(c.combatMode ?? 'active') === 'support'
+                                      ? 'Suporte'
+                                      : (c.combatMode ?? 'active') === 'magic'
+                                        ? 'Mágico'
+                                        : 'Ativo'}
+                                  </span>
+                                  {hasPts && (
+                                    <span
+                                      title="Pontos de atributo/skill para distribuir"
+                                      className="h-2 w-2 shrink-0 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.95)]"
+                                    />
+                                  )}
+                                </div>
+                                <div className="font-mono-num text-[10px] text-[#cbb89a]">
+                                  {JOB_META[c.job].name} • Lv {c.baseLevel}/{c.jobLevel} • HP {c.hp}/
+                                  {d.maxHp}
+                                </div>
+                              </div>
+                            </div>
+
+                            {incompatibleTier ? (
+                              <button
+                                type="button"
+                                title="Não é possível misturar personagens Transcendentes e Não-Transcendentes na mesma equipe. Clique para trocar a equipe ativa para este personagem."
+                                onClick={() => {
+                                  roAudio.playUiClick();
+                                  onSwitchPartyToChar(c.id);
+                                }}
+                                className="shrink-0 rounded border border-fuchsia-400/55 bg-fuchsia-950/70 px-2.5 py-1.5 text-[10.5px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-900/80 cursor-pointer"
+                              >
+                                Trocar Equipe
+                              </button>
+                            ) : (
+                              <button
+                                disabled={inParty ? partyMembers.length <= 1 : partyFull}
+                                onClick={() => onTogglePartyMember(c.id)}
+                                className={`shrink-0 rounded border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 ${
+                                  inParty
+                                    ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200 hover:bg-red-950/80 hover:border-red-400/60 hover:text-red-200'
+                                    : 'border-[#f0c774]/60 bg-[#322414] text-[#fef08a] hover:bg-[#46321b]'
+                                }`}
+                              >
+                                {inParty
+                                  ? 'Na Equipe ✓'
+                                  : partyFull
+                                    ? `Slots Cheios (${account.unlockedPartySlots}/${MAX_PARTY_SLOTS})`
+                                    : '+ Adicionar'}
+                              </button>
                             )}
                           </div>
-                          <div className="font-mono-num text-[10px] text-[#cbb89a]">
-                            {JOB_META[c.job].name} • Lv {c.baseLevel}/{c.jobLevel} • HP {c.hp}/
-                            {d.maxHp}
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        disabled={inParty ? partyMembers.length <= 1 : partyFull}
-                        onClick={() => onTogglePartyMember(c.id)}
-                        className={`shrink-0 rounded border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 ${
-                          inParty
-                            ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200 hover:bg-red-950/80 hover:border-red-400/60 hover:text-red-200'
-                            : 'border-[#f0c774]/60 bg-[#322414] text-[#fef08a] hover:bg-[#46321b]'
-                        }`}
-                      >
-                        {inParty
-                          ? 'Na Equipe ✓'
-                          : partyFull
-                            ? `Slots Cheios (${account.unlockedPartySlots}/${MAX_PARTY_SLOTS})`
-                            : '+ Adicionar'}
-                      </button>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -4013,6 +4079,36 @@ export function RpgWindows({
                       <div className="mt-0.5 text-[11px] text-[#bba9c9]">{b.desc}</div>
                     </div>
                   ))}
+                </div>
+
+                {/* Mandatory Party Separation Alert before Rebirth */}
+                <div className="flex items-start gap-2.5 rounded-md border border-amber-400/65 bg-amber-950/45 px-3.5 py-2.5 text-xs text-amber-100">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <div className="space-y-1">
+                    <div className="font-extrabold uppercase tracking-wide text-amber-200">
+                      Aviso de Equipe Transcendente
+                    </div>
+                    <p className="leading-relaxed text-amber-100/90">
+                      Ao realizar o Renascimento, <strong>{selectedChar.name}</strong> se tornará{' '}
+                      <strong className="text-fuchsia-200">Transcendente</strong> e{' '}
+                      <strong>
+                        não poderá compor equipe com personagens não-transcendentes
+                      </strong>
+                      .
+                      {account.partyIds.includes(selectedChar.id) &&
+                        account.partyIds.some((id) => {
+                          if (id === selectedChar.id) return false;
+                          const ally = account.characters.find((ch) => ch.id === id);
+                          return ally && !isTranscendentJob(ally.job);
+                        }) && (
+                          <>
+                            {' '}
+                            Os aliados não-transcendentes atualmente na sua equipe serão removidos
+                            automaticamente do grupo ativo após o renascimento.
+                          </>
+                        )}
+                    </p>
+                  </div>
                 </div>
 
                 {/* Fee & Confirm Rebirth Button */}

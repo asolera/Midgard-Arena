@@ -242,7 +242,7 @@ export function EquipmentComparisonCard({
                     </div>
                   )}
                   <div className="font-mono-num text-[9px] text-[#8f7e65]">
-                    Peso: {equipped.weight}
+                    Nv Mín {equipped.reqLevel ?? 1} • Peso: {equipped.weight}
                   </div>
                 </div>
               </div>
@@ -297,7 +297,16 @@ export function EquipmentComparisonCard({
                   </div>
                 )}
                 <div className="font-mono-num text-[9px] text-[#cbb89a]">
-                  Peso: {candidate.weight}
+                  <span
+                    className={
+                      character.baseLevel < (candidate.reqLevel ?? 1)
+                        ? 'font-bold text-red-300'
+                        : ''
+                    }
+                  >
+                    Nv Mín {candidate.reqLevel ?? 1}
+                  </span>{' '}
+                  • Peso: {candidate.weight}
                 </div>
               </div>
             </div>

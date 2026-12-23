@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Compass, Gift, MapPin, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Compass, Gift, MapPin, Sparkles, X } from 'lucide-react';
 import { PvpPocMode } from './components/PvpPocMode';
 import { roAudio } from './game/audio';
 import { AchievementsModal } from './rpg/components/AchievementsModal';
@@ -25,7 +25,15 @@ import {
   WorldMapTutorial,
 } from './rpg/components/WorldMapTutorial';
 import { evaluateAllAchievements } from './rpg/achievements';
-import { ARENA_TIERS, getArenaTierDef, isArenaTierUnlocked } from './rpg/arena';
+import {
+  ARENA_BOSS_DROP_RATE,
+  ARENA_TIERS,
+  ArenaMode,
+  getArenaBossEntry,
+  getArenaTierDef,
+  isArenaBossUnlocked,
+  isArenaTierUnlocked,
+} from './rpg/arena';
 import { ArenaBattleReport } from './rpg/arenaEngine';
 import {
   CARD_COMPOUND_LABELS,
@@ -228,10 +236,18 @@ export default function App() {
   >(null);
   const [showAchievements, setShowAchievements] = useState(false);
   const [showArenaModal, setShowArenaModal] = useState(false);
+  const [arenaModalInitialMode, setArenaModalInitialMode] = useState<ArenaMode>('pvp');
   const [arenaModalInitialTier, setArenaModalInitialTier] = useState<number | null>(null);
+  const [arenaModalInitialBossId, setArenaModalInitialBossId] = useState<number | null>(null);
   const [activeArenaTier, setActiveArenaTier] = useState<number>(1);
   const [arenaBattleKey, setArenaBattleKey] = useState<number>(0);
   const [arenaPartySnapshot, setArenaPartySnapshot] = useState<PlayerCharacter[]>([]);
+  const [activeArenaBossMobId, setActiveArenaBossMobId] = useState<number | null>(null);
+  const [activeArenaBossClaimedAtStart, setActiveArenaBossClaimedAtStart] = useState(false);
+  const [rebirthAlert, setRebirthAlert] = useState<{
+    charName: string;
+    removedAllies: string[];
+  } | null>(null);
   const searchingEncounterRef = useRef(searchingEncounter);
   searchingEncounterRef.current = searchingEncounter;
   const travelingStateRef = useRef(travelingState);
@@ -534,8 +550,59 @@ export default function App() {
       setTravelingState(null);
       setArenaPartySnapshot(activeParty);
       setActiveArenaTier(tier);
+      setActiveArenaBossMobId(null);
       setArenaBattleKey((k) => k + 1);
       setScreen('ARENA_BATTLE');
+    },
+    [closeAllWindows]
+  );
+
+  const handleStartArenaBossMatch = useCallback(
+    (mobId: number) => {
+      const latest = accountRef.current;
+      const entry = getArenaBossEntry(mobId);
+      if (!entry) return;
+      if (!isArenaBossUnlocked(entry, latest.mapCompletedDifficulties, adminModeRef.current)) {
+        return;
+      }
+
+      const byId = new Map(latest.characters.map((c) => [c.id, c]));
+      const activeParty = latest.partyIds
+        .slice(0, latest.unlockedPartySlots)
+        .map((id) => byId.get(id))
+        .filter((c): c is PlayerCharacter => Boolean(c));
+      if (activeParty.length === 0) return;
+
+      // Arena rules: every hero enters at 100% HP & SP
+      const fullHpParty = activeParty.map((c) => {
+        const d = computeRpgDerivedStats(c);
+        return {
+          ...c,
+          hp: d.maxHp,
+          sp: d.maxSp,
+          sitting: false,
+          deadUntil: null,
+        };
+      });
+
+      const alreadyClaimed = (latest.arenaDefeatedBossIds ?? []).includes(mobId);
+      const weightSnap = computeTotalAccountWeight(latest);
+
+      roAudio.unlock();
+      closeAllWindows();
+      setActiveNpc(null);
+      setShowAchievements(false);
+      setShowArenaModal(false);
+      setSearchingEncounter(null);
+      setTravelingState(null);
+      setActiveArenaBossMobId(mobId);
+      setActiveArenaBossClaimedAtStart(alreadyClaimed);
+      setActiveEncounterMobs([mobId]);
+      setActiveEncounterDifficulty('insane');
+      setBattlePartySnapshot(fullHpParty);
+      setBattleRemainingWeight(weightSnap.remainingWeight);
+      setBattleKey((k) => k + 1);
+      setScreen('PVE_BATTLE');
     },
     [closeAllWindows]
   );
@@ -832,9 +899,30 @@ export default function App() {
         };
       }
       if (prev.partyIds.length >= prev.unlockedPartySlots) return prev;
+      const targetChar = prev.characters.find((c) => c.id === charId);
+      if (!targetChar) return prev;
+      // Enforce rule: Transcendent and Non-Transcendent characters cannot be in the same party
+      if (prev.partyIds.length > 0) {
+        const leadChar = prev.characters.find((c) => c.id === prev.partyIds[0]);
+        if (leadChar && isTranscendentJob(leadChar.job) !== isTranscendentJob(targetChar.job)) {
+          return prev;
+        }
+      }
       return {
         ...prev,
         partyIds: [...prev.partyIds, charId],
+      };
+    });
+  }, []);
+
+  const handleSwitchPartyToChar = useCallback((charId: string) => {
+    setAccount((prev) => {
+      const targetChar = prev.characters.find((c) => c.id === charId);
+      if (!targetChar) return prev;
+      return {
+        ...prev,
+        partyIds: [charId],
+        selectedCharId: charId,
       };
     });
   }, []);
@@ -2152,7 +2240,24 @@ export default function App() {
   const handleChangeFirstJob = useCallback((charId: string, newJob: RpgJobClass) => {
     roAudio.unlock();
     roAudio.playLevelUp();
-    let didRebirth = false;
+
+    // Pre-check Rebirth alert details from current account ref
+    const snap = accountRef.current;
+    const snapTarget = snap.characters.find((c) => c.id === charId);
+    const snapIsRebirth = Boolean(snapTarget && canRebirth(snapTarget) && newJob === 'high_novice');
+    const snapRebirthCost = adminModeRef.current ? 0 : REBIRTH_ZENY_COST;
+    const willRebirth = snapIsRebirth && snap.zeny >= snapRebirthCost;
+    const removedAllyNames: string[] = [];
+    if (willRebirth && snapTarget && snap.partyIds.includes(charId)) {
+      for (const pid of snap.partyIds) {
+        if (pid === charId) continue;
+        const ally = snap.characters.find((c) => c.id === pid);
+        if (ally && !isTranscendentJob(ally.job)) {
+          removedAllyNames.push(ally.name);
+        }
+      }
+    }
+
     setAccount((prev) => {
       const target = prev.characters.find((c) => c.id === charId);
       if (!target) return prev;
@@ -2165,7 +2270,6 @@ export default function App() {
       if (isRebirth) {
         const rebirthCost = adminModeRef.current ? 0 : REBIRTH_ZENY_COST;
         if (prev.zeny < rebirthCost) return prev;
-        didRebirth = true;
 
         let nextInv = [...prev.inventory];
         const nextEq = { ...target.equipment };
@@ -2226,13 +2330,29 @@ export default function App() {
         reborn.hp = d.maxHp;
         reborn.sp = d.maxSp;
 
+        const nextChars = prev.characters.map((c) => (c.id === charId ? reborn : c));
+        // Enforce non-mixed party rule after Rebirth: remove any non-trans allies if reborn char is in party
+        let nextPartyIds = prev.partyIds;
+        if (prev.partyIds.includes(charId)) {
+          const charMap = new Map(nextChars.map((c) => [c.id, c]));
+          nextPartyIds = prev.partyIds.filter((id) => {
+            const ch = charMap.get(id);
+            return ch ? isTranscendentJob(ch.job) : false;
+          });
+          if (nextPartyIds.length === 0) nextPartyIds = [charId];
+        }
+
         const nextPlayedJobs: RpgJobClass[] = Array.from(
           new Set<RpgJobClass>([...(prev.playedJobs ?? []), target.job, 'high_novice'])
         );
         return {
           ...prev,
           zeny: prev.zeny - rebirthCost,
-          characters: prev.characters.map((c) => (c.id === charId ? reborn : c)),
+          characters: nextChars,
+          partyIds: nextPartyIds,
+          selectedCharId: nextPartyIds.includes(prev.selectedCharId ?? '')
+            ? prev.selectedCharId
+            : charId,
           inventory: nextInv,
           playedJobs: nextPlayedJobs,
           totalRebirths: (prev.totalRebirths ?? 0) + 1,
@@ -2316,7 +2436,13 @@ export default function App() {
         playedJobs: nextPlayedJobs,
       };
     });
-    openOrFocusWindow(didRebirth ? 'status' : 'skills');
+    if (willRebirth && snapTarget) {
+      setRebirthAlert({
+        charName: snapTarget.name,
+        removedAllies: removedAllyNames,
+      });
+    }
+    openOrFocusWindow(willRebirth ? 'status' : 'skills');
   }, [openOrFocusWindow]);
 
   // ==================== EXPLORE (3-7s MONSTER SEARCH) & MULTI-CHAR BATTLE RESOLUTION ====================
@@ -2355,6 +2481,7 @@ export default function App() {
       activeDifficulty
     );
     const weightSnap = computeTotalAccountWeight(latest);
+    setActiveArenaBossMobId(null);
     setActiveEncounterMobs(mobs);
     setActiveEncounterDifficulty(activeDifficulty);
     setBattlePartySnapshot(aliveParty);
@@ -2510,24 +2637,44 @@ export default function App() {
 
   const handleBattleComplete = useCallback(
     (rawReport: BattleReport, encounteredMobIds: number[]): BattleReport => {
+      const latestBefore = accountRef.current;
+      const arenaBossEntry =
+        activeArenaBossMobId !== null ? getArenaBossEntry(activeArenaBossMobId) : undefined;
+      const isArenaBossBattle = Boolean(arenaBossEntry);
+      const bossAlreadyClaimed = Boolean(
+        arenaBossEntry && (latestBefore.arenaDefeatedBossIds ?? []).includes(arenaBossEntry.mobId)
+      );
+      const bossFirstClearReward = Boolean(
+        arenaBossEntry && rawReport.victory && !bossAlreadyClaimed
+      );
+
       const totalDefeated = rawReport.monstersDefeated.reduce((acc, m) => acc + m.count, 0);
       const updatedCharsById = new Map<string, PlayerCharacter>();
       let totalBaseLevelsGained = 0;
       let totalJobLevelsGained = 0;
       const isFullDefeat = !rawReport.victory && !rawReport.fled;
       const battleDiff: MapDifficulty = rawReport.difficulty ?? activeEncounterDifficulty;
+      // Arena Boss: EXP ONLY on first clear victory.
       // Challenge (Inferno) modes ONLY award EXP on victory (0 EXP on defeat or flee).
       // All other modes award 0 EXP if the entire party is wiped out.
-      const forbidExp = isInfernoDifficulty(battleDiff) ? !rawReport.victory : isFullDefeat;
-      const savedTarget = accountRef.current.savedMapId;
+      const forbidExp = isArenaBossBattle
+        ? !bossFirstClearReward
+        : isInfernoDifficulty(battleDiff)
+          ? !rawReport.victory
+          : isFullDefeat;
+      const savedTarget = latestBefore.savedMapId;
       const respawnMapId =
-        isFullDefeat && !adminModeRef.current && MAPS_DB[savedTarget] ? savedTarget : undefined;
+        !isArenaBossBattle && isFullDefeat && !adminModeRef.current && MAPS_DB[savedTarget]
+          ? savedTarget
+          : undefined;
 
       // Apply EXP, Level-Ups, and Official Pre-Renewal 1% Death EXP Penalty for EVERY participating party member
       const enrichedMembers: PartyMemberBattleReport[] = rawReport.memberReports.map((mr) => {
-        const charBefore =
-          battlePartySnapshot.find((c) => c.id === mr.charId) ??
-          account.characters.find((c) => c.id === mr.charId);
+        const charBefore = isArenaBossBattle
+          ? latestBefore.characters.find((c) => c.id === mr.charId) ??
+            battlePartySnapshot.find((c) => c.id === mr.charId)
+          : battlePartySnapshot.find((c) => c.id === mr.charId) ??
+            account.characters.find((c) => c.id === mr.charId);
         if (!charBefore) return mr;
 
         const effectiveBaseExp = forbidExp ? 0 : mr.baseExpGained;
@@ -2548,7 +2695,19 @@ export default function App() {
         let jobExpLost = 0;
         let deathPenaltyExemptNovice = false;
 
-        if (adminModeRef.current) {
+        if (isArenaBossBattle) {
+          // Arena Boss rules: preserve world-map HP/SP/status (no death penalty or cooldown); if leveled up, keep full HP/SP
+          if (expRes.baseLevelsGained === 0) {
+            nextChar = {
+              ...nextChar,
+              hp: charBefore.hp,
+              sp: charBefore.sp,
+              sitting: charBefore.sitting,
+              deadUntil: charBefore.deadUntil,
+              activeSkillBuffs: charBefore.activeSkillBuffs,
+            };
+          }
+        } else if (adminModeRef.current) {
           nextChar = {
             ...nextChar,
             sitting: false,
@@ -2595,9 +2754,9 @@ export default function App() {
           baseExpLost,
           jobExpLost,
           deathPenaltyExemptNovice,
-          endingHp: nextChar.hp,
+          endingHp: isArenaBossBattle ? mr.endingHp : nextChar.hp,
           maxHp: computeRpgDerivedStats(nextChar).maxHp,
-          endingSp: nextChar.sp,
+          endingSp: isArenaBossBattle ? mr.endingSp : nextChar.sp,
           maxSp: computeRpgDerivedStats(nextChar).maxSp,
           expProgress: {
             baseLevelBefore: charBefore.baseLevel,
@@ -2615,20 +2774,22 @@ export default function App() {
       });
 
       const lead = enrichedMembers[0];
-      const latestBefore = accountRef.current;
       const battleMapId = latestBefore.currentMapId;
       const totalMonstersDefeated = rawReport.monstersDefeated.reduce(
         (sum, m) => sum + m.count,
         0
       );
-      const mapProgGain = rawReport.mapProgressGained ?? totalMonstersDefeated;
+      const mapProgGain = isArenaBossBattle
+        ? 0
+        : (rawReport.mapProgressGained ?? totalMonstersDefeated);
 
       // Check one-time mastery completion & compute map progress snapshot for (battleMapId, battleDiff)
       let masteryRewardEarned: MapMasteryEarned | undefined;
       let mapProgressSnapshot: BattleReport['mapProgressSnapshot'];
       const isInfernoBattle = isInfernoDifficulty(battleDiff);
-      const diffProgDelta = rawReport.victory ? (isInfernoBattle ? 1 : mapProgGain) : 0;
-      if (!MAPS_DB[battleMapId]?.isTown) {
+      const diffProgDelta =
+        !isArenaBossBattle && rawReport.victory ? (isInfernoBattle ? 1 : mapProgGain) : 0;
+      if (!isArenaBossBattle && !MAPS_DB[battleMapId]?.isTown) {
         const curDiffProg = latestBefore.mapDifficultyProgress[battleMapId]?.[battleDiff] ?? 0;
         const completedBefore = latestBefore.mapCompletedDifficulties[battleMapId] ?? [];
         const alreadyCompleted = completedBefore.includes(battleDiff);
@@ -2664,11 +2825,33 @@ export default function App() {
         roAudio.playLevelUp();
       }
 
+      const effectiveDrops = isArenaBossBattle
+        ? bossFirstClearReward
+          ? rawReport.drops
+          : []
+        : rawReport.drops;
+
       const enrichedReport: BattleReport = {
         ...rawReport,
         baseExpGained: forbidExp ? 0 : rawReport.baseExpGained,
         jobExpGained: forbidExp ? 0 : rawReport.jobExpGained,
+        explorationGained: isArenaBossBattle ? 0 : rawReport.explorationGained,
+        mapProgressGained: isArenaBossBattle ? 0 : rawReport.mapProgressGained,
+        zenyGained: isArenaBossBattle ? 0 : rawReport.zenyGained,
+        drops: effectiveDrops,
         difficulty: battleDiff,
+        ...(arenaBossEntry
+          ? {
+              arenaBoss: {
+                mobId: arenaBossEntry.mobId,
+                mobName: arenaBossEntry.mob.name,
+                category: arenaBossEntry.category,
+                firstClearReward: bossFirstClearReward,
+                alreadyClaimed: bossAlreadyClaimed,
+                dropRate: ARENA_BOSS_DROP_RATE,
+              },
+            }
+          : {}),
         masteryRewardEarned,
         mapProgressSnapshot,
         respawnedToMapId: respawnMapId,
@@ -2682,18 +2865,18 @@ export default function App() {
 
       setAccount((prev) => {
         let nextInv = [...prev.inventory];
-        if (rawReport.arrowsConsumed) {
+        if (!isArenaBossBattle && rawReport.arrowsConsumed) {
           for (const [idStr, qty] of Object.entries(rawReport.arrowsConsumed)) {
             if (qty > 0) {
               nextInv = removeInventoryItem(nextInv, Number(idStr), qty);
             }
           }
         }
-        if (rawReport.fled && !adminModeRef.current) {
+        if (!isArenaBossBattle && rawReport.fled && !adminModeRef.current) {
           nextInv = removeInventoryItem(nextInv, 601, 1);
         }
         let remainingCap = computeTotalAccountWeight({ ...prev, inventory: nextInv }).remainingWeight;
-        for (const drop of rawReport.drops) {
+        for (const drop of effectiveDrops) {
           if (drop.lostDueToWeight) continue;
           const unitWeight = ITEMS_DB[drop.itemId]?.weight ?? 0;
           const needed = unitWeight * drop.quantity;
@@ -2708,7 +2891,7 @@ export default function App() {
         const nextMapCompletedDifficulties = { ...prev.mapCompletedDifficulties };
         const mapId = prev.currentMapId;
 
-        if (rawReport.victory && diffProgDelta > 0 && !MAPS_DB[mapId]?.isTown) {
+        if (!isArenaBossBattle && rawReport.victory && diffProgDelta > 0 && !MAPS_DB[mapId]?.isTown) {
           const prevEntry = nextMapDifficultyProgress[mapId] ?? {
             easy: 0,
             medium: 0,
@@ -2756,7 +2939,7 @@ export default function App() {
           const mobDef = MONSTERS_DB[def.mobId];
           const revealedDrops = new Set(existing.discoveredDrops);
           if (mobDef) {
-            for (const drop of rawReport.drops) {
+            for (const drop of effectiveDrops) {
               if (mobDef.drops.some((md) => md.itemId === drop.itemId)) {
                 revealedDrops.add(drop.itemId);
               }
@@ -2772,12 +2955,13 @@ export default function App() {
 
         const nextChars = prev.characters.map((c) => updatedCharsById.get(c.id) ?? c);
         const nextCurrentMapId =
-          isFullDefeat && !adminModeRef.current && MAPS_DB[prev.savedMapId]
+          !isArenaBossBattle && isFullDefeat && !adminModeRef.current && MAPS_DB[prev.savedMapId]
             ? prev.savedMapId
             : prev.currentMapId;
 
-        const nextZeny = Math.max(0, prev.zeny + rawReport.zenyGained);
-        const droppedCards = rawReport.drops
+        const zenyDelta = isArenaBossBattle ? 0 : rawReport.zenyGained;
+        const nextZeny = Math.max(0, prev.zeny + zenyDelta);
+        const droppedCards = effectiveDrops
           .filter((d) => ITEMS_DB[d.itemId]?.category === 'card')
           .map((d) => d.itemId);
         const nextDiscoveredCardIds =
@@ -2787,6 +2971,17 @@ export default function App() {
         const anyNormal99 = nextChars.some((c) => c.baseLevel >= 99 && !isTranscendentJob(c.job));
         const anyTrans99 = nextChars.some((c) => c.baseLevel >= 99 && isTranscendentJob(c.job));
 
+        let nextArenaDefeatedBossIds = prev.arenaDefeatedBossIds ?? [];
+        let nextArenaMinibossWins = prev.arenaMinibossWins ?? 0;
+        let nextArenaMvpWins = prev.arenaMvpWins ?? 0;
+        if (arenaBossEntry && rawReport.victory) {
+          if (!nextArenaDefeatedBossIds.includes(arenaBossEntry.mobId)) {
+            nextArenaDefeatedBossIds = [...nextArenaDefeatedBossIds, arenaBossEntry.mobId];
+          }
+          if (arenaBossEntry.category === 'mvp') nextArenaMvpWins += 1;
+          else nextArenaMinibossWins += 1;
+        }
+
         return {
           ...prev,
           currentMapId: nextCurrentMapId,
@@ -2794,28 +2989,34 @@ export default function App() {
             ? { lastVisitedMapId: prev.currentMapId }
             : {}),
           characters: nextChars,
-          firstBattleCompleted: prev.firstBattleCompleted || !rawReport.fled,
-          explorationPoints: prev.explorationPoints + rawReport.explorationGained,
-          mapExploration: {
-            ...prev.mapExploration,
-            [mapId]: (prev.mapExploration[mapId] ?? 0) + mapProgGain,
-          },
+          firstBattleCompleted: prev.firstBattleCompleted || (!isArenaBossBattle && !rawReport.fled),
+          explorationPoints:
+            prev.explorationPoints + (isArenaBossBattle ? 0 : rawReport.explorationGained),
+          mapExploration: isArenaBossBattle
+            ? prev.mapExploration
+            : {
+                ...prev.mapExploration,
+                [mapId]: (prev.mapExploration[mapId] ?? 0) + mapProgGain,
+              },
           mapDifficultyProgress: nextMapDifficultyProgress,
           mapCompletedDifficulties: nextMapCompletedDifficulties,
           inventory: nextInv,
           zeny: nextZeny,
           maxZenyHeld: Math.max(prev.maxZenyHeld ?? 0, nextZeny),
-          totalZenyEarned: (prev.totalZenyEarned ?? 0) + Math.max(0, rawReport.zenyGained),
+          totalZenyEarned: (prev.totalZenyEarned ?? 0) + Math.max(0, zenyDelta),
           discoveredCardIds: nextDiscoveredCardIds,
           reachedNormal99: Boolean(prev.reachedNormal99 || anyNormal99),
           reachedTrans99: Boolean(prev.reachedTrans99 || anyTrans99),
           bestiary: nextBestiary,
+          arenaDefeatedBossIds: nextArenaDefeatedBossIds,
+          arenaMinibossWins: nextArenaMinibossWins,
+          arenaMvpWins: nextArenaMvpWins,
         };
       });
 
       return enrichedReport;
     },
-    [account.characters, activeEncounterDifficulty, battlePartySnapshot]
+    [account.characters, activeArenaBossMobId, activeEncounterDifficulty, battlePartySnapshot]
   );
 
   const handleOpenPvpPoc = useCallback(() => {
@@ -3398,7 +3599,9 @@ export default function App() {
         onChallengeNextTier={(nextTier) => handleStartArenaMatch(nextTier)}
         onExitArena={() => {
           setScreen('WORLD_MAP');
+          setArenaModalInitialMode('pvp');
           setArenaModalInitialTier(tierDef.tier);
+          setArenaModalInitialBossId(null);
           setShowArenaModal(true);
         }}
       />
@@ -3409,29 +3612,54 @@ export default function App() {
     const liveWeight = computeTotalAccountWeight(account);
     const effectiveExpRate = adminMode ? adminExpRate : EXP_RATE_MULTIPLIER;
     const effectiveDropRate = adminMode ? adminDropRate : DROP_RATE_MULTIPLIER;
+    const activeBossEntry =
+      activeArenaBossMobId !== null ? getArenaBossEntry(activeArenaBossMobId) : undefined;
     return (
       <>
         <PveBattleView
           key={battleKey}
           characters={battlePartySnapshot}
           inventory={account.inventory}
-          mapId={account.currentMapId}
+          mapId={activeBossEntry ? activeBossEntry.arenaMapId : account.currentMapId}
           difficulty={activeEncounterDifficulty}
           mobIds={activeEncounterMobs}
           expRate={effectiveExpRate}
-          dropRate={effectiveDropRate}
+          dropRate={activeBossEntry ? ARENA_BOSS_DROP_RATE : effectiveDropRate}
           availableZeny={account.zeny}
           remainingWeightCapacity={battleRemainingWeight}
           currentWeight={liveWeight.currentWeight}
           maxWeight={liveWeight.maxWeight}
-          canExploreAgain={canExplorePartyNow}
+          canExploreAgain={activeBossEntry ? true : canExplorePartyNow}
           isSearchingAgain={Boolean(searchingEncounter)}
           adminMode={adminMode}
+          arenaBoss={
+            activeBossEntry
+              ? {
+                  mobId: activeBossEntry.mobId,
+                  mobName: activeBossEntry.mob.name,
+                  category: activeBossEntry.category,
+                  alreadyClaimed: activeArenaBossClaimedAtStart,
+                  dropRate: ARENA_BOSS_DROP_RATE,
+                }
+              : undefined
+          }
           onComplete={handleBattleComplete}
-          onExploreAgain={handleExplore}
+          onExploreAgain={
+            activeBossEntry
+              ? () => handleStartArenaBossMatch(activeBossEntry.mobId)
+              : handleExplore
+          }
           onExitToMap={() => {
             setSearchingEncounter(null);
-            setScreen('WORLD_MAP');
+            if (activeBossEntry) {
+              setActiveArenaBossMobId(null);
+              setArenaModalInitialMode(activeBossEntry.category);
+              setArenaModalInitialBossId(activeBossEntry.mobId);
+              setScreen('WORLD_MAP');
+              setShowArenaModal(true);
+            } else {
+              setScreen('WORLD_MAP');
+            }
           }}
         />
         {searchingOverlay}
@@ -3509,7 +3737,9 @@ export default function App() {
           onOpenArena={() => {
             setActiveNpc(null);
             setShowAchievements(false);
+            setArenaModalInitialMode('pvp');
             setArenaModalInitialTier(null);
+            setArenaModalInitialBossId(null);
             setShowArenaModal(true);
           }}
           tutorialOpen={tutorialOpen}
@@ -3532,6 +3762,7 @@ export default function App() {
             handleSwitchChar(id);
           }}
           onTogglePartyMember={handleTogglePartyMember}
+          onSwitchPartyToChar={handleSwitchPartyToChar}
           onUnlockPartySlot={handleUnlockPartySlot}
           onGoCreateCharacter={() => {
             roAudio.playUiClick();
@@ -3605,11 +3836,74 @@ export default function App() {
           account={account}
           partyMembers={partyMembers}
           adminMode={adminMode}
+          initialMode={arenaModalInitialMode}
           initialTier={arenaModalInitialTier}
+          initialBossMobId={arenaModalInitialBossId}
           onClose={() => setShowArenaModal(false)}
           onStartArenaMatch={handleStartArenaMatch}
+          onStartArenaBossMatch={handleStartArenaBossMatch}
           onOpenPartyWindow={() => openOrFocusWindow('party')}
         />
+
+        {rebirthAlert && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Aviso de Renascimento"
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-4"
+            onClick={() => setRebirthAlert(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-lg border-2 border-fuchsia-400/80 bg-[#1a1122] text-[#f5efe6] shadow-[0_0_40px_rgba(217,70,239,0.35)]"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-fuchsia-400/35 bg-gradient-to-r from-[#341448] via-[#2b123b] to-[#1e0f2b] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-amber-300" />
+                  <h3 className="font-display text-sm font-extrabold tracking-wider text-fuchsia-100">
+                    Renascimento Concluído — Regra de Equipe
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRebirthAlert(null)}
+                  aria-label="Fechar aviso"
+                  className="rounded border border-fuchsia-400/40 bg-black/30 p-1 text-fuchsia-200 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-3 p-4 text-xs leading-relaxed text-[#e8dcf2]">
+                <p>
+                  <strong className="text-[#fef08a]">{rebirthAlert.charName}</strong> renasceu como{' '}
+                  <strong className="text-sky-300">High Novice</strong> e agora pertence à linhagem{' '}
+                  <strong className="text-fuchsia-300">Transcendente</strong>!
+                </p>
+                <div className="rounded border border-amber-400/50 bg-amber-950/40 p-3 text-amber-100">
+                  <strong>Atenção:</strong> Personagens <strong>Transcendentes</strong> e{' '}
+                  <strong>Não-Transcendentes</strong> não podem compor a mesma equipe.
+                  {rebirthAlert.removedAllies.length > 0 && (
+                    <p className="mt-1.5 text-amber-200">
+                      Aliados não-transcendentes removidos automaticamente do grupo ativo:{' '}
+                      <strong>{rebirthAlert.removedAllies.join(', ')}</strong>.
+                    </p>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#bba9c9]">
+                  Você pode alternar entre equipes Normais e Transcendentes a qualquer momento na
+                  janela de Grupo usando o botão <strong>Trocar Equipe</strong>.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRebirthAlert(null)}
+                  className="w-full rounded-md border border-fuchsia-300 bg-gradient-to-b from-fuchsia-600 to-purple-800 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition hover:brightness-110 cursor-pointer"
+                >
+                  Entendi
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {searchingOverlay}
         {travelingOverlay}
@@ -3633,6 +3927,7 @@ export default function App() {
         initialCreating={charSelectOpenCreate}
         onSelectCharacter={handleSelectCharacter}
         onTogglePartyMember={handleTogglePartyMember}
+        onSwitchPartyToChar={handleSwitchPartyToChar}
         onCreateCharacter={handleCreateCharacter}
         onRenameCharacter={handleRenameCharacter}
         onDeleteCharacter={handleDeleteCharacter}

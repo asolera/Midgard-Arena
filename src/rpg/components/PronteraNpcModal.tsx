@@ -1622,6 +1622,8 @@ export function PronteraNpcModal({
                         if (!item) return null;
                         const canAfford = adminMode || apBalance >= entry.costAp;
                         const owned = ownedItemIds.has(entry.itemId);
+                        const reqLv = item.reqLevel ?? 1;
+                        const levelMet = selectedChar.baseLevel >= reqLv;
                         const statParts: string[] = [];
                         if (item.def) statParts.push(`DEF ${item.def}`);
                         if (item.mdef) statParts.push(`MDEF ${item.mdef}`);
@@ -1630,9 +1632,6 @@ export function PronteraNpcModal({
                           for (const [k, v] of Object.entries(item.bonusStats)) {
                             if (v) statParts.push(`${k.toUpperCase()} +${v}`);
                           }
-                        }
-                        if (item.reqLevel && item.reqLevel > 1) {
-                          statParts.push(`Lv ${item.reqLevel}+`);
                         }
 
                         return (
@@ -1656,6 +1655,15 @@ export function PronteraNpcModal({
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-xs font-extrabold text-[#fff4de]">
                                     {item.name}
+                                  </span>
+                                  <span
+                                    className={`font-mono-num shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                                      !levelMet
+                                        ? 'border-red-500/70 bg-red-950/90 text-red-300'
+                                        : 'border-[#c8a15a]/35 bg-[#221a12] text-[#d6c29f]'
+                                    }`}
+                                  >
+                                    Nv Mín {reqLv}
                                   </span>
                                   {entry.badge && (
                                     <span className="rounded border border-purple-400/40 bg-purple-950/70 px-1.5 py-0.5 text-[9px] font-bold text-purple-200">
@@ -1845,7 +1853,7 @@ export function PronteraNpcModal({
                                 </span>
                                 {isEquip && (
                                   <span
-                                    className={`font-mono-num shrink-0 rounded border px-1 py-0.2 text-[9px] font-bold ${
+                                    className={`font-mono-num shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold ${
                                       !levelMet
                                         ? 'border-red-500/70 bg-red-950/90 text-red-300'
                                         : 'border-[#c8a15a]/35 bg-[#221a12] text-[#d6c29f]'
@@ -2008,11 +2016,23 @@ export function PronteraNpcModal({
                               />
                             </div>
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-[#fff4de]">
-                                {item.name} —{' '}
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#fff4de]">
+                                <span>{item.name}</span>
+                                {isEquip && (
+                                  <span
+                                    className={`font-mono-num shrink-0 rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                      !levelMet
+                                        ? 'border-red-500/70 bg-red-950/90 text-red-300'
+                                        : 'border-[#c8a15a]/35 bg-[#221a12] text-[#d6c29f]'
+                                    }`}
+                                  >
+                                    Nv Mín {reqLv}
+                                  </span>
+                                )}
+                                <span className="text-[#8f7e65]">—</span>
                                 <span className="font-mono-num text-[#fde68a]">
                                   {totalCost.toLocaleString()} Zeny
-                                </span>{' '}
+                                </span>
                                 <span className="font-mono-num text-[10px] text-[#cbb89a]">
                                   (Peso: +{formatWeight(totalWeight)})
                                 </span>
@@ -2265,11 +2285,18 @@ export function PronteraNpcModal({
                                 className="h-6 w-6 shrink-0 [image-rendering:pixelated]"
                               />
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-bold text-[#fff4de]">
-                                  {formatItemWithRefine(item.name, ref, cards)}{' '}
-                                  <span className="font-mono-num text-[#f0c774]">
-                                    x{entry.quantity}
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#fff4de]">
+                                  <span className="truncate">
+                                    {formatItemWithRefine(item.name, ref, cards)}{' '}
+                                    <span className="font-mono-num text-[#f0c774]">
+                                      x{entry.quantity}
+                                    </span>
                                   </span>
+                                  {item.category === 'equip' && (
+                                    <span className="font-mono-num shrink-0 rounded border border-[#c8a15a]/35 bg-[#221a12] px-1.5 py-0.5 text-[9px] font-bold text-[#d6c29f]">
+                                      Nv Mín {item.reqLevel ?? 1}
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="font-mono-num text-[10px] text-[#9b896e]">
                                   {overchargePct > 0 && unitSell > item.sellPrice ? (
@@ -2363,8 +2390,21 @@ export function PronteraNpcModal({
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-[#fff5e2]">
-                      Deseja equipar <span className="text-[#fef08a]">{boughtItem.name}</span> agora?
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-extrabold text-[#fff5e2]">
+                      <span>
+                        Deseja equipar <span className="text-[#fef08a]">{boughtItem.name}</span> agora?
+                      </span>
+                      {boughtItem.category === 'equip' && (
+                        <span
+                          className={`font-mono-num shrink-0 rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
+                            targetChar.baseLevel < (boughtItem.reqLevel ?? 1)
+                              ? 'border-red-500/70 bg-red-950/90 text-red-300'
+                              : 'border-[#c8a15a]/35 bg-[#221a12] text-[#d6c29f]'
+                          }`}
+                        >
+                          Nv Mín {boughtItem.reqLevel ?? 1}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-[#b9a78a]">{boughtItem.description}</div>
                   </div>

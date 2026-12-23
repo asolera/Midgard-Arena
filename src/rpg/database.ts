@@ -25,7 +25,7 @@ import {
 } from './types';
 
 export const EXP_RATE_MULTIPLIER = 10; // 10x Base/Job EXP rate
-export const DROP_RATE_MULTIPLIER = 3; // 3x Drop rate
+export const DROP_RATE_MULTIPLIER = 5; // 5x Drop rate
 export const MAX_ACTIVE_BATTLE_SKILLS = 5;
 export const MAX_PARTY_SLOTS = 4;
 export const PARTY_SLOT_UNLOCK_COSTS: Record<number, number> = {

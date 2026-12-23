@@ -1,3 +1,4 @@
+import { getArenaBossesByCategory } from './arena';
 import {
   ITEMS_DB,
   MAPS_DB,
@@ -74,6 +75,11 @@ export interface AchievementEvalContext {
   arenaClearedTiersCount: number;
   arenaHighestTier: number;
   arenaTotalWins: number;
+  arenaUniqueMinibossesDefeated: number;
+  arenaUniqueMvpsDefeated: number;
+  arenaMinibossWins: number;
+  arenaMvpWins: number;
+  arenaBossTotalWins: number;
 }
 
 export const ACHIEVEMENT_CATEGORY_LABELS: Record<AchievementCategory, string> = {
@@ -81,7 +87,7 @@ export const ACHIEVEMENT_CATEGORY_LABELS: Record<AchievementCategory, string> = 
   bestiary: 'Bestiário & MVPs',
   classes: 'Classes & Nível',
   collection: 'Riqueza & Coleção',
-  arena: 'Arena PvP',
+  arena: 'Arena',
 };
 
 export const ACHIEVEMENT_TIER_META: Record<
@@ -243,6 +249,22 @@ export function buildAchievementContext(account: AccountState): AchievementEvalC
     account.totalZenyEarned ?? 0
   );
 
+  const defeatedArenaBossSet = new Set(account.arenaDefeatedBossIds ?? []);
+  const arenaMinibossCatalog = getArenaBossesByCategory('miniboss');
+  const arenaMvpCatalog = getArenaBossesByCategory('mvp');
+  const arenaUniqueMinibossesDefeated = arenaMinibossCatalog.filter((b) =>
+    defeatedArenaBossSet.has(b.mobId)
+  ).length;
+  const arenaUniqueMvpsDefeated = arenaMvpCatalog.filter((b) =>
+    defeatedArenaBossSet.has(b.mobId)
+  ).length;
+  const arenaMinibossWins = Math.max(
+    account.arenaMinibossWins ?? 0,
+    arenaUniqueMinibossesDefeated
+  );
+  const arenaMvpWins = Math.max(account.arenaMvpWins ?? 0, arenaUniqueMvpsDefeated);
+  const arenaBossTotalWins = arenaMinibossWins + arenaMvpWins;
+
   return {
     account,
     unlockedMapsCount,
@@ -280,8 +302,16 @@ export function buildAchievementContext(account: AccountState): AchievementEvalC
       account.arenaTotalWins ?? 0,
       (account.arenaClearedTiers ?? []).length
     ),
+    arenaUniqueMinibossesDefeated,
+    arenaUniqueMvpsDefeated,
+    arenaMinibossWins,
+    arenaMvpWins,
+    arenaBossTotalWins,
   };
 }
+
+const TOTAL_ARENA_MINIBOSSES = Math.max(1, getArenaBossesByCategory('miniboss').length);
+const TOTAL_ARENA_MVPS = Math.max(1, getArenaBossesByCategory('mvp').length);
 
 export const ACHIEVEMENTS_DB: AchievementDef[] = [
   // ==================== MAPAS & DESAFIOS ====================
@@ -1106,6 +1136,106 @@ export const ACHIEVEMENTS_DB: AchievementDef[] = [
     target: 25,
     unitLabel: 'vitórias',
     evaluate: (c) => c.arenaTotalWins,
+  },
+  // ==================== ARENA MINIBOSS & MVP ====================
+  {
+    id: 'arena_miniboss_1',
+    category: 'arena',
+    tier: 'bronze',
+    title: 'Estreia na Arena Miniboss',
+    description: 'Derrote seu primeiro Miniboss no modo Arena Miniboss.',
+    points: 40,
+    target: 1,
+    unitLabel: 'miniboss',
+    evaluate: (c) => c.arenaUniqueMinibossesDefeated,
+  },
+  {
+    id: 'arena_miniboss_5',
+    category: 'arena',
+    tier: 'silver',
+    title: 'Algoz de Minibosses',
+    description: 'Derrote 5 Minibosses diferentes na Arena Miniboss.',
+    points: 90,
+    target: 5,
+    unitLabel: 'minibosses',
+    evaluate: (c) => c.arenaUniqueMinibossesDefeated,
+  },
+  {
+    id: 'arena_miniboss_10',
+    category: 'arena',
+    tier: 'gold',
+    title: 'Flagelo das Elites',
+    description: 'Derrote 10 Minibosses diferentes na Arena Miniboss.',
+    points: 160,
+    target: 10,
+    unitLabel: 'minibosses',
+    evaluate: (c) => c.arenaUniqueMinibossesDefeated,
+  },
+  {
+    id: 'arena_miniboss_all',
+    category: 'arena',
+    tier: 'legendary',
+    title: 'Soberano dos Minibosses',
+    description: `Derrote todos os ${TOTAL_ARENA_MINIBOSSES} Minibosses disponíveis na Arena Miniboss!`,
+    points: 260,
+    target: TOTAL_ARENA_MINIBOSSES,
+    unitLabel: 'minibosses',
+    evaluate: (c) => c.arenaUniqueMinibossesDefeated,
+  },
+  {
+    id: 'arena_mvp_1',
+    category: 'arena',
+    tier: 'silver',
+    title: 'Desafiante de MVPs',
+    description: 'Derrote seu primeiro MVP no modo Arena MVP.',
+    points: 70,
+    target: 1,
+    unitLabel: 'MVP',
+    evaluate: (c) => c.arenaUniqueMvpsDefeated,
+  },
+  {
+    id: 'arena_mvp_5',
+    category: 'arena',
+    tier: 'gold',
+    title: 'Caçador de MVPs da Arena',
+    description: 'Derrote 5 MVPs diferentes na Arena MVP.',
+    points: 150,
+    target: 5,
+    unitLabel: 'MVPs',
+    evaluate: (c) => c.arenaUniqueMvpsDefeated,
+  },
+  {
+    id: 'arena_mvp_10',
+    category: 'arena',
+    tier: 'gold',
+    title: 'Carrasco das Lendas',
+    description: 'Derrote 10 MVPs diferentes na Arena MVP.',
+    points: 240,
+    target: 10,
+    unitLabel: 'MVPs',
+    evaluate: (c) => c.arenaUniqueMvpsDefeated,
+  },
+  {
+    id: 'arena_mvp_all',
+    category: 'arena',
+    tier: 'legendary',
+    title: 'Senhor Supremo da Arena MVP',
+    description: `Derrote todos os ${TOTAL_ARENA_MVPS} MVPs disponíveis na Arena MVP!`,
+    points: 350,
+    target: TOTAL_ARENA_MVPS,
+    unitLabel: 'MVPs',
+    evaluate: (c) => c.arenaUniqueMvpsDefeated,
+  },
+  {
+    id: 'arena_boss_wins_20',
+    category: 'arena',
+    tier: 'gold',
+    title: 'Veterano da Arena de Chefes',
+    description: 'Acumule 20 vitórias totais somando Arena Miniboss e Arena MVP.',
+    points: 120,
+    target: 20,
+    unitLabel: 'vitórias',
+    evaluate: (c) => c.arenaBossTotalWins,
   },
 ];
 

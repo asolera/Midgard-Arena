@@ -521,6 +521,8 @@ export class PveAutoBattleEngine {
   private difficulty: MapDifficulty = 'easy';
   private expRate: number = EXP_RATE_MULTIPLIER;
   private dropRate: number = DROP_RATE_MULTIPLIER;
+  private suppressDrops = false;
+  private arenaBossMode = false;
   private zenySpent = 0;
   private bonusCardZeny = 0;
   private remainingWeight: number;
@@ -555,6 +557,8 @@ export class PveAutoBattleEngine {
       difficulty?: MapDifficulty;
       expRate?: number;
       dropRate?: number;
+      suppressDrops?: boolean;
+      arenaBossMode?: boolean;
     }
   ) {
     preloadRpgAssets();
@@ -578,6 +582,8 @@ export class PveAutoBattleEngine {
     this.difficulty = options?.difficulty ?? 'easy';
     this.expRate = Math.max(0.1, options?.expRate ?? EXP_RATE_MULTIPLIER);
     this.dropRate = Math.max(0.1, options?.dropRate ?? DROP_RATE_MULTIPLIER);
+    this.suppressDrops = Boolean(options?.suppressDrops);
+    this.arenaBossMode = Boolean(options?.arenaBossMode);
     this.remainingWeight = Math.max(0, remainingWeightCapacity);
     for (const entry of inventory) {
       const def = ITEMS_DB[entry.itemId];
@@ -5937,6 +5943,7 @@ export class PveAutoBattleEngine {
   }
 
   private rollMonsterDrops(mob: BattleMonster): void {
+    if (this.suppressDrops) return;
     let showedFullMsg = false;
     const partyDropBonusPct = Math.min(
       50,
@@ -5976,6 +5983,7 @@ export class PveAutoBattleEngine {
   }
 
   private addDrop(itemId: number, qty: number, stolen: boolean): boolean {
+    if (this.suppressDrops) return false;
     const unitWeight = ITEMS_DB[itemId]?.weight ?? 0;
     const totalWeight = unitWeight * qty;
     const lostDueToWeight = totalWeight > this.remainingWeight;
@@ -6411,7 +6419,11 @@ export class PveAutoBattleEngine {
     //    -25..+15 levels diff => 100%, then -5% per 5 extra levels (min 40% below / 50% above).
     const isFullDefeat = !victory && !fled && this.heroes.every((h) => !h.alive);
     const isInfernoMode = isInfernoDifficulty(this.difficulty);
-    const grantExp = isInfernoMode ? victory : !isFullDefeat;
+    const grantExp = this.arenaBossMode
+      ? victory && !this.suppressDrops
+      : isInfernoMode
+        ? victory
+        : !isFullDefeat;
 
     const endNowMs = Date.now();
     const memberReports: PartyMemberBattleReport[] = this.heroes.map((h) => {
@@ -6535,9 +6547,15 @@ export class PveAutoBattleEngine {
     });
 
     const lead = memberReports[0];
-    const mapProgressGained = victory ? totalKilled : 0;
-    const explorationGained =
-      victory && totalKilled > 0 ? Math.max(1, Math.round(rawScaledExploration)) : 0;
+    const mapProgressGained = this.arenaBossMode ? 0 : victory ? totalKilled : 0;
+    const explorationGained = this.arenaBossMode
+      ? 0
+      : victory && totalKilled > 0
+        ? Math.max(1, Math.round(rawScaledExploration))
+        : 0;
+    const finalDrops =
+      this.suppressDrops || (this.arenaBossMode && !victory) ? [] : this.dropsCollected;
+    const finalZeny = this.arenaBossMode ? 0 : netZeny;
     return {
       victory,
       fled,
@@ -6556,12 +6574,12 @@ export class PveAutoBattleEngine {
       jobLevelsGained: 0,
       explorationGained,
       mapProgressGained,
-      zenyGained: netZeny,
-      drops: this.dropsCollected,
+      zenyGained: finalZeny,
+      drops: finalDrops,
       endingHp: lead ? lead.endingHp : 0,
       endingSp: lead ? lead.endingSp : 0,
       memberReports,
-      arrowsConsumed: { ...this.arrowsConsumed },
+      arrowsConsumed: this.arenaBossMode ? {} : { ...this.arrowsConsumed },
     };
   }
 

@@ -103,6 +103,11 @@ export function SellConfirmModal({
                 <span className="rounded bg-amber-950/85 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-200">
                   {kindLabel}
                 </span>
+                {item.category === 'equip' && (
+                  <span className="font-mono-num rounded border border-[#c8a15a]/35 bg-[#221a12] px-1.5 py-0.5 text-[9px] font-bold text-[#d6c29f]">
+                    Nv Mín {item.reqLevel ?? 1}
+                  </span>
+                )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono-num text-xs font-bold text-[#fde68a]">
                 <Coins className="h-3.5 w-3.5 text-amber-300" />

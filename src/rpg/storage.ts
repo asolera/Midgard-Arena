@@ -73,6 +73,9 @@ export function createInitialAccountState(): AccountState {
     arenaClearedTiers: [],
     arenaTotalWins: 0,
     arenaTotalMatches: 0,
+    arenaDefeatedBossIds: [],
+    arenaMinibossWins: 0,
+    arenaMvpWins: 0,
   };
 }
 
@@ -147,7 +150,19 @@ export function loadAccountState(): AccountState {
         : Math.max(1, Math.min(4, partyIds.length || 1));
     partyIds = partyIds.slice(0, unlockedPartySlots);
     if (partyIds.length === 0 && parsed.characters.length > 0) {
-      partyIds = parsed.characters.slice(0, unlockedPartySlots).map((c) => c.id);
+      partyIds = [parsed.characters[0].id];
+    }
+    // Enforce rule: Transcendent and Non-Transcendent characters cannot be in the same party
+    if (partyIds.length > 1) {
+      const charById = new Map(parsed.characters.map((c) => [c.id, c]));
+      const leadChar = charById.get(partyIds[0]);
+      if (leadChar) {
+        const leadIsTrans = isTranscendentJob(leadChar.job);
+        partyIds = partyIds.filter((id) => {
+          const ch = charById.get(id);
+          return ch ? isTranscendentJob(ch.job) === leadIsTrans : false;
+        });
+      }
     }
     const mergedMapExploration = { ...base.mapExploration, ...(parsed.mapExploration ?? {}) };
     const totalEarnedExploration = Object.values(mergedMapExploration).reduce(
@@ -662,6 +677,23 @@ export function loadAccountState(): AccountState {
       arenaTotalMatches:
         typeof parsed.arenaTotalMatches === 'number'
           ? Math.max(0, Math.floor(parsed.arenaTotalMatches))
+          : 0,
+      arenaDefeatedBossIds: Array.isArray(parsed.arenaDefeatedBossIds)
+        ? Array.from(
+            new Set(
+              parsed.arenaDefeatedBossIds.filter(
+                (id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0
+              )
+            )
+          )
+        : [],
+      arenaMinibossWins:
+        typeof parsed.arenaMinibossWins === 'number'
+          ? Math.max(0, Math.floor(parsed.arenaMinibossWins))
+          : 0,
+      arenaMvpWins:
+        typeof parsed.arenaMvpWins === 'number'
+          ? Math.max(0, Math.floor(parsed.arenaMvpWins))
           : 0,
     };
   } catch {

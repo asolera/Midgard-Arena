@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -20,6 +21,7 @@ import {
   JOB_META,
   MAX_PARTY_SLOTS,
   PRT_FILD08_BG_URL,
+  isTranscendentJob,
 } from '../database';
 import { canSpendSkillPoints, canSpendStatPoints, computeRpgDerivedStats } from '../formulas';
 import {
@@ -37,6 +39,7 @@ interface CharacterSelectScreenProps {
   initialCreating?: boolean;
   onSelectCharacter: (charId: string) => void;
   onTogglePartyMember: (charId: string) => void;
+  onSwitchPartyToChar: (charId: string) => void;
   onCreateCharacter: (params: {
     name: string;
     gender: Gender;
@@ -125,6 +128,7 @@ export function CharacterSelectScreen({
   initialCreating = false,
   onSelectCharacter,
   onTogglePartyMember,
+  onSwitchPartyToChar,
   onCreateCharacter,
   onRenameCharacter,
   onDeleteCharacter,
@@ -525,6 +529,29 @@ export function CharacterSelectScreen({
             </div>
 
             <div className="p-6">
+              {(() => {
+                const firstPartyChar = account.characters.find((c) =>
+                  account.partyIds.includes(c.id)
+                );
+                const activePartyIsTrans = firstPartyChar
+                  ? isTranscendentJob(firstPartyChar.job)
+                  : null;
+                const hasTrans = account.characters.some((c) => isTranscendentJob(c.job));
+                const hasNormal = account.characters.some((c) => !isTranscendentJob(c.job));
+                return hasTrans && hasNormal ? (
+                  <div className="mb-4 flex items-start gap-2 rounded border border-amber-400/45 bg-amber-950/35 px-3 py-2 text-xs text-amber-100">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                    <span>
+                      Equipes não podem misturar personagens <strong>Transcendentes</strong> e{' '}
+                      <strong>Não-Transcendentes</strong>. Equipe atual:{' '}
+                      <strong className="text-[#fef08a]">
+                        {activePartyIsTrans ? 'Transcendente' : 'Normal (Não-Trans)'}
+                      </strong>
+                      .
+                    </span>
+                  </div>
+                ) : null;
+              })()}
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
                 {account.characters.map((char, idx) => {
                   const isSelected = selectedChar?.id === char.id;
@@ -532,6 +559,15 @@ export function CharacterSelectScreen({
                   const hasPts = canSpendStatPoints(char) || canSpendSkillPoints(char);
                   const partyFull = account.partyIds.length >= account.unlockedPartySlots;
                   const weaponItem = char.equipment.weapon ? ITEMS_DB[char.equipment.weapon] : undefined;
+                  const firstPartyChar = account.characters.find((c) =>
+                    account.partyIds.includes(c.id)
+                  );
+                  const activePartyIsTrans = firstPartyChar
+                    ? isTranscendentJob(firstPartyChar.job)
+                    : null;
+                  const charIsTrans = isTranscendentJob(char.job);
+                  const incompatibleTier =
+                    !inParty && activePartyIsTrans !== null && charIsTrans !== activePartyIsTrans;
 
                   return (
                     <div
@@ -543,11 +579,16 @@ export function CharacterSelectScreen({
                           : 'border-[#c8a15a]/30 bg-[#15110e] hover:border-[#c8a15a]/65'
                       }`}
                     >
-                      {/* Name + Red Dot if Unspent Points */}
+                      {/* Name + Trans Badge + Red Dot if Unspent Points */}
                       <div className="flex w-full items-center justify-center gap-1.5">
                         <span className="truncate text-sm font-bold text-[#fff4de]">
                           {char.name}
                         </span>
+                        {charIsTrans && (
+                          <span className="shrink-0 rounded border border-fuchsia-400/55 bg-fuchsia-950/75 px-1 py-0.2 text-[8.5px] font-extrabold uppercase text-fuchsia-200">
+                            Trans
+                          </span>
+                        )}
                         {hasPts && (
                           <span
                             title="Pontos de Atributo/Skill para distribuir!"
@@ -581,30 +622,44 @@ export function CharacterSelectScreen({
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          disabled={inParty ? account.partyIds.length <= 1 : partyFull}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onTogglePartyMember(char.id);
-                          }}
-                          className={`flex w-full items-center justify-center gap-1 rounded border py-1 text-[10px] font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-                            inParty
-                              ? 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200 hover:bg-red-950/80 hover:border-red-400/60 hover:text-red-200'
-                              : 'border-[#c8a15a]/45 bg-[#231b14] text-[#f0c774] hover:border-[#fef08a]'
-                          }`}
-                        >
-                          {inParty ? (
-                            <>
-                              <Check className="h-3 w-3" />
-                              Na Equipe
-                            </>
-                          ) : partyFull ? (
-                            `Slots Cheios (${account.unlockedPartySlots}/${MAX_PARTY_SLOTS})`
-                          ) : (
-                            '+ Colocar na Equipe'
-                          )}
-                        </button>
+                        {incompatibleTier ? (
+                          <button
+                            type="button"
+                            title="Não é possível misturar Transcendentes e Não-Transcendentes na mesma equipe. Clique para trocar a equipe ativa para este personagem."
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSwitchPartyToChar(char.id);
+                            }}
+                            className="flex w-full items-center justify-center gap-1 rounded border border-fuchsia-400/60 bg-fuchsia-950/75 py-1 text-[10px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-900/85 cursor-pointer"
+                          >
+                            Trocar Equipe
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={inParty ? account.partyIds.length <= 1 : partyFull}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePartyMember(char.id);
+                            }}
+                            className={`flex w-full items-center justify-center gap-1 rounded border py-1 text-[10px] font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+                              inParty
+                                ? 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200 hover:bg-red-950/80 hover:border-red-400/60 hover:text-red-200'
+                                : 'border-[#c8a15a]/45 bg-[#231b14] text-[#f0c774] hover:border-[#fef08a]'
+                            }`}
+                          >
+                            {inParty ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                Na Equipe
+                              </>
+                            ) : partyFull ? (
+                              `Slots Cheios (${account.unlockedPartySlots}/${MAX_PARTY_SLOTS})`
+                            ) : (
+                              '+ Colocar na Equipe'
+                            )}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );

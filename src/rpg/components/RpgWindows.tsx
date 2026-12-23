@@ -155,6 +155,11 @@ interface RpgWindowsProps {
   onUseItem: (charId: string, itemId: number) => void;
   onEquipItem: (charId: string, itemId: number, refine?: number, cards?: number[], targetSlot?: EquipSlot) => void;
   onUnequipSlot: (charId: string, slot: EquipSlot) => void;
+  onAutoEquipParty: () => {
+    activeCount: number;
+    changedCharCount: number;
+    changedSlotCount: number;
+  };
   onSellItem: (itemId: number, quantity: number, refine?: number, cards?: number[]) => void;
   onCompoundCard: (cardId: number, target: CompoundCardTarget) => { ok: boolean; message: string };
   onChangeFirstJob: (charId: string, newJob: RpgJobClass) => void;
@@ -557,6 +562,7 @@ export function RpgWindows({
   onUseItem,
   onEquipItem,
   onUnequipSlot,
+  onAutoEquipParty,
   onSellItem,
   onCompoundCard,
   onChangeFirstJob,
@@ -575,6 +581,7 @@ export function RpgWindows({
   } | null>(null);
   const [invFeedback, setInvFeedback] = useState<string | null>(null);
   const [equipFeedback, setEquipFeedback] = useState<string | null>(null);
+  const [autoEquipFeedback, setAutoEquipFeedback] = useState<string | null>(null);
   const [pendingSell, setPendingSell] = useState<PendingSellRequest | null>(null);
   const [compoundCardId, setCompoundCardId] = useState<number | null>(null);
   const [confirmCompound, setConfirmCompound] = useState<{
@@ -2789,9 +2796,12 @@ export function RpgWindows({
             const itemCards = normalizeCardList(selectedChar.equippedCards?.[slot]);
             const maxSlots = item?.slots ?? 0;
             const isActiveSlot = swapSlot === slot;
-            const availCount = account.inventory.filter(
-              (e) => e.quantity > 0 && ITEMS_DB[e.itemId]?.equipSlot === slot
-            ).length;
+            const availCount = account.inventory.filter((e) => {
+              if (e.quantity <= 0) return false;
+              const eqSlot = ITEMS_DB[e.itemId]?.equipSlot;
+              if (slot === 'acc1' || slot === 'acc2') return eqSlot === 'acc1' || eqSlot === 'acc2';
+              return eqSlot === slot;
+            }).length;
 
             const ammoStockQty =
               slot === 'ammo' && itemId
@@ -2963,6 +2973,46 @@ export function RpgWindows({
 
           return (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            {/* Auto-Equip Bar for the entire Active Party */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#c8a15a]/35 bg-[#130f0c] px-3 py-2">
+              <div className="min-w-0 flex-1 text-[11px] text-[#cbb89a]">
+                {autoEquipFeedback ? (
+                  <span className="font-bold text-emerald-300">{autoEquipFeedback}</span>
+                ) : (
+                  <span>
+                    Otimiza todos os{' '}
+                    <strong className="text-[#fef08a]">{partyMembers.length}</strong>{' '}
+                    {partyMembers.length === 1 ? 'personagem ativo' : 'personagens ativos'} da equipe
+                    conforme classe, skills e atributos.
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const res = onAutoEquipParty();
+                  setSwapSlot(null);
+                  setSwapCandidate(null);
+                  if (res.changedSlotCount > 0) {
+                    setAutoEquipFeedback(
+                      `Auto-equip aplicado: ${res.changedSlotCount} ${
+                        res.changedSlotCount === 1 ? 'slot atualizado' : 'slots atualizados'
+                      } em ${res.changedCharCount}/${res.activeCount} ${
+                        res.activeCount === 1 ? 'herói ativo' : 'heróis ativos'
+                      }!`
+                    );
+                  } else {
+                    setAutoEquipFeedback('Toda a equipe ativa já está com os melhores equipamentos!');
+                  }
+                }}
+                title="Equipar automaticamente os melhores equipamentos em cada personagem ativo da equipe com base em sua classe, skills e atributos"
+                className="flex shrink-0 items-center gap-1.5 rounded border border-[#f5d999] bg-gradient-to-b from-[#b9822d] to-[#865817] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#fff8e7] shadow transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#fef08a]" />
+                Auto
+              </button>
+            </div>
+
             {/* Classic RO 3-Column Paper-Doll: Left 5 Slots | Center Hero + Arrows | Right 5 Slots */}
             <div className="grid grid-cols-1 items-stretch gap-2.5 md:grid-cols-[1fr_196px_1fr]">
               {/* Left Column: Row 1 Upper, Row 2 Lower, Row 3 Weapon, Row 4 Garment, Row 5 Acc 1 */}

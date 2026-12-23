@@ -97,6 +97,7 @@ import {
   getStatUpgradeCost,
   isTwoHandedWeapon,
 } from './rpg/formulas';
+import { autoEquipActiveParty } from './rpg/autoEquip';
 import { generateEncounterMobIds } from './rpg/pveEngine';
 import { preloadInitialGameAssets } from './rpg/rpgSprites';
 import {
@@ -1585,6 +1586,30 @@ export default function App() {
             : addInventoryItems(prev.inventory, removedId, 1, removedRef, removedCards),
       };
     });
+  }, []);
+
+  const handleAutoEquipParty = useCallback((): {
+    activeCount: number;
+    changedCharCount: number;
+    changedSlotCount: number;
+  } => {
+    const res = autoEquipActiveParty(accountRef.current);
+    roAudio.playEquip();
+    if (res.changedSlotCount > 0) {
+      setAccount((prev) => {
+        const fresh = autoEquipActiveParty(prev);
+        return {
+          ...prev,
+          characters: fresh.characters,
+          inventory: fresh.inventory,
+        };
+      });
+    }
+    return {
+      activeCount: res.activeCount,
+      changedCharCount: res.changedCharCount,
+      changedSlotCount: res.changedSlotCount,
+    };
   }, []);
 
   const handleSellItem = useCallback(
@@ -3791,6 +3816,7 @@ export default function App() {
           onUseItem={handleUseItem}
           onEquipItem={handleEquipItem}
           onUnequipSlot={handleUnequipSlot}
+          onAutoEquipParty={handleAutoEquipParty}
           onSellItem={handleSellItem}
           onCompoundCard={handleCompoundCard}
           onChangeFirstJob={handleChangeFirstJob}

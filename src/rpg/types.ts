@@ -132,6 +132,7 @@ export interface ItemDef {
   weaponType?: WeaponType;
   twoHanded?: boolean;
   weaponLevel?: 1 | 2 | 3 | 4;
+  weaponElement?: RoElement;
   ammoElement?: RoElement;
   atk?: number;
   matkBonusPct?: number;
@@ -141,9 +142,15 @@ export interface ItemDef {
   reqLevel?: number;
   allowedJobs?: RpgJobClass[];
   bonusStats?: Partial<BaseStats>;
+  bonusAtk?: number;
   bonusHp?: number;
   bonusSp?: number;
+  bonusHpPct?: number;
+  bonusSpPct?: number;
   bonusFlee?: number;
+  bonusHit?: number;
+  bonusCrit?: number;
+  bonusPerfectDodge?: number;
 }
 
 export interface InventoryEntry {

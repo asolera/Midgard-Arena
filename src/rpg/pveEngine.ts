@@ -1647,7 +1647,11 @@ export class PveAutoBattleEngine {
   }
 
   private getHeroAtkElement(h: BattleHero, fallback: RoElement = 'neutral'): RoElement {
-    return h.buffs.elementEndow ?? (h.buffs.fireEndowTimer > 0 ? 'fire' : fallback);
+    const weapEl = h.char.equipment.weapon
+      ? ITEMS_DB[h.char.equipment.weapon]?.weaponElement
+      : undefined;
+    const baseEl = fallback !== 'neutral' ? fallback : (weapEl ?? 'neutral');
+    return h.buffs.elementEndow ?? (h.buffs.fireEndowTimer > 0 ? 'fire' : baseEl);
   }
 
   private calcHeroPhys(
@@ -6234,6 +6238,10 @@ export class PveAutoBattleEngine {
               const raceRes = cb.resistRace[m.def.race] ?? 0;
               if (raceRes !== 0) {
                 incomingDmg = Math.round(incomingDmg * Math.max(0.1, 1 - raceRes / 100));
+              }
+              const sizeRes = cb.resistSize[m.def.size] ?? 0;
+              if (sizeRes !== 0) {
+                incomingDmg = Math.round(incomingDmg * Math.max(0.1, 1 - sizeRes / 100));
               }
               if (cb.resistRangedPct > 0 && m.def.attackRange > 2.2) {
                 incomingDmg = Math.round(incomingDmg * Math.max(0.1, 1 - cb.resistRangedPct / 100));

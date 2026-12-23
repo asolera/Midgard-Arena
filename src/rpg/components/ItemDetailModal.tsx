@@ -342,10 +342,12 @@ export function ItemDetailModal({
                     <dd className="font-bold text-sky-300">{item.mdef}</dd>
                   </div>
                 )}
-                {item.ammoElement && (
+                {(item.ammoElement || item.weaponElement) && (
                   <div className="flex justify-between gap-2">
                     <dt className="font-sans text-[#a89578]">Elemento</dt>
-                    <dd className="font-semibold text-amber-200">{ELEMENT_LABELS[item.ammoElement]}</dd>
+                    <dd className="font-semibold text-amber-200">
+                      {ELEMENT_LABELS[(item.ammoElement ?? item.weaponElement)!]}
+                    </dd>
                   </div>
                 )}
                 {item.slots !== undefined && item.slots > 0 && (
@@ -362,16 +364,33 @@ export function ItemDetailModal({
                 )}
               </dl>
 
-              {(bonusEntries.length > 0 || item.bonusHp || item.bonusSp || item.bonusFlee) && (
+              {(bonusEntries.length > 0 ||
+                item.bonusAtk ||
+                item.bonusHp ||
+                item.bonusSp ||
+                item.bonusHpPct ||
+                item.bonusSpPct ||
+                item.bonusFlee ||
+                item.bonusHit ||
+                item.bonusCrit ||
+                item.bonusPerfectDodge) && (
                 <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 font-mono-num text-[11px] font-bold text-emerald-300">
                   {bonusEntries.map(([stat, val]) => (
                     <span key={stat}>
                       {stat.toUpperCase()} {val > 0 ? `+${val}` : val}
                     </span>
                   ))}
+                  {item.bonusAtk ? <span>ATK +{item.bonusAtk}</span> : null}
                   {item.bonusHp ? <span>Max HP +{item.bonusHp}</span> : null}
                   {item.bonusSp ? <span>Max SP +{item.bonusSp}</span> : null}
+                  {item.bonusHpPct ? <span>Max HP +{item.bonusHpPct}%</span> : null}
+                  {item.bonusSpPct ? <span>Max SP +{item.bonusSpPct}%</span> : null}
                   {item.bonusFlee ? <span>FLEE +{item.bonusFlee}</span> : null}
+                  {item.bonusHit ? <span>HIT +{item.bonusHit}</span> : null}
+                  {item.bonusCrit ? <span>CRIT +{item.bonusCrit}</span> : null}
+                  {item.bonusPerfectDodge ? (
+                    <span>Esq. Perfeita +{item.bonusPerfectDodge}</span>
+                  ) : null}
                 </div>
               )}
 

@@ -1,5 +1,6 @@
 import { BaseStats, EquipSlot, MonsterRace, MonsterSize, PlayerCharacter, RoElement } from './types';
 import { EP11_CARDS } from './ep11Expansion';
+import { EP11_EXTRA_CARDS } from './ep11ItemsAndMobs';
 
 export type CardCompoundSlot =
   | 'weapon'
@@ -37,6 +38,7 @@ export interface CardEffectDef {
   dmgVsSize?: Partial<Record<MonsterSize, number>>;
   resistRace?: Partial<Record<MonsterRace, number>>;
   resistElement?: Partial<Record<RoElement, number>>;
+  resistSize?: Partial<Record<MonsterSize, number>>;
   resistRangedPct?: number;
   nullifyMagic?: boolean;
   reflectMeleePct?: number;
@@ -72,6 +74,7 @@ export interface AggregatedCardBonuses {
   dmgVsSize: Partial<Record<MonsterSize, number>>;
   resistRace: Partial<Record<MonsterRace, number>>;
   resistElement: Partial<Record<RoElement, number>>;
+  resistSize: Partial<Record<MonsterSize, number>>;
   resistRangedPct: number;
   nullifyMagic: boolean;
   reflectMeleePct: number;
@@ -263,6 +266,7 @@ export const CARD_EFFECTS_DB: Record<number, CardEffectDef> = {
   4186: { id: 4186, compoundSlot: 'weapon', summary: 'Dano Crítico +10%, CRIT +7 (contra Amorfo).', critDmgPct: 10, bonusCrit: 7 },
   4187: { id: 4187, compoundSlot: 'weapon', summary: 'Dano Crítico +10%, CRIT +7 (contra Demônio).', critDmgPct: 10, bonusCrit: 7 },
   ...EP11_CARDS,
+  ...EP11_EXTRA_CARDS,
 };
 
 export function getCardEffect(cardId: number): CardEffectDef | undefined {
@@ -297,6 +301,7 @@ export function createEmptyCardBonuses(): AggregatedCardBonuses {
     dmgVsSize: {},
     resistRace: {},
     resistElement: {},
+    resistSize: {},
     resistRangedPct: 0,
     nullifyMagic: false,
     reflectMeleePct: 0,
@@ -400,6 +405,11 @@ export function aggregateCharacterCardBonuses(char: PlayerCharacter): Aggregated
       if (eff.resistElement) {
         for (const [k, v] of Object.entries(eff.resistElement) as [RoElement, number][]) {
           agg.resistElement[k] = (agg.resistElement[k] ?? 0) + v;
+        }
+      }
+      if (eff.resistSize) {
+        for (const [k, v] of Object.entries(eff.resistSize) as [MonsterSize, number][]) {
+          agg.resistSize[k] = (agg.resistSize[k] ?? 0) + v;
         }
       }
     }

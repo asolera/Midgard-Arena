@@ -9,6 +9,14 @@ import {
   buildEp11TownNpcs,
 } from './ep11Expansion';
 import {
+  BASE_WEAPON_ELEMENT_PATCHES,
+  EP11_EQUIP_ITEMS,
+  EP11_EXTRA_CARD_ITEMS,
+  EP11_EXTRA_MONSTERS,
+  EP11_MAP_SPAWN_PATCHES,
+  EP11_MONSTER_DROP_PATCHES,
+} from './ep11ItemsAndMobs';
+import {
   BaseStats,
   Gender,
   HairColorId,
@@ -282,7 +290,7 @@ export const PRONTERA_NPCS: TownNpcDef[] = [
     greeting:
       'Uma boa defesa salva sua equipe nos campos de Prontera! Confira nossas armaduras e escudos.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2101, 2103, 2301, 2303, 2305, 2307, 2314, 2501, 2503, 2401, 2403, 2211, 2208, 2212, 2218, 2226, 2601, 2606],
+    shopItemIds: [2101, 2103, 2301, 2303, 2305, 2307, 2314, 2501, 2503, 2401, 2403, 2211, 2208, 2212, 2218, 2226, 2601, 2606, 2608, 2627],
   },
   {
     id: 'refiner',
@@ -329,7 +337,7 @@ export const IZLUDE_NPCS: TownNpcDef[] = [
     greeting:
       'Forjamos armaduras mais resistentes para guerreiros experientes: Padded Armor, Shield, Manteau, Boots e Helm!',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2303, 2305, 2328, 2307, 2309, 2312, 2314, 2316, 2103, 2105, 2403, 2405, 2503, 2505, 2212, 2218, 2226, 2228, 2601],
+    shopItemIds: [2303, 2305, 2328, 2307, 2309, 2312, 2314, 2316, 2103, 2105, 2403, 2405, 2503, 2505, 2212, 2218, 2226, 2228, 2601, 2627],
   },
   {
     id: 'refiner',
@@ -376,7 +384,7 @@ export const GEFFEN_NPCS: TownNpcDef[] = [
     greeting:
       'Vestes encantadas para conjuradores! Silk Robe, Silver Robe, Circlet, Clip e o lendário Mirror Shield contra ataques mágicos.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2101, 2107, 2232, 2301, 2303, 2305, 2310, 2321, 2332, 2401, 2501, 2606, 2628],
+    shopItemIds: [2101, 2107, 2232, 2301, 2303, 2305, 2310, 2321, 2332, 2401, 2501, 2606, 2627, 2628],
   },
   {
     id: 'refiner',
@@ -423,7 +431,7 @@ export const MORROC_NPCS: TownNpcDef[] = [
     greeting:
       'Equipamentos leves e resistentes para o deserto! Confira nossas Thief Clothes, Buckler, Boots e Flu Mask.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2101, 2103, 2218, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2332, 2335, 2401, 2403, 2405, 2501, 2503, 2606, 2628],
+    shopItemIds: [2101, 2103, 2218, 2301, 2303, 2305, 2307, 2309, 2321, 2328, 2332, 2335, 2401, 2403, 2405, 2501, 2503, 2606, 2627, 2628],
   },
   {
     id: 'refiner',
@@ -470,7 +478,7 @@ export const PAYON_NPCS: TownNpcDef[] = [
     greeting:
       'Trajes leves e ágeis da Floresta de Payon! Tights (+1 DEX), Manteau, Boots, Ribbon, Bandana e Eye Patch.',
     spriteUrl: './src/assets/npcs/npc_armor_dealer.png',
-    shopItemIds: [2208, 2211, 2212, 2301, 2303, 2305, 2307, 2309, 2310, 2321, 2328, 2330, 2332, 2401, 2403, 2405, 2501, 2503, 2505, 2606, 2628],
+    shopItemIds: [2208, 2211, 2212, 2301, 2303, 2305, 2307, 2309, 2310, 2321, 2328, 2330, 2332, 2401, 2403, 2405, 2501, 2503, 2505, 2606, 2627, 2628],
   },
   {
     id: 'refiner',
@@ -3143,7 +3151,15 @@ export const ITEMS_DB: Record<number, ItemDef> = {
   4186: { id: 4186, name: 'Goblin Steamrider Card', category: 'card', icon: icon(4001), weight: 1, sellPrice: 10, description: 'Carta de monstro (Goblin Steamrider Card). CRIT +7, Dano Crítico +10%. Compound on: Weapon.' },
   4187: { id: 4187, name: 'Panzer Goblin Card', category: 'card', icon: icon(4001), weight: 1, sellPrice: 10, description: 'Carta de monstro (Panzer Goblin Card). CRIT +7, Dano Crítico +10%. Compound on: Weapon.' },
   ...EP11_CARD_ITEMS,
+  ...EP11_EQUIP_ITEMS,
+  ...EP11_EXTRA_CARD_ITEMS,
 };
+
+// Apply authentic innate elements to pre-existing elemental weapons
+for (const [idStr, element] of Object.entries(BASE_WEAPON_ELEMENT_PATCHES)) {
+  const it = ITEMS_DB[Number(idStr)];
+  if (it && element) it.weaponElement = element;
+}
 
 // ==================== AUTHENTIC PRE-RENEWAL MONSTERS (prt_fild08) ====================
 
@@ -5527,7 +5543,19 @@ export const MONSTERS_DB: Record<number, MonsterDef> = {
     drops: [{ itemId: 7053, baseRate: 44.13 }, { itemId: 7054, baseRate: 35.0 }, { itemId: 1003, baseRate: 5.8 }, { itemId: 998, baseRate: 3.6 }, { itemId: 999, baseRate: 1.8 }, { itemId: 994, baseRate: 1.6 }, { itemId: 4187, baseRate: 0.01, stealProtected: true }],
   },
   ...EP11_MONSTERS,
+  ...EP11_EXTRA_MONSTERS,
 };
+
+// Apply Episode 1–11.3 drop table expansions (Rudra Bow, Gloves, Brooches, Valkyrie set, etc.)
+for (const [mobIdStr, extraDrops] of Object.entries(EP11_MONSTER_DROP_PATCHES)) {
+  const mob = MONSTERS_DB[Number(mobIdStr)];
+  if (!mob) continue;
+  for (const drop of extraDrops) {
+    if (!mob.drops.some((d) => d.itemId === drop.itemId)) {
+      mob.drops.push({ ...drop });
+    }
+  }
+}
 
 export const MAPS_DB: Record<string, MapDef> = {
   prt_fild08: {
@@ -8059,6 +8087,17 @@ for (const [baseMapId, additions] of Object.entries(EP11_ADJACENCY_PATCHES)) {
   for (const link of additions) {
     if (!m.adjacentMaps.some((a) => a.id === link.id)) {
       m.adjacentMaps.push({ ...link });
+    }
+  }
+}
+
+// Patch authentic Episode 1–11.3 map spawns (including Thara Frog in Byalan F2 & Mao East Cave, Biolabs F3 squad, and Ep 11 MVPs)
+for (const [mapId, additions] of Object.entries(EP11_MAP_SPAWN_PATCHES)) {
+  const m = MAPS_DB[mapId];
+  if (!m) continue;
+  for (const sp of additions) {
+    if (!m.spawns.some((existing) => existing.mobId === sp.mobId)) {
+      m.spawns.push({ ...sp });
     }
   }
 }

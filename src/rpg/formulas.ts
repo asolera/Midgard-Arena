@@ -698,7 +698,14 @@ export function computeRpgDerivedStats(
   let equipMdef = 0;
   let equipHp = 0;
   let equipSp = 0;
+  let equipHpPct = 0;
+  let equipSpPct = 0;
   let equipFlee = 0;
+  let equipHit = 0;
+  let equipCrit = 0;
+  let equipPerfectDodge = 0;
+  let equipBonusAtk = 0;
+  let equipMatkPct = 0;
   let weaponAtk = 0;
   let weaponRefineAtk = 0;
   let totalArmorRefine = 0;
@@ -719,7 +726,13 @@ export function computeRpgDerivedStats(
     if (item.mdef) equipMdef += item.mdef;
     if (item.bonusHp) equipHp += item.bonusHp;
     if (item.bonusSp) equipSp += item.bonusSp;
+    if (item.bonusHpPct) equipHpPct += item.bonusHpPct;
+    if (item.bonusSpPct) equipSpPct += item.bonusSpPct;
     if (item.bonusFlee) equipFlee += item.bonusFlee;
+    if (item.bonusHit) equipHit += item.bonusHit;
+    if (item.bonusCrit) equipCrit += item.bonusCrit;
+    if (item.bonusPerfectDodge) equipPerfectDodge += item.bonusPerfectDodge;
+    if (item.bonusAtk) equipBonusAtk += item.bonusAtk;
     if (item.bonusStats) {
       eqStats.str += item.bonusStats.str ?? 0;
       eqStats.agi += item.bonusStats.agi ?? 0;
@@ -736,8 +749,11 @@ export function computeRpgDerivedStats(
       weaponType = item.weaponType ?? 'unarmed';
     } else if (slot === 'ammo') {
       ammoAtk = item.atk ?? 0;
-    } else if (isSlotRefinable(slot) && slotRefine > 0) {
-      totalArmorRefine += slotRefine;
+    } else {
+      if (item.matkBonusPct) equipMatkPct += item.matkBonusPct;
+      if (isSlotRefinable(slot) && slotRefine > 0) {
+        totalArmorRefine += slotRefine;
+      }
     }
   }
 
@@ -817,7 +833,9 @@ export function computeRpgDerivedStats(
     Math.floor(baseHp * (1 + vit * 0.01)) + equipHp + cardBonuses.bonusMaxHp + passiveMaxHpFlat;
   const maxHp = Math.max(
     1,
-    Math.floor(rawMaxHp * Math.max(0.25, 1 + (cardBonuses.bonusMaxHpPct + passiveMaxHpPct) / 100))
+    Math.floor(
+      rawMaxHp * Math.max(0.25, 1 + (cardBonuses.bonusMaxHpPct + passiveMaxHpPct + equipHpPct) / 100)
+    )
   );
 
   // Classic Pre-Renewal MaxSP formula (including Transcendent +25%, Soul Drain, Meditatio, Pharmacy & Cards):
@@ -826,7 +844,9 @@ export function computeRpgDerivedStats(
   const passiveMaxSpPct = pharmacyLv * 3 + soulDrainLv * 2 + meditatioLv;
   const maxSp = Math.max(
     1,
-    Math.floor(rawMaxSp * Math.max(0.25, 1 + (cardBonuses.bonusMaxSpPct + passiveMaxSpPct) / 100))
+    Math.floor(
+      rawMaxSp * Math.max(0.25, 1 + (cardBonuses.bonusMaxSpPct + passiveMaxSpPct + equipSpPct) / 100)
+    )
   );
 
   // Classic Pre-Renewal Status ATK & Weapon ATK (including EDP, Frenzy, Adv Katar Mastery & Aura Blade!)
@@ -879,6 +899,7 @@ export function computeRpgDerivedStats(
     incCarryLv * 2 +
     effAuraBladeAtk +
     weaponRefineAtk +
+    equipBonusAtk +
     cardBonuses.bonusAtk;
 
   // Pre-Renewal Weapon ATK variance: min = min(weaponAtk, dex * (0.8 + 0.2 * weaponLv))
@@ -891,7 +912,7 @@ export function computeRpgDerivedStats(
   // Classic Pre-Renewal MATK (including Mystical Amplification, Mind Breaker & Bio-Alchemy Mastery!)
   const baseMatkMin = int + Math.floor(int / 7) ** 2 + bookAtkBonus;
   const baseMatkMax = int + Math.floor(int / 5) ** 2 + bookAtkBonus;
-  const totalMatkPct = weaponMatkPct + effMatkBonusPct + bioAlchemyLv * 4;
+  const totalMatkPct = weaponMatkPct + equipMatkPct + effMatkBonusPct + bioAlchemyLv * 4;
   const matkMin = Math.floor(baseMatkMin * (1 + totalMatkPct / 100));
   const matkMax = Math.floor(baseMatkMax * (1 + totalMatkPct / 100));
 
@@ -926,6 +947,7 @@ export function computeRpgDerivedStats(
     dubiousSalesLv * 3 +
     (weaponType === 'dagger' ? doubleAtkLv : 0) +
     cardBonuses.bonusHit +
+    equipHit +
     effBonusHit;
   const flee =
     char.baseLevel +
@@ -941,12 +963,14 @@ export function computeRpgDerivedStats(
     1 +
     Math.floor(luk / 10) +
     (backSlideLv > 0 ? 2 : 0) +
+    equipPerfectDodge +
     cardBonuses.bonusPerfectDodge +
     effBonusPD;
   const isKatar = weaponType === 'dagger' && weaponIsTwoHanded;
   const baseCrit = Math.max(
     1,
     Math.floor(1 + luk * 0.3) +
+      equipCrit +
       cardBonuses.bonusCrit +
       danceLessonLv * 2 +
       katarMasteryLv * 2 +

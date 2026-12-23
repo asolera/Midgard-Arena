@@ -1452,38 +1452,65 @@ export function PveBattleView({
                 </div>
               )}
 
-              {/* Shared Battle Rewards Strip */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
-                  <div className="text-[10px] uppercase text-[#9b896e]">Dano Total / DPS</div>
-                  <div className="font-mono-num flex items-baseline justify-center gap-1.5">
-                    <span className="text-base font-extrabold text-white">
-                      {finalReport.damageDealt.toLocaleString()}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#fb923c]">
-                      {formatDps(finalReport.damageDealt, finalReport.durationSec)} DPS
-                    </span>
+              {/* Shared Battle Rewards Strip (2 rows on desktop: Combat/Exploration + Base EXP/Job EXP/Zeny) */}
+              {(() => {
+                const totalBaseExpGained =
+                  finalReport.memberReports.length > 0
+                    ? finalReport.memberReports.reduce((acc, m) => acc + (m.baseExpGained ?? 0), 0)
+                    : finalReport.baseExpGained;
+                const totalJobExpGained =
+                  finalReport.memberReports.length > 0
+                    ? finalReport.memberReports.reduce((acc, m) => acc + (m.jobExpGained ?? 0), 0)
+                    : finalReport.jobExpGained;
+                return (
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
+                      <div className="text-[10px] uppercase text-[#9b896e]">Dano Total / DPS</div>
+                      <div className="font-mono-num flex items-baseline justify-center gap-1.5">
+                        <span className="text-base font-extrabold text-white">
+                          {finalReport.damageDealt.toLocaleString()}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#fb923c]">
+                          {formatDps(finalReport.damageDealt, finalReport.durationSec)} DPS
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
+                      <div className="text-[10px] uppercase text-[#9b896e]">Dano Recebido</div>
+                      <div className="font-mono-num text-base font-extrabold text-red-300">
+                        {finalReport.damageTaken.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
+                      <div className="text-[10px] uppercase text-[#9b896e]">Exploração</div>
+                      <div className="font-mono-num text-base font-extrabold text-[#86efac]">
+                        +{finalReport.explorationGained.toLocaleString()} pts
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
+                      <div className="text-[10px] uppercase text-[#9b896e]">Base EXP Total</div>
+                      <div className="font-mono-num text-base font-extrabold text-[#f5d999]">
+                        +{totalBaseExpGained.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
+                      <div className="text-[10px] uppercase text-[#9b896e]">Job EXP Total</div>
+                      <div className="font-mono-num text-base font-extrabold text-[#7dd3fc]">
+                        +{totalJobExpGained.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
+                      <div className="text-[10px] uppercase text-[#9b896e]">Zeny</div>
+                      <div className="font-mono-num text-base font-extrabold text-[#fde68a]">
+                        {finalReport.zenyGained >= 0
+                          ? `+${finalReport.zenyGained.toLocaleString()}`
+                          : finalReport.zenyGained.toLocaleString()}
+                        z
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
-                  <div className="text-[10px] uppercase text-[#9b896e]">Dano Recebido</div>
-                  <div className="font-mono-num text-base font-extrabold text-red-300">
-                    {finalReport.damageTaken}
-                  </div>
-                </div>
-                <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
-                  <div className="text-[10px] uppercase text-[#9b896e]">Exploração</div>
-                  <div className="font-mono-num text-base font-extrabold text-[#86efac]">
-                    +{finalReport.explorationGained} pts
-                  </div>
-                </div>
-                <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-2.5 text-center">
-                  <div className="text-[10px] uppercase text-[#9b896e]">Zeny</div>
-                  <div className="font-mono-num text-base font-extrabold text-[#fde68a]">
-                    {finalReport.zenyGained >= 0 ? `+${finalReport.zenyGained}` : finalReport.zenyGained}z
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Dropped Items + Current Shared Inventory Weight */}
               <div className="rounded border border-[#c8a15a]/25 bg-[#130f0c] p-3.5">

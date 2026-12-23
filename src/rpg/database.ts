@@ -9172,12 +9172,44 @@ export function isPlantOrMushroom(mob: MonsterDef | undefined): boolean {
 }
 
 /**
+ * Explicit per-battle spawn probability (0..1) for a map's Mini-Boss / Elite pool.
+ * Strictly capped at max 1 Mini-Boss per encounter wave so elites always stay rare
+ * and encourage challenging them in the Arena (Miniboss mode).
+ */
+export function getMiniBossEncounterChance(difficulty: MapDifficulty): number {
+  if (isInfernoDifficulty(difficulty)) return 0.035; // 3.5% per wave
+  if (difficulty === 'insane') return 0.025; // 2.5% per battle (~1 in 40)
+  if (difficulty === 'hard') return 0.018; // 1.8% per battle (~1 in 55)
+  if (difficulty === 'medium') return 0.012; // 1.2% per battle (~1 in 83)
+  return 0.008; // 0.8% per battle (~1 in 125)
+}
+
+/**
+ * Explicit per-battle spawn probability (0..1) for a map's MVP Boss pool.
+ * Strictly capped at max 1 MVP per encounter wave so MVPs always stay very rare
+ * and encourage challenging them in the Arena (MVP mode).
+ */
+export function getMvpEncounterChance(difficulty: MapDifficulty): number {
+  if (isInfernoDifficulty(difficulty)) return 0.015; // 1.5% per wave
+  if (difficulty === 'insane') return 0.01; // 1.0% per battle (~1 in 100)
+  if (difficulty === 'hard') return 0.006; // 0.6% per battle (~1 in 167)
+  if (difficulty === 'medium') return 0.004; // 0.4% per battle (~1 in 250)
+  return 0.002; // 0.2% per battle (~1 in 500)
+}
+
+function getExpectedDifficultyMobCount(difficulty: MapDifficulty): number {
+  const table = getDifficultyCountWeights(difficulty);
+  const totalW = table.reduce((acc, x) => acc + x.weight, 0) || 1;
+  return table.reduce((acc, x) => acc + x.count * (x.weight / totalW), 0) || 1;
+}
+
+/**
  * Computes per-monster spawn weights for a given map & difficulty.
  * - Keeps the exact same monster pool & drop tables.
  * - Plants & Mushrooms ALWAYS have sharply reduced spawn frequency across ALL difficulties.
- * - Mini-Bosses (Elite) and MVPs ALWAYS remain rare across ALL difficulties (including Hard,
- *   Insane, and Inferno), scaled down as horde size grows so they stay special encounters
- *   and encourage players to challenge them in the Arena (Miniboss / MVP modes).
+ * - Mini-Bosses (Elite) and MVPs ALWAYS remain very rare across ALL difficulties (including Hard,
+ *   Insane, and Inferno), matching getMiniBossEncounterChance / getMvpEncounterChance per battle
+ *   so they stay special encounters and encourage players to challenge them in the Arena.
  * - In 'insane'/'inferno', normal combat monsters share equal probability.
  * - In easy/medium/hard, normal combat monsters are ranked by (level asc, hp asc).
  */
@@ -9236,37 +9268,28 @@ export function getDifficultySpawnWeights(
 
   const combatSum =
     Array.from(weightByMobId.values()).reduce((acc, v) => acc + v, 0) || 100;
-  const mvpCount = Math.max(1, map.spawns.filter((s) => isMvp(s.mobId)).length);
-  const miniCount = Math.max(1, map.spawns.filter((s) => isMiniBoss(s.mobId)).length);
+  const avgMobCount = getExpectedDifficultyMobCount(difficulty);
+  const mvpSpawns = map.spawns.filter((s) => isMvp(s.mobId));
+  const miniSpawns = map.spawns.filter((s) => isMiniBoss(s.mobId));
+  const mvpBaseSum = mvpSpawns.reduce((acc, s) => acc + Math.max(0.1, s.weight), 0) || 1;
+  const miniBaseSum = miniSpawns.reduce((acc, s) => acc + Math.max(0.1, s.weight), 0) || 1;
 
   for (const sp of map.spawns) {
     if (weightByMobId.has(sp.mobId)) continue;
     const baseRatio = sp.weight / totalBase;
     if (isMvp(sp.mobId)) {
-      // Keep total MVP chance genuinely rare across every difficulty (~0.4% easy, ~0.9% medium, ~1.4% hard, ~2.4% insane per battle)
-      const mvpTotalRatio = isInfernoDifficulty(difficulty)
-        ? 0.0012
-        : difficulty === 'insane'
-          ? 0.0018
-          : 0.002;
+      const mvpPerSlotShare = getMvpEncounterChance(difficulty) / avgMobCount;
+      const relativeShare = Math.max(0.1, sp.weight) / mvpBaseSum;
       weightByMobId.set(
         sp.mobId,
-        Math.max(0.02, Math.round((combatSum * mvpTotalRatio / mvpCount) * 100) / 100)
+        Math.max(0.005, Math.round(combatSum * mvpPerSlotShare * relativeShare * 1000) / 1000)
       );
     } else if (isMiniBoss(sp.mobId)) {
-      // Keep total Mini-Boss / Elite chance genuinely rare across every difficulty (~1.6% easy, ~3.2% medium, ~4.1% hard, ~6% insane per battle)
-      const miniTotalRatio = isInfernoDifficulty(difficulty)
-        ? 0.003
-        : difficulty === 'insane'
-          ? 0.0045
-          : difficulty === 'hard'
-            ? 0.006
-            : difficulty === 'medium'
-              ? 0.007
-              : 0.008;
+      const miniPerSlotShare = getMiniBossEncounterChance(difficulty) / avgMobCount;
+      const relativeShare = Math.max(0.1, sp.weight) / miniBaseSum;
       weightByMobId.set(
         sp.mobId,
-        Math.max(0.03, Math.round((combatSum * miniTotalRatio / miniCount) * 100) / 100)
+        Math.max(0.01, Math.round(combatSum * miniPerSlotShare * relativeShare * 1000) / 1000)
       );
     } else {
       // Plants & Mushrooms: sharply reduced frequency regardless of map/difficulty (~0.6%–1.8% share)

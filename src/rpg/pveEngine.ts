@@ -11,10 +11,14 @@ import {
   getDifficultyCountWeights,
   getDifficultyFlankChance,
   getDifficultySpawnWeights,
+  getMiniBossEncounterChance,
+  getMvpEncounterChance,
   getPreRenewalElementMult,
   getSkillIconUrl,
   isEliteOrMvpMonster,
   isInfernoDifficulty,
+  isMiniBossMonster,
+  isMvpMonster,
   isTranscendentJob,
 } from './database';
 import {
@@ -467,31 +471,40 @@ export function generateEncounterMobIds(
   const countTable = getDifficultyCountWeights(difficulty);
   const count = rollWeighted(countTable).count;
   const spawnWeights = getDifficultySpawnWeights(map.id, difficulty);
-  const isMvpId = (id: number) => {
-    const b = MONSTERS_DB[id]?.behavior;
-    return Boolean(b && (b.includes('MVP Boss') || b.includes('MVP')));
-  };
-  const isMiniId = (id: number) => {
-    const b = MONSTERS_DB[id]?.behavior;
-    return Boolean(b && !isMvpId(id) && b.includes('Mini-Boss'));
-  };
 
+  const mvpPool = spawnWeights.filter((s) => isMvpMonster(MONSTERS_DB[s.mobId]));
+  const miniPool = spawnWeights.filter((s) => isMiniBossMonster(MONSTERS_DB[s.mobId]));
+  const normalPool = spawnWeights.filter(
+    (s) => !isMvpMonster(MONSTERS_DB[s.mobId]) && !isMiniBossMonster(MONSTERS_DB[s.mobId])
+  );
+
+  // Fill encounter primarily with normal monsters first
+  const basePool = normalPool.length > 0 ? normalPool : spawnWeights;
   const mobIds: number[] = [];
-  let hasMvp = false;
-  let hasMiniBoss = false;
   for (let i = 0; i < count; i++) {
-    const filtered = spawnWeights.filter(
-      (s) => (!hasMvp || !isMvpId(s.mobId)) && (!hasMiniBoss || !isMiniId(s.mobId))
-    );
-    const pool = filtered.length > 0 ? filtered : spawnWeights;
-    const picked = rollWeighted(pool).mobId;
-    if (isMvpId(picked)) {
-      hasMvp = true;
-    } else if (isMiniId(picked)) {
-      hasMiniBoss = true;
-    }
-    mobIds.push(picked);
+    mobIds.push(rollWeighted(basePool).mobId);
   }
+
+  // Strictly at most 1 Mini-Boss per encounter wave, rolled once with a small per-battle probability
+  let miniIndex = -1;
+  if (miniPool.length > 0 && normalPool.length > 0) {
+    if (Math.random() < getMiniBossEncounterChance(difficulty)) {
+      miniIndex = Math.floor(Math.random() * mobIds.length);
+      mobIds[miniIndex] = rollWeighted(miniPool).mobId;
+    }
+  }
+
+  // Strictly at most 1 MVP per encounter wave, rolled once with an even smaller per-battle probability
+  if (mvpPool.length > 0 && normalPool.length > 0) {
+    if (Math.random() < getMvpEncounterChance(difficulty)) {
+      let mvpIndex = Math.floor(Math.random() * mobIds.length);
+      if (mobIds.length > 1 && mvpIndex === miniIndex) {
+        mvpIndex = (mvpIndex + 1) % mobIds.length;
+      }
+      mobIds[mvpIndex] = rollWeighted(mvpPool).mobId;
+    }
+  }
+
   return mobIds;
 }
 

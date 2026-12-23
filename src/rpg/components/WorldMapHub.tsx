@@ -166,6 +166,7 @@ function formatCountdown(ms: number): string {
 function formatSpawnPct(weight: number, total: number): string {
   if (total <= 0 || weight <= 0) return '0%';
   const raw = (weight / total) * 100;
+  if (raw < 0.1) return '<0.1%';
   if (raw < 1) return `${raw.toFixed(1)}%`;
   return `${Math.round(raw)}%`;
 }

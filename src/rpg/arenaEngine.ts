@@ -182,6 +182,9 @@ interface ArenaUnit {
     incAgiTimer: number;
     glow: string | null;
   };
+  hpRegenTick: number;
+  spRegenTick: number;
+  skillRegenTick: number;
 }
 
 interface FloatingNumber {
@@ -457,6 +460,9 @@ export class ArenaBattleEngine {
         incAgiTimer: 0,
         glow: null,
       },
+      hpRegenTick: 0,
+      spRegenTick: 0,
+      skillRegenTick: 0,
     };
   }
 
@@ -615,6 +621,44 @@ export class ArenaBattleEngine {
 
       // Passive SP regen so long Arena fights stay dynamic
       u.sp = Math.min(u.maxSp, u.sp + Math.max(2.2, u.maxSp * 0.022) * scaledDt);
+
+      // Authentic Pre-Renewal Natural & Passive Skill HP/SP Recovery during Arena battle
+      if (u.hp < u.maxHp) {
+        u.hpRegenTick += scaledDt;
+        if (u.hpRegenTick >= 6.0) {
+          u.hpRegenTick -= 6.0;
+          u.hp = Math.min(u.maxHp, u.hp + u.derived.hpRegenAmount);
+        }
+      } else {
+        u.hpRegenTick = 0;
+      }
+
+      if (u.sp < u.maxSp) {
+        u.spRegenTick += scaledDt;
+        if (u.spRegenTick >= 8.0) {
+          u.spRegenTick -= 8.0;
+          u.sp = Math.min(u.maxSp, u.sp + u.derived.spRegenAmount);
+        }
+      } else {
+        u.spRegenTick = 0;
+      }
+
+      const needsSkillHp = u.derived.hpRegenSkillAmount > 0 && u.hp < u.maxHp;
+      const needsSkillSp = u.derived.spRegenSkillAmount > 0 && u.sp < u.maxSp;
+      if (needsSkillHp || needsSkillSp) {
+        u.skillRegenTick += scaledDt;
+        if (u.skillRegenTick >= 10.0) {
+          u.skillRegenTick -= 10.0;
+          if (needsSkillHp) {
+            u.hp = Math.min(u.maxHp, u.hp + u.derived.hpRegenSkillAmount);
+          }
+          if (needsSkillSp) {
+            u.sp = Math.min(u.maxSp, u.sp + u.derived.spRegenSkillAmount);
+          }
+        }
+      } else {
+        u.skillRegenTick = 0;
+      }
 
       // Tick cooldowns & buffs
       for (const k of Object.keys(u.cooldowns)) {

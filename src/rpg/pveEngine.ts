@@ -191,6 +191,9 @@ interface BattleHero {
   activeEffects: ActiveStatusEffect[];
   poisonTick: number;
   magSpTick: number;
+  hpRegenTick: number;
+  spRegenTick: number;
+  skillRegenTick: number;
   currentTargetId: string | null;
   attackersCount: number;
 }
@@ -806,6 +809,9 @@ export class PveAutoBattleEngine {
         activeEffects: initialEffects,
         poisonTick: 0,
         magSpTick: 0,
+        hpRegenTick: 0,
+        spRegenTick: 0,
+        skillRegenTick: 0,
         currentTargetId: null,
         attackersCount: 0,
       };
@@ -1754,15 +1760,63 @@ export class PveAutoBattleEngine {
     // Recompute all buff bonuses cleanly from independent activeEffects timers
     this.recomputeHeroBuffs(h);
 
-    // Priest Magnificat live SP recovery pulse during battle!
-    if (h.alive && h.buffs.magnificat && h.sp < h.maxSp) {
-      h.magSpTick += dt;
-      if (h.magSpTick >= 2.2) {
+    // Authentic Pre-Renewal Natural & Passive Skill HP/SP Recovery during battle
+    if (h.alive && !h.buffs.frenzy) {
+      // Natural HP recovery (every 6s; Magnificat 2x is already included in derived.hpRegenAmount)
+      if (h.hp < h.maxHp) {
+        h.hpRegenTick += dt;
+        if (h.hpRegenTick >= 6.0) {
+          h.hpRegenTick -= 6.0;
+          h.hp = Math.min(h.maxHp, h.hp + h.derived.hpRegenAmount);
+        }
+      } else {
+        h.hpRegenTick = 0;
+      }
+
+      // Natural SP recovery (every 8s; INT, cards, Meditatio, Musical Lesson & Magnificat 2x included)
+      if (h.sp < h.maxSp) {
+        h.spRegenTick += dt;
+        if (h.spRegenTick >= 8.0) {
+          h.spRegenTick -= 8.0;
+          h.sp = Math.min(h.maxSp, h.sp + h.derived.spRegenAmount);
+        }
+      } else {
+        h.spRegenTick = 0;
+      }
+
+      // Passive Increase HP Recovery (sm_recovery) & Increase SP Recovery (mg_srecovery) every 10s
+      const needsSkillHp = h.derived.hpRegenSkillAmount > 0 && h.hp < h.maxHp;
+      const needsSkillSp = h.derived.spRegenSkillAmount > 0 && h.sp < h.maxSp;
+      if (needsSkillHp || needsSkillSp) {
+        h.skillRegenTick += dt;
+        if (h.skillRegenTick >= 10.0) {
+          h.skillRegenTick -= 10.0;
+          if (needsSkillHp) {
+            h.hp = Math.min(h.maxHp, h.hp + h.derived.hpRegenSkillAmount);
+          }
+          if (needsSkillSp) {
+            h.sp = Math.min(h.maxSp, h.sp + h.derived.spRegenSkillAmount);
+          }
+        }
+      } else {
+        h.skillRegenTick = 0;
+      }
+
+      // Priest Magnificat live SP recovery pulse during battle!
+      if (h.buffs.magnificat && h.sp < h.maxSp) {
+        h.magSpTick += dt;
+        if (h.magSpTick >= 2.2) {
+          h.magSpTick = 0;
+          const spGain = Math.max(4, Math.floor(h.derived.spRegenAmount * 1.4));
+          h.sp = Math.min(h.maxSp, h.sp + spGain);
+        }
+      } else {
         h.magSpTick = 0;
-        const spGain = Math.max(4, Math.floor(h.derived.spRegenAmount * 1.4));
-        h.sp = Math.min(h.maxSp, h.sp + spGain);
       }
     } else {
+      h.hpRegenTick = 0;
+      h.spRegenTick = 0;
+      h.skillRegenTick = 0;
       h.magSpTick = 0;
     }
 

@@ -723,15 +723,22 @@ export default function App() {
     travelingState,
   ]);
 
-  // Authentic Pre-Renewal Natural Recovery tick (runs out of battle every 1s)
+  // Authentic Pre-Renewal Natural Recovery tick (runs every 1s; skips active normal-PvE fighters handled by pveEngine)
   useEffect(() => {
-    if (screen === 'PVE_BATTLE') return;
-
     const timer = window.setInterval(() => {
       const now = Date.now();
       setAccount((prev) => {
         let changed = false;
         const nextChars = prev.characters.map((c) => {
+          // Characters actively inside a normal PvE battle recover inside pveEngine and sync back on completion
+          if (
+            screen === 'PVE_BATTLE' &&
+            activeArenaBossMobId === null &&
+            prev.partyIds.includes(c.id)
+          ) {
+            return c;
+          }
+
           // 1. Check 30-second death cooldown expiration
           if (c.deadUntil !== null) {
             if (now >= c.deadUntil) {
@@ -818,7 +825,7 @@ export default function App() {
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [screen]);
+  }, [screen, activeArenaBossMobId]);
 
   const selectedChar: PlayerCharacter | null =
     account.characters.find((c) => c.id === account.selectedCharId) ??

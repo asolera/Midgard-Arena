@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Compass,
   DoorOpen,
+  Flame,
   Heart,
   History,
   Lock,
@@ -16,6 +17,7 @@ import {
   Search,
   ShieldAlert,
   Sparkles,
+  Star,
   TrendingDown,
   TrendingUp,
   Unlock,
@@ -23,8 +25,11 @@ import {
 } from 'lucide-react';
 import { roAudio } from '../../game/audio';
 import {
+  INFERNO_DIFFICULTY_ORDER,
   ITEMS_DB,
   MAPS_DB,
+  MAP_DIFFICULTY_META,
+  MAP_DIFFICULTY_ORDER,
   MONSTERS_DB,
   getMapUnlockCost,
   isEliteOrMvpMonster,
@@ -938,6 +943,13 @@ export function MapSearchModal({
                     const isHere = account.currentMapId === map.id;
                     const st = getLevelStatusStyle(evalInfo.status);
                     const unlockCost = adminMode ? 0 : getMapUnlockCost(map.id);
+                    const mapCompleted = account.mapCompletedDifficulties[map.id] ?? [];
+                    const stdStars = map.isTown
+                      ? 0
+                      : MAP_DIFFICULTY_ORDER.filter((d) => mapCompleted.includes(d)).length;
+                    const infernoStars = map.isTown
+                      ? 0
+                      : INFERNO_DIFFICULTY_ORDER.filter((d) => mapCompleted.includes(d)).length;
 
                     return (
                       <div
@@ -978,6 +990,27 @@ export function MapSearchModal({
                               <Lock className="h-4 w-4 text-[#e2cfa9]" />
                             </div>
                           )}
+                          {!map.isTown && (stdStars > 0 || infernoStars > 0) && (
+                            <div
+                              title={`Maestria: ${stdStars}/${MAP_DIFFICULTY_ORDER.length} estrelas${
+                                infernoStars > 0 ? ` + Inferno Fase ${infernoStars}` : ''
+                              }`}
+                              className="pointer-events-none absolute top-0.5 left-0.5 flex items-center gap-[1px] rounded bg-black/82 px-1 py-0.5 shadow"
+                            >
+                              {Array.from({ length: stdStars }).map((_, si) => (
+                                <Star
+                                  key={si}
+                                  className="h-2.5 w-2.5 fill-[#fde047] text-[#fef08a]"
+                                />
+                              ))}
+                              {Array.from({ length: infernoStars }).map((_, fi) => (
+                                <Flame
+                                  key={`f_${fi}`}
+                                  className="h-2.5 w-2.5 fill-orange-400 text-red-400"
+                                />
+                              ))}
+                            </div>
+                          )}
                           {isHere && (
                             <span className="absolute right-0 bottom-0 left-0 bg-[#fde047]/90 py-0.5 text-center text-[8.5px] font-black uppercase text-[#1b1407]">
                               Atual
@@ -1015,6 +1048,33 @@ export function MapSearchModal({
                                       {evalInfo.maxMobLevel !== evalInfo.minMobLevel
                                         ? `–${evalInfo.maxMobLevel}`
                                         : ''}
+                                    </span>
+                                    <span aria-hidden="true">·</span>
+                                    <span
+                                      title={`Maestria: ${stdStars}/${MAP_DIFFICULTY_ORDER.length} dificuldades concluídas${
+                                        infernoStars > 0 ? ` + Inferno Fase ${infernoStars}` : ''
+                                      }`}
+                                      className="inline-flex items-center gap-0.5"
+                                    >
+                                      {MAP_DIFFICULTY_ORDER.map((diff) => {
+                                        const earned = mapCompleted.includes(diff);
+                                        return (
+                                          <Star
+                                            key={diff}
+                                            className={`h-3 w-3 ${
+                                              earned
+                                                ? 'fill-[#fde047] text-[#fef08a]'
+                                                : 'text-[#5a4e3e]'
+                                            }`}
+                                          />
+                                        );
+                                      })}
+                                      {Array.from({ length: infernoStars }).map((_, fi) => (
+                                        <Flame
+                                          key={`if_${fi}`}
+                                          className="ml-0.5 h-3 w-3 fill-orange-400 text-red-400"
+                                        />
+                                      ))}
                                     </span>
                                   </>
                                 )}
@@ -1199,47 +1259,116 @@ export function MapSearchModal({
               className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3.5 sm:p-5"
             >
               {/* Hero Summary Row: Minimap + Info + Go To Map CTA */}
-              <div className="flex flex-col gap-3.5 rounded-lg border border-[#c8a15a]/35 bg-[#120e0b] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-[#090705] sm:h-24 sm:w-24">
-                    <img
-                      src={selectedEntry.map.minimapUrl}
-                      alt={`Minimapa ${selectedEntry.map.name}`}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-display text-lg font-extrabold leading-tight text-[#fff4de]">
-                      {selectedEntry.map.name}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[#cbb89a]">
-                      {selectedEntry.map.subtitle}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#d6be93]">
-                      <span className="font-mono-num font-bold text-[#f0c774]">
-                        {selectedEntry.map.id}
-                      </span>
-                      {!selectedEntry.map.isTown && selectedEval && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono-num">
-                            Monstros Lv {selectedEval.minMobLevel}
-                            {selectedEval.maxMobLevel !== selectedEval.minMobLevel
-                              ? `–${selectedEval.maxMobLevel}`
-                              : ''}{' '}
-                            (média Lv {selectedEval.avgMobLevel})
+              {(() => {
+                const selCompleted = account.mapCompletedDifficulties[selectedEntry.map.id] ?? [];
+                const selStdStars = selectedEntry.map.isTown
+                  ? 0
+                  : MAP_DIFFICULTY_ORDER.filter((d) => selCompleted.includes(d)).length;
+                const selInfStars = selectedEntry.map.isTown
+                  ? 0
+                  : INFERNO_DIFFICULTY_ORDER.filter((d) => selCompleted.includes(d)).length;
+                return (
+                  <div className="flex flex-col gap-3.5 rounded-lg border border-[#c8a15a]/35 bg-[#120e0b] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md border-2 border-[#c8a15a]/55 bg-[#090705] sm:h-24 sm:w-24">
+                        <img
+                          src={selectedEntry.map.minimapUrl}
+                          alt={`Minimapa ${selectedEntry.map.name}`}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                        {!selectedEntry.map.isTown && (
+                          <div
+                            title={`Maestria: ${selStdStars}/${MAP_DIFFICULTY_ORDER.length} dificuldades concluídas${
+                              selInfStars > 0 ? ` + Inferno Fase ${selInfStars}` : ''
+                            }`}
+                            className="pointer-events-none absolute top-1 left-1 flex items-center gap-0.5 rounded bg-black/82 px-1 py-0.5 shadow"
+                          >
+                            {MAP_DIFFICULTY_ORDER.map((diff) => {
+                              const earned = selCompleted.includes(diff);
+                              return (
+                                <Star
+                                  key={diff}
+                                  className={`h-2.5 w-2.5 ${
+                                    earned
+                                      ? 'fill-[#fde047] text-[#fef08a]'
+                                      : 'text-[#625442]'
+                                  }`}
+                                />
+                              );
+                            })}
+                            {Array.from({ length: selInfStars }).map((_, fi) => (
+                              <Flame
+                                key={`det_inf_${fi}`}
+                                className="ml-0.5 h-2.5 w-2.5 fill-orange-400 text-red-400"
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-lg font-extrabold leading-tight text-[#fff4de]">
+                          {selectedEntry.map.name}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-[#cbb89a]">
+                          {selectedEntry.map.subtitle}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#d6be93]">
+                          <span className="font-mono-num font-bold text-[#f0c774]">
+                            {selectedEntry.map.id}
                           </span>
-                        </>
-                      )}
+                          {!selectedEntry.map.isTown && selectedEval && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono-num">
+                                Monstros Lv {selectedEval.minMobLevel}
+                                {selectedEval.maxMobLevel !== selectedEval.minMobLevel
+                                  ? `–${selectedEval.maxMobLevel}`
+                                  : ''}{' '}
+                                (média Lv {selectedEval.avgMobLevel})
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        {!selectedEntry.map.isTown && (
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            {MAP_DIFFICULTY_ORDER.map((diff) => {
+                              const earned = selCompleted.includes(diff);
+                              return (
+                                <span
+                                  key={diff}
+                                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                                    earned
+                                      ? 'border-[#fde047]/65 bg-amber-950/70 text-[#fef08a]'
+                                      : 'border-[#c8a15a]/20 bg-[#18130e] text-[#7a6b56]'
+                                  }`}
+                                >
+                                  <Star
+                                    className={`h-2.5 w-2.5 ${
+                                      earned ? 'fill-[#fde047] text-[#fef08a]' : 'text-[#5e5140]'
+                                    }`}
+                                  />
+                                  {MAP_DIFFICULTY_META[diff].shortLabel}
+                                </span>
+                              );
+                            })}
+                            {selInfStars > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded border border-orange-400/65 bg-red-950/75 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-200">
+                                <Flame className="h-2.5 w-2.5 fill-orange-400 text-red-400" />
+                                Inferno {selInfStars === 2 ? 'I & II' : 'I'}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 sm:self-center">
+                      {renderTravelButton(selectedEntry.map)}
                     </div>
                   </div>
-                </div>
-
-                <div className="shrink-0 sm:self-center">
-                  {renderTravelButton(selectedEntry.map)}
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Level Evaluation & EXP Penalty Assessment Banner */}
               {selectedEval && !selectedEntry.map.isTown && (() => {

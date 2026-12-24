@@ -99,6 +99,7 @@ import { ItemDetailModal } from './ItemDetailModal';
 import { ItemSearchModal } from './ItemSearchModal';
 import { MapSearchModal } from './MapSearchModal';
 import { MonsterDetailModal } from './MonsterDetailModal';
+import { MonsterSearchModal } from './MonsterSearchModal';
 import { MonsterSpritePreview } from './MonsterSpritePreview';
 import { ActiveRpgWindow } from './RpgWindows';
 import { TutorialTargetId } from './WorldMapTutorial';
@@ -224,6 +225,7 @@ export function WorldMapHub({
   const [showMapSearch, setShowMapSearch] = useState(false);
   const [mapSearchInitialId, setMapSearchInitialId] = useState<string | null>(null);
   const [showItemSearch, setShowItemSearch] = useState(false);
+  const [showMonsterSearch, setShowMonsterSearch] = useState(false);
   const [inspectedItemModal, setInspectedItemModal] = useState<{
     itemId: number;
     dropRatePct?: number;
@@ -889,18 +891,19 @@ export function WorldMapHub({
             </button>
           )}
 
-          {/* Quick Map Search (Lupa), Item Search (Lupa) & Achievements (Conquistas) — accessible from any mobile tab or desktop */}
+          {/* Quick Map Search (Lupa), Monster Bestiary Search (Lupa), Item Search (Lupa) & Achievements (Conquistas) — accessible from any mobile tab or desktop */}
           <div className="relative flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 roAudio.playUiOpen();
                 setShowItemSearch(false);
+                setShowMonsterSearch(false);
                 setMapSearchInitialId(null);
                 setShowMapSearch(true);
               }}
-              aria-label="Pesquisar mapas e monstros"
-              title="Pesquisar mapas e monstros"
+              aria-label="Pesquisar mapas e estrelas"
+              title="Pesquisar mapas e estrelas"
               className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#f0c774]/65 bg-[#261d13] px-2 text-[11px] font-extrabold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#342718] cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
@@ -912,6 +915,23 @@ export function WorldMapHub({
               onClick={() => {
                 roAudio.playUiOpen();
                 setShowMapSearch(false);
+                setShowItemSearch(false);
+                setShowMonsterSearch(true);
+              }}
+              aria-label="Pesquisar monstros e bestiário"
+              title="Pesquisar monstros e consultar bestiário (derrotados e faltantes)"
+              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-emerald-400/65 bg-[#12241b] px-2 text-[11px] font-extrabold text-emerald-200 transition hover:border-emerald-300 hover:bg-[#193326] cursor-pointer sm:h-auto sm:px-2.5 sm:py-1.5"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">Monstros</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                roAudio.playUiOpen();
+                setShowMapSearch(false);
+                setShowMonsterSearch(false);
                 setShowItemSearch(true);
               }}
               aria-label="Pesquisar itens, equipamentos e cartas"
@@ -928,6 +948,7 @@ export function WorldMapHub({
                 roAudio.playUiOpen();
                 setShowMapSearch(false);
                 setShowItemSearch(false);
+                setShowMonsterSearch(false);
                 onOpenArena();
               }}
               aria-label={`Arena PvP (${(account.arenaClearedTiers ?? []).length}/10 níveis concluídos)`}
@@ -944,6 +965,7 @@ export function WorldMapHub({
                 roAudio.playUiOpen();
                 setShowMapSearch(false);
                 setShowItemSearch(false);
+                setShowMonsterSearch(false);
                 onOpenAchievements();
               }}
               aria-label={`Conquistas (${achievementSummary.claimableCount} disponíveis para resgatar)`}
@@ -1777,10 +1799,12 @@ export function WorldMapHub({
                   data-map-control="true"
                   onClick={() => {
                     roAudio.playUiOpen();
+                    setShowItemSearch(false);
+                    setShowMonsterSearch(false);
                     setMapSearchInitialId(null);
                     setShowMapSearch(true);
                   }}
-                  aria-label="Pesquisar mapas, monstros ou itens"
+                  aria-label="Pesquisar mapas e estrelas"
                   title="Pesquisar mapas"
                   className="flex h-7 items-center justify-center gap-1 rounded border border-[#f5d999]/75 bg-[#312415] px-2 text-[10px] font-extrabold text-[#fef08a] transition hover:border-[#fef08a] hover:bg-[#42301b] cursor-pointer"
                 >
@@ -1792,6 +1816,24 @@ export function WorldMapHub({
                   data-map-control="true"
                   onClick={() => {
                     roAudio.playUiOpen();
+                    setShowMapSearch(false);
+                    setShowItemSearch(false);
+                    setShowMonsterSearch(true);
+                  }}
+                  aria-label="Pesquisar monstros e bestiário"
+                  title="Pesquisar monstros e bestiário"
+                  className="flex h-7 items-center justify-center gap-1 rounded border border-emerald-400/65 bg-[#12261c] px-2 text-[10px] font-extrabold text-emerald-200 transition hover:border-emerald-300 hover:bg-[#193527] cursor-pointer"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Monstros</span>
+                </button>
+                <button
+                  type="button"
+                  data-map-control="true"
+                  onClick={() => {
+                    roAudio.playUiOpen();
+                    setShowMapSearch(false);
+                    setShowMonsterSearch(false);
                     setShowItemSearch(true);
                   }}
                   aria-label="Pesquisar itens, equipamentos e cartas"
@@ -3839,6 +3881,22 @@ export function WorldMapHub({
         onTravelToMap={onTravelToMap}
         onOpenMapDetail={(mapId) => {
           setShowItemSearch(false);
+          setMapSearchInitialId(mapId);
+          setShowMapSearch(true);
+        }}
+      />
+      <MonsterSearchModal
+        open={showMonsterSearch}
+        account={account}
+        selectedChar={selectedChar}
+        expRate={expRate}
+        dropRate={dropRate}
+        isTraveling={isTraveling}
+        onClose={() => setShowMonsterSearch(false)}
+        onToggleFavoriteItem={onToggleFavoriteItem}
+        onTravelToMap={onTravelToMap}
+        onOpenMapDetail={(mapId) => {
+          setShowMonsterSearch(false);
           setMapSearchInitialId(mapId);
           setShowMapSearch(true);
         }}
